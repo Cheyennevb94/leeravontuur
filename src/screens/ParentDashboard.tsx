@@ -5,11 +5,16 @@ import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
 import type { Attempt, ChildProfile, Grade, LedgerEntry, LessonResult, RewardItem, RewardRequest, ThemeId } from '../domain/types';
 import { totals, levelForXp } from '../domain/gamification';
-import { difficultGoals, goalStats, dueReviews } from '../domain/adaptive';
+import { attemptCategory, difficultGoals, goalStats, dueReviews } from '../domain/adaptive';
+import { beginEnd, breakdown, bySubject, CATEGORIES, CATEGORY_NAME, dailyActivity, monthlyReport, recommendedLessons, SUBJECT_NAME, SUBJECTS, yearOverview } from '../domain/report';
+import { DAY_LABELS, weekPlan } from '../domain/planning';
+import { localDay } from '../domain/dates';
+import { BeginEnd, Columns, StackedBars, YearGrid } from '../components/Charts';
+import { ARABIC_LESSONS_PER_LEVEL } from '../content/arabic';
 import { goalLabel } from '../content/goals';
 import { THEMES } from '../themes/themes';
 import { ARABIC_LEVELS } from '../content/arabicData';
-import { calendarWeekSince, currentWeek, WEEKS } from '../content/program';
+import { calendarWeekSince, currentWeek, getProgram, WEEKS } from '../content/program';
 import { Avatar, Page, TopBar } from '../components/ui';
 import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
@@ -76,26 +81,37 @@ function Overview({ child }: { child: ChildProfile }) {
   useEffect(() => {
     (async () => {
       const [attempts, results, ledger, review] = await Promise.all([repo.byChild('attempts', child.id), repo.byChild('results', child.id), repo.byChild('ledger', child.id), repo.byChild('review', child.id)]);
-      setData({ attempts, results, ledger, review: dueReviews(review, new Date().toISOString().slice(0, 10), 999).length });
+      setData({ attempts, results, ledger, review: dueReviews(review, localDay(), 999).length });
     })();
   }, [child.id]);
   const since = useMemo(() => new Date(Date.now() - PERIOD_DAYS[period] * 86400000).toISOString(), [period]);
+  const program = useMemo(() => getProgram(child.grade), [child.grade]);
   if (!data) return <p>Laden…</p>;
   const att = data.attempts.filter((a) => a.at >= since);
   const res = data.results.filter((r) => r.at >= since);
   const t = totals(data.ledger);
-  const subjects = ['rekenen', 'nederlands', 'wo', 'arabisch'] as const;
+  const school = (a: Attempt) => a.subject !== 'arabisch';
   const stats = goalStats(att);
-  const hard = difficultGoals(goalStats(data.attempts));
+  const hard = difficultGoals(goalStats(data.attempts.filter(school)));
   const minutes = Math.round(res.reduce((s, r) => s + r.seconds, 0) / 60);
-  const firstTry = att.filter((a) => a.correct && a.firstTry).length;
-  const afterHint = att.filter((a) => a.correct && !a.firstTry).length;
-  const wrong = att.filter((a) => !a.correct).length;
+  const b = breakdown(att);
+  const subj = bySubject(att);
+  const nowWeek = currentWeek(child.programStart, child.pausedWeeks);
+  const be = beginEnd(data.attempts, child.grade);
+  const months = monthlyReport(data.attempts.filter(school), data.results.filter((r) => r.subject !== 'arabisch'));
+  const year = yearOverview(program, data.results);
+  const recs = recommendedLessons(program, hard.map((h) => h.goal), data.results, nowWeek);
+  const days = dailyActivity(data.results, period === 'jaar' ? 60 : period === 'maand' ? 31 : 14);
+  const arAtt = data.attempts.filter((a) => a.subject === 'arabisch');
+  const arByLevel = ARABIC_LEVELS.map((l) => ({ l, done: new Set(data.results.filter((r) => r.lessonId.startsWith(`ar-l${String(l.level).padStart(2, '0')}-`)).map((r) => r.lessonId)).size }));
+  const plan = weekPlan(program[nowWeek - 1], { arabicEnabled: child.arabicEnabled, lessonDays: child.plan?.lessonDays, arabicDays: child.plan?.arabicDays });
+  const doneIds = new Set(data.results.map((r) => r.lessonId));
+  const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '–');
 
   function exportCsv() {
-    const rows = [['datum', 'les', 'vak', 'leerdoel', 'vraag', 'juist', 'eerste poging', 'hints', 'pogingen', 'seconden']];
-    for (const a of data!.attempts.sort((x, y) => x.at.localeCompare(y.at))) rows.push([a.at, a.lessonId, a.subject, goalLabel(a.goal), a.questionId, a.correct ? 'ja' : 'nee', a.firstTry ? 'ja' : 'nee', String(a.hintsUsed), String(a.tries), String(Math.round(a.ms / 1000))]);
-    download(`leeravontuur-${child.name}-resultaten.csv`, '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+    const rows = [['datum', 'les', 'vak', 'leerdoel', 'vraag', 'resultaat', 'hulp gebruikt', 'pogingen', 'seconden']];
+    for (const a of data!.attempts.slice().sort((x, y) => x.at.localeCompare(y.at))) rows.push([a.at, a.lessonId, a.subject, goalLabel(a.goal), a.questionId, CATEGORY_NAME[attemptCategory(a)], String(a.hintsUsed), String(a.tries), String(Math.round(a.ms / 1000))]);
+    download(`leeravontuur-${child.name}-resultaten.csv`, '\ufeff' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   }
 
   return (
@@ -108,53 +124,102 @@ function Overview({ child }: { child: ChildProfile }) {
       </div>
       <section className="card" aria-labelledby="ov-title">
         <h2 id="ov-title" className="text-2xl font-bold">{child.name}: afgelopen {period}</h2>
-        <p className="text-sm">Programmaweek {currentWeek(child.programStart, child.pausedWeeks)} van {WEEKS} · {child.grade}de leerjaar · level {levelForXp(t.xp).level}</p>
+        <p className="text-sm">Programmaweek {nowWeek} van {WEEKS}, {child.grade}de leerjaar, level {levelForXp(t.xp).level}. Alle cijfers komen uit echte oefeningen in deze app; er zijn geen voorbeeldcijfers.</p>
         {att.length === 0 && res.length === 0 ? (
-          <p className="mt-3">Nog geen oefeningen in deze periode. Er worden geen voorbeeldcijfers getoond: alles hier komt uit echte oefeningen.</p>
+          <p className="mt-3">Nog geen oefeningen in deze periode.</p>
         ) : (
           <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div><dt className="text-sm">Lessen</dt><dd className="text-2xl font-bold">{res.length}</dd></div>
             <div><dt className="text-sm">Oefentijd</dt><dd className="text-2xl font-bold">{minutes} min</dd></div>
-            <div><dt className="text-sm">In één keer juist</dt><dd className="text-2xl font-bold">{firstTry}</dd></div>
-            <div><dt className="text-sm">Juist na hint</dt><dd className="text-2xl font-bold">{afterHint}</dd></div>
-            <div><dt className="text-sm">Nog niet juist</dt><dd className="text-2xl font-bold">{wrong}</dd></div>
-            <div><dt className="text-sm">XP totaal</dt><dd className="text-2xl font-bold">{t.xp}</dd></div>
-            <div><dt className="text-sm">Munten</dt><dd className="text-2xl font-bold">{t.coins}</dd></div>
+            <div><dt className="text-sm">Vragen beantwoord</dt><dd className="text-2xl font-bold">{b.total}</dd></div>
             <div><dt className="text-sm">Klaar voor herhaling</dt><dd className="text-2xl font-bold">{data.review}</dd></div>
+            <div><dt className="text-sm">{CATEGORY_NAME.eerste}</dt><dd className="text-2xl font-bold">{b.eerste} <span className="text-base font-normal">({pct(b.eerste, b.total)})</span></dd></div>
+            <div><dt className="text-sm">{CATEGORY_NAME.poging}</dt><dd className="text-2xl font-bold">{b.poging}</dd></div>
+            <div><dt className="text-sm">{CATEGORY_NAME.hulp}</dt><dd className="text-2xl font-bold">{b.hulp}</dd></div>
+            <div><dt className="text-sm">{CATEGORY_NAME.fout}</dt><dd className="text-2xl font-bold">{b.fout}</dd></div>
           </dl>
         )}
+        <p className="mt-2 text-xs">"Met hulp" = het kind koos een tip, kleine stappen, minder keuzes of een voorbeeld, of oefende in de rustige stand (tip altijd zichtbaar). Oefeningen uit versie 3.0 met een fout en daarna juist tellen als "met hulp", omdat de tip toen automatisch verscheen.</p>
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Columns title={`Oefenminuten per dag (laatste ${days.length} dagen)`} unit="minuten" data={days.map((d) => ({ label: new Date(d.day).toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' }), short: d.day.slice(8), value: d.minutes }))} />
+        <StackedBars title="Antwoorden per vak (gekozen periode)" categories={CATEGORIES.map((c) => CATEGORY_NAME[c])} rows={SUBJECTS.map((s) => ({ label: SUBJECT_NAME[s], values: CATEGORIES.map((c) => subj[s][c]) }))} />
+        <BeginEnd rows={(['rekenen', 'nederlands', 'wo'] as const).map((s) => ({ label: SUBJECT_NAME[s], ...be[s] }))} />
+        <YearGrid weeks={year} now={nowWeek} />
+      </div>
+
       <section className="card">
-        <h3 className="text-xl font-bold">Per vak</h3>
-        <table className="mt-2 w-full text-left">
-          <thead><tr><th>Vak</th><th>Pogingen</th><th>1e poging juist</th><th>Na hint</th><th>Niet juist</th></tr></thead>
-          <tbody>
-            {subjects.map((s) => {
-              const a = att.filter((x) => x.subject === s);
-              return <tr key={s}><td>{s === 'wo' ? 'Wereldoriëntatie' : s[0].toUpperCase() + s.slice(1)}</td><td>{a.length}</td><td>{a.length ? `${Math.round((a.filter((x) => x.correct && x.firstTry).length / a.length) * 100)}%` : '–'}</td><td>{a.filter((x) => x.correct && !x.firstTry).length}</td><td>{a.filter((x) => !x.correct).length}</td></tr>;
-            })}
-          </tbody>
-        </table>
-      </section>
-      <section className="card">
-        <h3 className="text-xl font-bold">Per leerdoel</h3>
+        <h3 className="text-xl font-bold">Per leerdoel (gekozen periode)</h3>
         {stats.length === 0 ? <p>Nog geen gegevens.</p> : (
-          <ul className="mt-2 grid gap-1">
-            {stats.sort((a, b) => a.goal.localeCompare(b.goal)).map((s) => <li key={s.goal}>{goalLabel(s.goal)}: {s.firstTry}/{s.attempts} in één keer juist, {s.afterHint} na hint</li>)}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="mt-2 w-full text-left text-sm">
+              <thead><tr><th>Leerdoel</th><th>Vragen</th><th>In één keer</th><th>Na nieuwe poging</th><th>Met hulp</th><th>Nog niet</th></tr></thead>
+              <tbody>
+                {stats.sort((x, y) => x.goal.localeCompare(y.goal)).map((s) => (
+                  <tr key={s.goal}><td>{goalLabel(s.goal)}</td><td>{s.attempts}</td><td>{s.firstTry} ({pct(s.firstTry, s.attempts)})</td><td>{s.afterRetry}</td><td>{s.afterHint}</td><td>{s.wrong}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
+
       <section className="card">
-        <h3 className="text-xl font-bold">Moeilijke onderwerpen en aanbevolen herhaling</h3>
-        <p className="text-sm">Gebaseerd op minstens 4 pogingen per leerdoel. Dit is geen diagnose, enkel een signaal over oefeningen in de app.</p>
+        <h3 className="text-xl font-bold">Moeilijke onderwerpen en aanbevolen oefeningen</h3>
+        <p className="text-sm">Gebaseerd op minstens 4 vragen per leerdoel, over de hele periode. Dit is geen diagnose, enkel een signaal over oefeningen in de app.</p>
         {hard.length === 0 ? <p className="mt-2">Geen onderwerpen die opvallen.</p> : (
-          <ul className="mt-2 grid gap-1">{hard.map((h) => <li key={h.goal}>{goalLabel(h.goal)}: {Math.round((h.firstTry / h.attempts) * 100)}% in één keer juist. Herhaal dit rustig, in kleine stappen.</li>)}</ul>
+          <ul className="mt-2 grid gap-1">{hard.map((h) => <li key={h.goal}>{goalLabel(h.goal)}: {pct(h.firstTry, h.attempts)} in één keer juist ({h.afterHint} met hulp). Herhaal dit rustig, in kleine stappen.</li>)}</ul>
+        )}
+        {recs.length > 0 && (
+          <>
+            <p className="mt-3 font-bold">Aanbevolen lessen om (opnieuw) te doen:</p>
+            <ul className="mt-1 grid gap-1">{recs.map((l) => <li key={l.id}>Week {l.week}: {l.title}{doneIds.has(l.id) ? ' (herhalen)' : ''}</li>)}</ul>
+          </>
         )}
       </section>
+
+      <section className="card">
+        <h3 className="text-xl font-bold">Weekplan deze week (week {nowWeek})</h3>
+        <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+          {plan.map((d) => (
+            <li key={d.day}><strong>{DAY_LABELS[d.day]}:</strong> {d.items.map((it) => it.kind === 'les' ? `${it.lesson.title}${doneIds.has(it.lesson.id) ? ' ✓' : ''}` : it.kind === 'arabisch' ? 'Arabisch' : it.kind === 'herhaling' ? 'herhalen' : it.kind === 'spel' ? 'spelletje' : 'vrij').join(', ')}</li>
+          ))}
+        </ul>
+        <p className="mt-2 text-sm">De lesdagen en Arabisch-dagen stel je in bij Profielen.</p>
+      </section>
+
+      <section className="card">
+        <h3 className="text-xl font-bold">Maandrapport (schoolvakken)</h3>
+        {months.length === 0 ? <p>Nog geen gegevens.</p> : (
+          <div className="overflow-x-auto">
+            <table className="mt-2 w-full text-left text-sm">
+              <thead><tr><th>Maand</th><th>Lessen</th><th>Minuten</th><th>Vragen</th><th>In één keer juist</th><th>Met hulp</th></tr></thead>
+              <tbody>{months.map((m) => <tr key={m.month}><td>{new Date(`${m.month}-01T12:00:00`).toLocaleDateString('nl-BE', { month: 'long', year: 'numeric' })}</td><td>{m.lessons}</td><td>{m.minutes}</td><td>{m.attempts}</td><td>{m.firstPct === null ? '–' : `${m.firstPct}%`}</td><td>{m.helpPct === null ? '–' : `${m.helpPct}%`}</td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {child.arabicEnabled && (
+        <section className="card">
+          <h3 className="text-xl font-bold">Arabisch (apart opgevolgd)</h3>
+          <p className="text-sm">Niveau {child.arabicLevel + 1} van {ARABIC_LEVELS.length}: {ARABIC_LEVELS[child.arabicLevel].title}. De oefeningen zijn nog niet gecontroleerd door een bevoegde leerkracht; gebruik dit als oefenoverzicht, niet als beoordeling van uitspraak.</p>
+          {arAtt.length === 0 ? <p className="mt-2">Nog geen Arabische oefeningen.</p> : (() => {
+            const ab = breakdown(arAtt);
+            return <p className="mt-2">{ab.total} vragen: {ab.eerste} in één keer juist ({pct(ab.eerste, ab.total)}), {ab.poging} na nieuwe poging, {ab.hulp} met hulp, {ab.fout} nog niet.</p>;
+          })()}
+          <ul className="mt-2 grid grid-cols-2 gap-1 text-sm sm:grid-cols-3">
+            {arByLevel.map(({ l, done }) => <li key={l.level} className={l.level === child.arabicLevel ? 'font-bold' : ''}>Niveau {l.level + 1}: {done} van {ARABIC_LESSONS_PER_LEVEL} lessen</li>)}
+          </ul>
+        </section>
+      )}
+
       <section className="card">
         <h3 className="text-xl font-bold">XP- en muntenhistoriek</h3>
+        <p className="text-sm">XP totaal: {t.xp}. Munten nu: {t.coins}.</p>
         <ul className="mt-2 grid max-h-72 gap-1 overflow-auto">
-          {data.ledger.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100).map((e) => <li key={e.id}>{new Date(e.at).toLocaleDateString('nl-BE')}: {e.amount > 0 ? '+' : ''}{e.amount} {e.kind === 'xp' ? 'XP' : 'munten'} · {e.reason}</li>)}
+          {data.ledger.slice().sort((x, y) => y.at.localeCompare(x.at)).slice(0, 100).map((e) => <li key={e.id}>{new Date(e.at).toLocaleDateString('nl-BE')}: {e.amount > 0 ? '+' : ''}{e.amount} {e.kind === 'xp' ? 'XP' : 'munten'}, {e.reason}</li>)}
         </ul>
       </section>
     </div>
@@ -243,10 +308,37 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
         </label>
         <label className="grid gap-1"><span className="font-bold">Oefentijd per dag (minuten)</span><input className="option" type="number" min={5} max={60} step={5} value={p.dailyMinutesGoal} onChange={(e) => setP({ ...p, dailyMinutesGoal: Number(e.target.value) })} /></label>
         <label className="grid gap-1"><span className="font-bold">Startdatum programma</span><input className="option" type="date" value={p.programStart} onChange={(e) => setP({ ...p, programStart: e.target.value })} /><span className="text-sm">Het programma kan op elke datum starten. Nu: week {weekNow}.</span></label>
+        <label className="grid gap-1"><span className="font-bold">Standaard oefenstand</span>
+          <select className="option" value={p.practiceMode} onChange={(e) => setP({ ...p, practiceMode: e.target.value as ChildProfile['practiceMode'] })}>
+            <option value="rustig">Rustig (4 vragen, tip zichtbaar)</option><option value="normaal">Normaal</option><option value="uitdaging">Extra uitdaging</option>
+          </select>
+          <span className="text-sm">Het kind kan dit bij elke les zelf aanpassen.</span>
+        </label>
         <label className="flex items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={p.arabicEnabled} onChange={(e) => setP({ ...p, arabicEnabled: e.target.checked })} /> Arabisch tonen</label>
         <label className="grid gap-1"><span className="font-bold">Arabisch niveau</span>
           <select className="option" value={p.arabicLevel} onChange={(e) => setP({ ...p, arabicLevel: Number(e.target.value) })}>{ARABIC_LEVELS.map((l) => <option key={l.level} value={l.level}>Niveau {l.level + 1}: {l.title}</option>)}</select>
         </label>
+      </section>
+      <section className="card">
+        <h3 className="text-xl font-bold">Weekplanning</h3>
+        <p className="text-sm">Kies op welke dagen het kind lessen krijgt en wanneer Arabisch gepland staat. Het blijft een voorstel: het kind mag altijd een andere les kiezen.</p>
+        {([['lessonDays', 'Lesdagen', [0, 1, 3, 4]], ['arabicDays', 'Arabisch', [2, 5]]] as const).map(([key, label, def]) => {
+          const cur: number[] = p.plan?.[key] ?? [...def];
+          return (
+            <fieldset key={key} className="mt-2">
+              <legend className="font-bold">{label}</legend>
+              <div className="flex flex-wrap gap-2">
+                {DAY_LABELS.map((d, i) => (
+                  <button key={d} type="button" className="option !min-h-10" aria-pressed={cur.includes(i)} onClick={() => {
+                    const next = cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i].sort();
+                    const base = p.plan ?? { lessonDays: [0, 1, 3, 4], arabicDays: [2, 5] };
+                    setP({ ...p, plan: { ...base, [key]: next } });
+                  }}>{d.slice(0, 2)}</button>
+                ))}
+              </div>
+            </fieldset>
+          );
+        })}
       </section>
       <section className="card">
         <h3 className="text-xl font-bold">Vakantie en rust</h3>

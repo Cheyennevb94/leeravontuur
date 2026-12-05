@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProfile, startLesson } from './helpers';
+import { createProfile, PIN, playLesson, startLesson } from './helpers';
 import { THEMES } from '../../src/themes/themes';
 
 test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
@@ -47,4 +47,17 @@ test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
   // geen horizontale scroll
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test('screenshot ouderdashboard met echte oefendata', async ({ page }, info) => {
+  await page.goto('/');
+  await createProfile(page, 'Omar', 2, { firstTime: true });
+  for (const id of ['g2-w01-l1', 'g2-w01-l2']) { await playLesson(page, id); await page.getByRole('button', { name: 'Verder' }).click(); }
+  await page.getByRole('button', { name: 'Voor ouders' }).click();
+  await page.getByLabel('Pincode', { exact: true }).fill(PIN);
+  await page.getByRole('button', { name: 'Openen' }).click();
+  await expect(page.getByText(/Beginniveau en eindniveau/)).toBeVisible();
+  await page.screenshot({ path: `screenshots/${info.project.name}-09-ouderdashboard.png`, fullPage: true });
+  await page.getByRole('tab', { name: 'Arabisch' }).click();
+  await page.screenshot({ path: `screenshots/${info.project.name}-10-arabisch-controle.png`, fullPage: true });
 });

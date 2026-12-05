@@ -31,17 +31,39 @@ export interface GoalStat {
   goal: string;
   attempts: number;
   firstTry: number;
+  /** Juist na nog eens proberen, zonder hulp. */
+  afterRetry: number;
+  /** Juist nadat hulp getoond werd (tip, stappen, minder keuzes, voorbeeld). */
   afterHint: number;
   wrong: number;
+}
+
+export type AttemptCategory = 'eerste' | 'poging' | 'hulp' | 'fout';
+
+/**
+ * Eén vraag, één categorie:
+ * - eerste: juist bij de eerste poging en zonder hulp
+ * - poging: juist na meer pogingen, zonder hulp
+ * - hulp:   juist nadat er hulp getoond werd
+ * - fout:   niet juist na alle pogingen
+ * Let op: in versie 3.0 werd de tip automatisch getoond na een eerste fout;
+ * die oudere pogingen vallen daardoor onder 'hulp'.
+ */
+export function attemptCategory(a: Pick<Attempt, 'correct' | 'firstTry' | 'hintsUsed'>): AttemptCategory {
+  if (!a.correct) return 'fout';
+  if (a.firstTry) return 'eerste';
+  return a.hintsUsed > 0 ? 'hulp' : 'poging';
 }
 
 export function goalStats(attempts: Attempt[]): GoalStat[] {
   const map = new Map<string, GoalStat>();
   for (const a of attempts) {
-    const s = map.get(a.goal) ?? { goal: a.goal, attempts: 0, firstTry: 0, afterHint: 0, wrong: 0 };
+    const s = map.get(a.goal) ?? { goal: a.goal, attempts: 0, firstTry: 0, afterRetry: 0, afterHint: 0, wrong: 0 };
     s.attempts++;
-    if (a.correct && a.firstTry) s.firstTry++;
-    else if (a.correct) s.afterHint++;
+    const c = attemptCategory(a);
+    if (c === 'eerste') s.firstTry++;
+    else if (c === 'poging') s.afterRetry++;
+    else if (c === 'hulp') s.afterHint++;
     else s.wrong++;
     map.set(a.goal, s);
   }
