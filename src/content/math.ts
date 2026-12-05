@@ -379,30 +379,65 @@ const NAMES = ['Lina', 'Adam', 'Noor', 'Milan', 'Yasmine', 'Lars', 'Amira', 'Fin
 const vraagstukken: Gen = (r, g, id, d) => {
   const goal = `g${g}-rek-vraagstukken`;
   const n = pick(r, NAMES);
-  const t = int(r, 0, 4);
+  const t = int(r, 0, 9);
+  const base = { id, subject: S, goal, difficulty: d } as const;
   if (t === 0) {
     const a = int(r, 3, g === 2 ? 20 : 60);
     const b = int(r, 2, g === 2 ? 15 : 40);
-    return input({ id, subject: S, goal, difficulty: d, hint: 'Erbij krijgen: optellen.', explain: `${a} + ${b} = ${a + b} knikkers.`, visual: '🔵' }, `${n} heeft ${a} knikkers. ${n} krijgt er nog ${b}. Hoeveel knikkers heeft ${n} nu?`, a + b);
+    return input({ ...base, hint: 'Erbij krijgen: optellen.', explain: `${a} + ${b} = ${a + b} knikkers.`, visual: '🔵' }, `${n} heeft ${a} knikkers. ${n} krijgt er nog ${b}. Hoeveel knikkers heeft ${n} nu?`, a + b);
   }
   if (t === 1) {
     const a = int(r, 10, g === 2 ? 30 : 90);
     const b = int(r, 2, a - 1);
-    return input({ id, subject: S, goal, difficulty: d, hint: 'Weggeven: aftrekken.', explain: `${a} - ${b} = ${a - b} stickers.`, visual: '⭐' }, `${n} heeft ${a} stickers en geeft er ${b} weg. Hoeveel blijven er over?`, a - b);
+    return input({ ...base, hint: 'Weggeven: aftrekken.', explain: `${a} - ${b} = ${a - b} stickers.`, visual: '⭐' }, `${n} heeft ${a} stickers en geeft er ${b} weg. Hoeveel blijven er over?`, a - b);
   }
   if (t === 2) {
     const per = pick(r, tableSet(g, d));
     const k = int(r, 2, 10);
-    return input({ id, subject: S, goal, difficulty: d, hint: 'Telkens evenveel: vermenigvuldigen.', explain: `${k} × ${per} = ${k * per} eieren.`, visual: '🥚' }, `In elk doosje zitten ${per} eieren. Hoeveel eieren zitten er in ${k} doosjes?`, k * per);
+    return input({ ...base, hint: 'Telkens evenveel: vermenigvuldigen.', explain: `${k} × ${per} = ${k * per} eieren.`, visual: '🥚' }, `In elk doosje zitten ${per} eieren. Hoeveel eieren zitten er in ${k} doosjes?`, k * per);
   }
   if (t === 3) {
     const per = pick(r, tableSet(g, d));
     const k = int(r, 2, 10);
-    return input({ id, subject: S, goal, difficulty: d, hint: 'Eerlijk verdelen: delen.', explain: `${k * per} : ${per} = ${k}.`, visual: '🍬' }, `${k * per} snoepjes worden eerlijk verdeeld over ${per} kinderen. Hoeveel krijgt elk kind?`, k);
+    return input({ ...base, hint: 'Eerlijk verdelen: delen.', explain: `${k * per} : ${per} = ${k}.`, visual: '🍬' }, `${k * per} snoepjes worden eerlijk verdeeld over ${per} kinderen. Hoeveel krijgt elk kind?`, k);
   }
-  const start = int(r, 7, 9);
-  const dur = int(r, 1, 3);
-  return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Tel de uren verder.', explain: `${start} uur + ${dur} uur = ${start + dur} uur.`, visual: '🕘' }, `De film begint om ${start} uur en duurt ${dur} uur. Hoe laat is hij gedaan?`, `${start + dur} uur`, [`${start + dur + 1} uur`, `${start + dur - 2} uur`, `${start} uur`]);
+  if (t === 4) {
+    const start = int(r, 7, 9);
+    const dur = int(r, 1, 3);
+    return choice(r, { ...base, hint: 'Tel de uren verder.', explain: `${start} uur + ${dur} uur = ${start + dur} uur.`, visual: '🕘' }, `De film begint om ${start} uur en duurt ${dur} uur. Hoe laat is hij gedaan?`, `${start + dur} uur`, [`${start + dur + 1} uur`, `${start + dur - 2} uur`, `${start} uur`]);
+  }
+  if (t === 5) {
+    // wisselgeld
+    const price = g === 2 ? int(r, 2, 9) : int(r, 11, 45);
+    const paid = g === 2 ? 10 : price <= 20 ? 20 : 50;
+    return input({ ...base, hint: 'Wat je terugkrijgt = wat je geeft min de prijs.', explain: `${paid} - ${price} = ${paid - price} euro terug.`, visual: '💶' }, `${n} koopt een boek van ${price} euro en betaalt met ${paid} euro. Hoeveel euro krijgt ${n} terug?`, paid - price);
+  }
+  if (t === 6) {
+    // vergelijken: hoeveel meer
+    const a = int(r, 5, g === 2 ? 40 : 300);
+    const b = a + int(r, 2, g === 2 ? 25 : 200);
+    const m = pick(r, NAMES.filter((x) => x !== n));
+    return input({ ...base, hint: 'Hoeveel meer? Trek het kleinste getal af van het grootste.', explain: `${b} - ${a} = ${b - a}.`, visual: '📚' }, `${n} las ${a} bladzijden. ${m} las er ${b}. Hoeveel bladzijden las ${m} meer?`, b - a);
+  }
+  if (t === 7) {
+    // twee stappen
+    const a = int(r, 10, g === 2 ? 30 : 80);
+    const b = int(r, 2, 9);
+    const c = int(r, 2, Math.min(a + b - 1, 20));
+    return input({ ...base, hint: 'Twee stappen: eerst erbij, dan eraf.', explain: `${a} + ${b} = ${a + b}, en ${a + b} - ${c} = ${a + b - c}.`, visual: '🚌' }, `Op de bus zitten ${a} mensen. Er stappen ${b} mensen op en ${c} mensen af. Hoeveel mensen zitten er nu op de bus?`, a + b - c);
+  }
+  if (t === 8) {
+    // meten
+    const len = g === 2 ? int(r, 2, 9) * 10 : int(r, 12, 60) * 5;
+    const k = int(r, 2, g === 2 ? 3 : 5);
+    return input({ ...base, hint: 'Leg de stukken achter elkaar: vermenigvuldigen of optellen.', explain: `${k} × ${len} = ${k * len}, dus ${k * len} cm.`, visual: '📏' }, `${n} legt ${k} linten van ${len} cm achter elkaar. Hoe lang is dat samen, in cm?`, k * len);
+  }
+  // groepjes maken, met rest in het 3de leerjaar
+  const per = pick(r, g === 2 ? [2, 5, 10] : [3, 4, 5, 6]);
+  const groups = int(r, 2, 9);
+  const rest = g === 3 && d >= 2 ? int(r, 1, per - 1) : 0;
+  const total = groups * per + rest;
+  return input({ ...base, hint: `Hoeveel keer past ${per} in ${total}?`, explain: rest ? `${total} : ${per} = ${groups}, rest ${rest}. Er zijn ${groups} volle groepjes.` : `${total} : ${per} = ${groups} groepjes.`, visual: '👫' }, `${total} kinderen maken groepjes van ${per}. Hoeveel volle groepjes zijn er?`, groups);
 };
 
 const logisch: Gen = (r, g, id, d) => {

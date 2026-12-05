@@ -303,6 +303,115 @@ export const READING_TEXTS: ReadingText[] = [
       { q: 'Waarom eet hij zoveel in de herfst?', a: 'voor zijn winterslaap', wrong: ['omdat hij verveeld is', 'om te groeien'] },
       { q: 'Waarvan maakt hij een nest?', a: 'van bladeren', wrong: ['van stenen', 'van papier'] }
     ]
+  },
+  // v3.1: extra handgeschreven teksten
+  {
+    id: 'r2-09', grade: 2, title: 'De nieuwe fiets', emoji: '🚲',
+    text: 'Sem krijgt een blauwe fiets voor zijn verjaardag. Eerst valt hij een paar keer. Papa houdt het zadel vast. Na drie dagen kan Sem alleen fietsen. Hij fietst trots naar de bakker.',
+    questions: [
+      { q: 'Welke kleur heeft de fiets?', a: 'blauw', wrong: ['groen', 'rood'] },
+      { q: 'Wie helpt Sem?', a: 'papa', wrong: ['oma', 'de juf'] },
+      { q: 'Na hoeveel dagen kan Sem alleen fietsen?', a: 'drie', wrong: ['één', 'tien'] }
+    ]
+  },
+  {
+    id: 'r2-10', grade: 2, title: 'Regen', emoji: '🌧️',
+    text: 'Het regent hard. Lotte trekt haar laarzen en haar gele regenjas aan. Ze springt in elke plas. Thuis zijn haar sokken toch nat. Mama lacht en geeft haar warme chocolademelk.',
+    questions: [
+      { q: 'Wat trekt Lotte aan?', a: 'laarzen en een regenjas', wrong: ['sandalen en een pet', 'een badpak'] },
+      { q: 'Wat doet Lotte buiten?', a: 'in plassen springen', wrong: ['zwemmen', 'slapen'] },
+      { q: 'Wat krijgt Lotte thuis?', a: 'warme chocolademelk', wrong: ['een ijsje', 'een nieuwe jas'] }
+    ]
+  },
+  {
+    id: 'r2-11', grade: 2, title: 'De zieke kat', emoji: '🐈',
+    text: 'Poes Mimi wil niet eten. Ze ligt de hele dag in haar mand. Kato gaat met mama naar de dierenarts. De dierenarts geeft Mimi een pilletje. Twee dagen later speelt Mimi weer met een bolletje wol.',
+    questions: [
+      { q: 'Wat is er met Mimi?', a: 'ze is ziek', wrong: ['ze is weggelopen', 'ze heeft honger'] },
+      { q: 'Wie helpt Mimi beter worden?', a: 'de dierenarts', wrong: ['de bakker', 'de buurman'] },
+      { q: 'Waarmee speelt Mimi op het einde?', a: 'een bolletje wol', wrong: ['een bal', 'een muis'] }
+    ]
+  },
+  {
+    id: 'r2-12', grade: 2, title: 'Zandkasteel', emoji: '🏖️',
+    text: 'Aan zee bouwen Ilias en zijn zus een groot zandkasteel. Ze maken een gracht en vier torens. Op de hoogste toren zetten ze een schelp. Dan komt de zee dichterbij. De gracht loopt vol water.',
+    questions: [
+      { q: 'Hoeveel torens heeft het kasteel?', a: 'vier', wrong: ['twee', 'zes'] },
+      { q: 'Wat staat er op de hoogste toren?', a: 'een schelp', wrong: ['een vlag', 'een steen'] },
+      { q: 'Waarmee loopt de gracht vol?', a: 'water', wrong: ['zand', 'bladeren'] }
+    ]
+  },
+  {
+    id: 'r2-13', grade: 2, title: 'Samen opruimen', emoji: '🧸',
+    text: 'De klas is een rommel. Juf zegt: "Wie helpt?" Iedereen helpt mee. Yara zet de boeken in de kast. Tom raapt papiertjes op. In vijf minuten is alles netjes. Samen gaat het snel.',
+    questions: [
+      { q: 'Wat doet Yara?', a: 'boeken in de kast zetten', wrong: ['papiertjes oprapen', 'de bord poetsen'] },
+      { q: 'Hoe lang duurt het opruimen?', a: 'vijf minuten', wrong: ['een uur', 'een dag'] },
+      { q: 'Wat leren we uit dit verhaal?', a: 'samen gaat het sneller', wrong: ['alleen gaat het sneller', 'opruimen is niet nodig'] }
+    ]
+  },
+  {
+    id: 'r2-14', grade: 2, title: 'De sneeuwman', emoji: '⛄',
+    text: 'Het heeft gesneeuwd. Fien en Bram rollen twee grote ballen. Ze zetten de kleine bal op de grote. Een wortel wordt de neus. Twee steentjes zijn de ogen. Bram geeft de sneeuwman zijn sjaal.',
+    questions: [
+      { q: 'Wat is de neus van de sneeuwman?', a: 'een wortel', wrong: ['een steentje', 'een tak'] },
+      { q: 'Waarmee maken ze de ogen?', a: 'steentjes', wrong: ['knopen', 'bladeren'] },
+      { q: 'Wat geeft Bram aan de sneeuwman?', a: 'zijn sjaal', wrong: ['zijn muts', 'zijn handschoenen'] }
+    ]
+  },
+  {
+    id: 'r3-09', grade: 3, title: 'Het geheim van de bijen', emoji: '🐝',
+    text: 'Een bij die bloemen met veel nectar vindt, vliegt terug naar de korf. Daar maakt ze een soort dansje. Door de richting en de snelheid van de dans weten de andere bijen waar de bloemen zijn. Zo vinden ze samen genoeg voedsel. Van de nectar maken de bijen honing.',
+    questions: [
+      { q: 'Waarom maakt de bij een dansje?', a: 'om te tonen waar de bloemen zijn', wrong: ['omdat ze blij is', 'om warm te worden'] },
+      { q: 'Wat maken de bijen van nectar?', a: 'honing', wrong: ['was', 'stuifmeel'] },
+      { q: 'Wat vertelt de richting van de dans?', a: 'waar de bloemen zijn', wrong: ['hoe oud de bij is', 'hoe laat het is'] }
+    ]
+  },
+  {
+    id: 'r3-10', grade: 3, title: 'De verloren sleutel', emoji: '🔑',
+    text: 'Na school kan Nora de voordeur niet openen: haar sleutel is weg. Ze denkt na. In de turnles had ze haar jas uitgedaan. Ze loopt terug naar school. De conciërge heeft een sleutel met een roze hanger gevonden. Het is die van Nora! Voortaan hangt ze haar sleutel aan een koord.',
+    questions: [
+      { q: 'Waar was Nora haar sleutel kwijtgeraakt?', a: 'op school', wrong: ['in de winkel', 'in het park'] },
+      { q: 'Hoe herkent Nora haar sleutel?', a: 'aan de roze hanger', wrong: ['aan de kleur van de deur', 'aan haar naam'] },
+      { q: 'Wat doet Nora voortaan?', a: 'de sleutel aan een koord hangen', wrong: ['de deur openlaten', 'geen sleutel meer meenemen'] }
+    ]
+  },
+  {
+    id: 'r3-11', grade: 3, title: 'Van zaadje tot zonnebloem', emoji: '🌻',
+    text: 'In april plant Lars een zonnebloempit in een potje aarde. Hij geeft elke dag een beetje water. Na een week piept er een groen kiemplantje boven. In mei zet hij de plant in de tuin. In augustus is de zonnebloem groter dan Lars zelf. De bloem draait mee met de zon.',
+    questions: [
+      { q: 'Wanneer plant Lars de pit?', a: 'in april', wrong: ['in augustus', 'in december'] },
+      { q: 'Wat zie je na een week?', a: 'een kiemplantje', wrong: ['een grote bloem', 'niets'] },
+      { q: 'Wat doet de bloem met de zon?', a: 'ze draait mee', wrong: ['ze verstopt zich', 'ze wordt kleiner'] }
+    ]
+  },
+  {
+    id: 'r3-12', grade: 3, title: 'Een brief aan oma', emoji: '✉️',
+    text: 'Lieve oma, vorige week was ik op schoolreis naar de zoo. Ik zag een olifant die zich waste met zijn slurf. Het mooiste vond ik de pinguïns: ze gleden op hun buik in het water. Kom je zondag op bezoek? Dan toon ik je mijn foto\'s. Veel kusjes van Amira.',
+    questions: [
+      { q: 'Wat voor tekst is dit?', a: 'een brief', wrong: ['een recept', 'een gedicht'] },
+      { q: 'Wat vond Amira het mooiste?', a: 'de pinguïns', wrong: ['de olifant', 'de leeuwen'] },
+      { q: 'Wat vraagt Amira aan oma?', a: 'of ze zondag op bezoek komt', wrong: ['of ze naar de zoo gaat', 'of ze foto\'s stuurt'] }
+    ]
+  },
+  {
+    id: 'r3-13', grade: 3, title: 'Hoe maak je pannenkoeken?', emoji: '🥞',
+    text: 'Je hebt bloem, melk, eieren en een snuifje zout nodig. Doe de bloem in een kom. Breek de eieren erboven. Giet er al roerend langzaam melk bij, tot het beslag glad is. Vraag een volwassene om de pan heet te maken. Bak de pannenkoek tot beide kanten goudbruin zijn.',
+    questions: [
+      { q: 'Wat doe je eerst in de kom?', a: 'de bloem', wrong: ['de melk', 'het zout'] },
+      { q: 'Wanneer is het beslag goed?', a: 'als het glad is', wrong: ['als het koud is', 'als het zwart is'] },
+      { q: 'Wie maakt de pan heet?', a: 'een volwassene', wrong: ['het kind alleen', 'niemand'] }
+    ]
+  },
+  {
+    id: 'r3-14', grade: 3, title: 'De trein van zeven uur', emoji: '🚆',
+    text: 'Elke ochtend neemt mama de trein van zeven uur naar Gent. Vandaag heeft de trein tien minuten vertraging door een defecte wissel. Mama stuurt een bericht naar haar werk. Ze leest intussen een boek op het perron. Om tien over zeven rijdt de trein eindelijk binnen.',
+    questions: [
+      { q: 'Waarom heeft de trein vertraging?', a: 'door een defecte wissel', wrong: ['door sneeuw', 'door een staking'] },
+      { q: 'Wat doet mama terwijl ze wacht?', a: 'een boek lezen', wrong: ['koffie drinken', 'slapen'] },
+      { q: 'Hoe laat komt de trein aan?', a: 'om tien over zeven', wrong: ['om zeven uur', 'om half acht'] }
+    ]
   }
 ];
 
@@ -315,7 +424,17 @@ export const WRITING_PROMPTS: string[] = [
   'Schrijf een boodschappenlijstje met vijf dingen.',
   'Wat deed je vorig weekend? Schrijf twee zinnen.',
   'Maak een tekening van een monster en geef het een naam.',
-  'Schrijf een raadsel over een dier.'
+  'Schrijf een raadsel over een dier.',
+  'Maak een stripje van drie vakjes over je ochtend.',
+  'Schrijf een recept voor een gekke soep.',
+  'Teken een kaart van je straat met drie dingen erop.',
+  'Bedenk een nieuw spel voor op de speelplaats en schrijf de regels.',
+  'Schrijf vijf woorden die rijmen op "maan".',
+  'Interview iemand thuis: stel drie vragen en schrijf de antwoorden op.',
+  'Maak een affiche voor een verzonnen voorstelling.',
+  'Schrijf wat je zou doen als je een dag onzichtbaar was.',
+  'Verzamel vijf blaadjes en sorteer ze van klein naar groot.',
+  'Schrijf een bedankkaartje voor iemand op school.'
 ];
 
 export const MOVEMENT_BREAKS: string[] = [

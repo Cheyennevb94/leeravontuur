@@ -1,16 +1,22 @@
-# Curriculum – Mijn Leeravontuur 3.0
+# Curriculum – Mijn Leeravontuur 3.1
 
 ## Bronnen
 - Vlaamse overheid, *Nieuwe minimumdoelen basisonderwijs* – https://www.vlaanderen.be/onderwijsprofessionals/lesgeven-en-begeleiden/opleidingsinhouden/opleidingsinhouden-basisonderwijs/nieuwe-minimumdoelen-basisonderwijs (geraadpleegd december 2026).
 - Decreet en bijlage minimumdoelen basisonderwijs (PDF, via bovenstaande pagina).
 - Zoekfunctie onderwijsdoelen: https://onderwijsdoelen.be
 
-### Wat de bronnen zeggen (samengevat)
-- Sinds 1 september 2025 zijn er nieuwe minimumdoelen in het basisonderwijs, voor tien vakdisciplines (o.a. Nederlands, wiskunde, wetenschap en techniek, aardrijkskunde, geschiedenis, ICT, attitudes).
-- Kleuter + lager 1ste–3de jaar: in 2026-2027 verplicht voor Nederlands, wiskunde en W&T; vanaf 2027-2028 alle nieuwe minimumdoelen.
+- Vlaamse overheid, *Nieuwe minimumdoelen in het basisonderwijs* – https://www.vlaanderen.be/onderwijs-en-vorming/leerstof/onderwijsdoelen/nieuwe-minimumdoelen-in-het-basisonderwijs (opnieuw geraadpleegd 5 december 2026 voor 3.1).
+
+### A. Wat officieel is (uit de bronnen, samengevat)
+- Nieuwe minimumdoelen voor o.a. Nederlands, wiskunde, wetenschap en techniek, Frans, ICT, geschiedenis, aardrijkskunde, LO, muzische vorming en attitudes.
+- 2025-2026: overal nog de oude eindtermen (nieuwe doelen optioneel als schooldoelen).
+- **2026-2027 (dit schooljaar): 1ste–3de leerjaar verplicht voor Nederlands, wiskunde en wetenschap en techniek.** Vanaf 2027-2028 alle nieuwe minimumdoelen in het 1ste–3de leerjaar.
 - Minimumdoelen gelden op ankerpunten (einde kleuter, **einde 4de leerjaar**, einde lager). Er zijn **geen officiële doelen per leerjaar**; de verdeling per leerjaar gebeurt via het leerplan van de onderwijsverstrekker. Wereldoriëntatie mag als leergebied blijven.
 
+### B. Wat onze eigen keuze is
 **Gevolg voor deze app:** de verdeling over het 2de en 3de leerjaar hieronder is een eigen, gangbare leerlijn naar het ankerpunt "einde 4de leerjaar". Ze is **niet** gekoppeld aan specifieke minimumdoelcodes en moet afgestemd worden op het leerplan van de school (bv. Katholiek Onderwijs Vlaanderen, GO!, OVSG). Status: *nog te controleren door een leerkracht*.
+
+Alles onder "Opbouw per leerjaar" en "Leerdoelen" hieronder is deel B: een eigen verdeling, geen officiële tekst. De app noemt nergens een minimumdoelcode, omdat we die koppeling niet per doel hebben kunnen nakijken.
 
 ## Opbouw per leerjaar
 - 52 weken × 4 lessen × 6 vragen = 208 lessen en 1.248 vragen per leerjaar (416 / 2.496 totaal; automatisch getest).
@@ -19,6 +25,9 @@
 - Moeilijkheid: niveau 1 (week 1–17), 2 (18–35), 3 (36–52). Eerste twee vragen van elke les een niveau lager.
 - Lessen duren 6–8 minuten. Bewegings- en creatieve opdrachten bij een deel van de lessen.
 - Maanddoelen worden per programmamaand afgeleid; het programma start op elke datum; ouders pauzeren vakantie- en rustweken.
+- **Eerst uitleg, dan oefenen (3.1):** elke gewone les start met een korte uitleg, een uitgewerkt voorbeeld en een tip voor het onderwerp (`src/content/guides.ts`). Pas daarna komen de vragen, en de eerste twee vragen zijn een niveau makkelijker.
+- **Weekplanning (3.1):** standaard lessen op maandag, dinsdag, donderdag en vrijdag; woensdag herhalen en een spel; Arabisch op woensdag en zaterdag. Ouders kiezen de dagen zelf. Het is een voorstel: het kind kiest altijd vrij, gemiste dagen schuiven door (`src/domain/planning.ts`).
+- **Leercoach (3.1):** tip, kleine stappen, minder keuzes, voorbeeld, maximaal 3 pogingen, daarna uitleg en een gelijkaardige oefenvraag die niet meetelt. Oefenstanden rustig (4 vragen), normaal (6), extra uitdaging (6 + 2 bonusvragen, niet meegeteld in de statistiek).
 
 ## Leerdoelen (ids)
 ### Rekenen (`g2-rek-*`, `g3-rek-*`)
@@ -37,17 +46,19 @@
 | meten | m/cm, schatten | mm, km, l/dl |
 | wegen | kg/g kiezen, optellen | kg ↔ g |
 | meetkunde | vlakke figuren, hoeken | + ruimtefiguren, omtrek |
-| vraagstukken | +, −, ×, :, tijd | idem, grotere getallen |
+| vraagstukken | 10 soorten: erbij, eraf, keer, verdelen, tijd, wisselgeld, vergelijken, twee stappen, meten, groepjes | idem, grotere getallen, groepjes met rest |
 | logisch | reeksen, patronen | idem |
 
 ### Nederlands (`g*-ned-*`)
-technisch lezen, begrijpend lezen (16 eigen leesteksten), spelling (klankgroepen, ei/ij, au/ou, d/t, sch, open/gesloten lettergreep, eeuw/ieuw), dictee (voorgelezen), woordenschat (synoniemen/tegenstellingen), zinsbouw (woordvolgorde), grammatica (lidwoord, verkleinwoord; 3de lj. ook werkwoordsvorm en werkwoord herkennen), luisteren. Schrijfopdrachten zijn open opdrachten zonder automatische beoordeling.
+technisch lezen, begrijpend lezen (28 eigen leesteksten, waaronder een brief, een recept en informatieve teksten), spelling (klankgroepen, ei/ij, au/ou, d/t, sch, open/gesloten lettergreep, eeuw/ieuw), dictee (voorgelezen), woordenschat (synoniemen/tegenstellingen), zinsbouw (woordvolgorde), grammatica (lidwoord, verkleinwoord; 3de lj. ook werkwoordsvorm en werkwoord herkennen), luisteren. Schrijf- en creatieve opdrachten (18) zijn open opdrachten zonder automatische beoordeling; ze verschijnen bij een deel van de lessen en in de werkboeken met schrijfruimte.
 
 ### Wereldoriëntatie (`g*-wo-*`)
 dieren en planten, natuur en milieu, menselijk lichaam, gezondheid, verkeer, tijd en geschiedenis, ruimte en aardrijkskunde (België/Vlaanderen), techniek, maatschappij, seizoenen en weer. ±115 handgeschreven feiten, als meerkeuze of "klopt dit?".
 
 ### Arabisch (`ar-*`) – onafhankelijk niveausysteem (15 niveaus)
 Baghdadi-opbouw: letters (3 niveaus) → fatha → kasra → damma → samen → tanwin → lange klinkers → sukun → shadda → verbonden letters → woordjes → korte zinnen (+ omgangsvormen) → voorbereiding Koranlezen (enkel soera-namen, Nederlandse namen, aantal verzen).
+
+**3.1: module met leerkracht-controle.** Letterkaarten tonen elke letter alleen, vooraan, midden en achteraan (vormen via de tatweel, zodat de browser de echte verbonden vorm kiest). Klank: een opname van de leerkracht (pas na goedkeuring) of, alleen voor losse letters, een duidelijk gemarkeerde computerstem. Soerateksten, recitaties en profetenverhalen zitten **niet** in de app: een ouder of leerkracht voegt ze toe met bron en gebruiksrechten, ze starten als "wacht op controle", en kinderen zien ze pas na goedkeuring met naam van de controleur. Elke wijziging zet de status terug. Er zijn 5 korte conceptverhalen (Nuh, Ibrahim, Yunus, Yusuf, Muhammad) die als concept geladen kunnen worden; ze zijn niet gecontroleerd en blijven verborgen tot een leerkracht ze goedkeurt. Een computerstem wordt nooit gebruikt voor Koranrecitatie.
 
 ## Controle en eerlijke status
 | Onderdeel | Automatisch gecontroleerd | Menselijke controle |
@@ -57,6 +68,7 @@ Baghdadi-opbouw: letters (3 niveaus) → fatha → kasra → damma → samen →
 | WO | structuur; feiten zijn basiskennis | nog te doen |
 | Arabisch | 28 letters, 6 niet-verbindende letters, structuur | **verplicht**: bevoegde Arabisch-/Koranleerkracht |
 | Koranteksten | n.v.t. – bewust niet opgenomen | aan te leveren uit gecontroleerde bron (bv. Tanzil met bronvermelding) |
-| Profetenverhalen | enkel onderwerpen | tekst aan te leveren en te controleren |
+| Profetenverhalen | 5 conceptteksten, verborgen tot goedkeuring | **verplicht**: nalezen, aanpassen en goedkeuren door leerkracht |
+| Letteropnames | bestandstype en grootte | opname door leerkracht, goedkeuren in de app |
 
-Uniciteit: leerjaar 2 heeft ±680 en leerjaar 3 ±800 verschillende vraagstellingen op 1.248 vragen; de rest zijn bewuste herhalingen (gespreide herhaling) met andere afleiders. Meer handgeschreven inhoud verhoogt dit.
+Uniciteit (3.0-meting): leerjaar 2 had ±680 en leerjaar 3 ±800 verschillende vraagstellingen op 1.248 vragen; de rest zijn bewuste herhalingen (gespreide herhaling) met andere afleiders. Meer handgeschreven inhoud verhoogt dit.

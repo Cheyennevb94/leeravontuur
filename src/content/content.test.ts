@@ -83,6 +83,21 @@ describe.each([2, 3] as Grade[])('jaarprogramma leerjaar %i', (g) => {
     expect(checked).toBeGreaterThan(100);
   });
 
+  it('vraagstukken: elke rekenstap in de uitleg klopt en eindigt bij het antwoord', () => {
+    const qs = getProgram(g).flatMap((w) => w.lessons.flatMap((l) => l.questions)).filter((q) => q.goal.endsWith('rek-vraagstukken') && q.kind === 'input');
+    expect(qs.length).toBeGreaterThan(20);
+    for (const q of qs) {
+      const steps = [...q.explain.matchAll(/(\d+) ([+\-×:]) (\d+) = (\d+)/g)];
+      expect(steps.length, q.prompt).toBeGreaterThan(0);
+      for (const [, a, op, b, c] of steps) {
+        const A = Number(a), B = Number(b);
+        const v = op === '+' ? A + B : op === '-' ? A - B : op === '×' ? A * B : Math.floor(A / B);
+        expect(v, q.explain).toBe(Number(c));
+      }
+      expect(Number(steps.at(-1)![4]), q.prompt).toBe(Number(q.answer));
+    }
+  });
+
   it('dekt alle vakken en is gevarieerd', () => {
     const subjects = new Set(lessons.map((l) => l.subject));
     expect(subjects).toEqual(new Set(['rekenen', 'nederlands', 'wo']));
