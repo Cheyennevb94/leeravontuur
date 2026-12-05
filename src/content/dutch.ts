@@ -46,7 +46,7 @@ const spelling: Gen = (r, g, id, d) => {
   const v = int(r, 0, 2);
   if (v <= 1) {
     const p = pick(r, pool);
-    return choice(r, { id, subject: S, goal, difficulty: d, hint: `Denk aan de regel: ${p.rule}.`, explain: `Je schrijft "${p.word}" (${p.rule}).`, visual: p.emoji }, 'Welk woord is juist geschreven?', p.word, [p.wrong]);
+    return choice(r, { id, subject: S, goal, difficulty: d, hint: `Denk aan de regel: ${p.rule}.`, explain: `Je schrijft "${p.word}" (${p.rule}).`, visual: p.emoji }, 'Kijk naar het plaatje. Welk woord is juist geschreven?', p.word, [p.wrong]);
   }
   const pl = pick(r, PLURALS.filter((x) => x.grade <= g));
   const wrongs = [pl.one + 'en', pl.one + 's', pl.one + pl.one.slice(-1) + 'en'].filter((x) => x !== pl.many);
@@ -98,7 +98,7 @@ const grammatica: Gen = (r, g, id, d) => {
   const verbsInSentence = ['vallen', 'maak', 'vertelt', 'is', 'zwem', 'verkoopt', 'speelt', 'heeft', 'bezochten', 'gaan'];
   const verb = s.words.find((w) => verbsInSentence.includes(w.replace(/[.?]/g, '')));
   if (!verb) return grammatica(r, g, id, d);
-  const others = sample(r, s.words.filter((w) => w !== verb), 3).map((w) => w.replace(/[.?]/g, ''));
+  const others = sample(r, s.words.filter((w) => w !== verb && !['gezien'].includes(w.replace(/[.?]/g, ''))), 3).map((w) => w.replace(/[.?]/g, ''));
   return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Het werkwoord vertelt wat iemand doet of is.', explain: `In "${s.words.join(' ')}" is "${verb}" het werkwoord.` }, `Welk woord is het werkwoord? "${s.words.join(' ')}"`, verb, others);
 };
 

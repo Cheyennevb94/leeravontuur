@@ -79,7 +79,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const go = (r: Route) => {
     // Ouderomgeving vergrendelt zodra je ze verlaat.
-    if (r.name !== 'parent' && r.name !== 'print' && route.name === 'parent') setParentUnlocked(false);
+    if (r.name !== 'parent' && r.name !== 'print' && (route.name === 'parent' || route.name === 'print')) setParentUnlocked(false);
     setRoute(r);
     window.scrollTo?.(0, 0);
   };

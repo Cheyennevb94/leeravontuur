@@ -38,7 +38,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     qStarted.current = Date.now();
     setValue(q?.kind === 'clock' ? { h: 12, m: 0 } : null);
     setTries(0);
-    setHints(small ? 1 : 0);
+    setHints(0);
     setFeedback(null);
     setRevealed(false);
   }, [i, q?.id, small]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -144,7 +144,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
         <div className="card grid gap-5" dir="ltr">
           <QuestionView q={q} value={value} onChange={(v) => { setValue(v); if (feedback === 'wrong' && !revealed) setFeedback(null); }} feedback={feedback} readAloud={child.a11y.readAloud} />
 
-          {hints > 0 && !revealed && feedback !== 'right' && (
+          {(hints > 0 || small) && !revealed && feedback !== 'right' && (
             <p className="flex items-start gap-2 rounded-2xl bg-soft p-3 text-lg" role="status"><Lightbulb aria-hidden className="shrink-0 text-accent" /> Tip: {q.hint}</p>
           )}
           {feedback === 'wrong' && !revealed && <p className="text-lg font-bold" role="status">{ENCOURAGE[tries % ENCOURAGE.length]}</p>}
@@ -158,7 +158,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
           {feedback === 'right' && <p className="pop text-xl font-bold" role="status">{PRAISE[(i + tries) % PRAISE.length]} {q.explain}</p>}
 
           <div className="flex flex-wrap justify-end gap-3">
-            {feedback !== 'right' && !revealed && hints === 0 && <button className="btn btn-soft" onClick={() => setHints(1)}><Lightbulb aria-hidden /> Tip</button>}
+            {feedback !== 'right' && !revealed && hints === 0 && !small && <button className="btn btn-soft" onClick={() => setHints(1)}><Lightbulb aria-hidden /> Tip</button>}
             {feedback === 'right' || revealed ? (
               <button className="btn" onClick={next} autoFocus>{i + 1 < questions.length ? 'Volgende' : 'Klaar'}</button>
             ) : (

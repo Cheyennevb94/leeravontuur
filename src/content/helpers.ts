@@ -16,7 +16,15 @@ interface Meta {
 
 export function choice(r: Rand, m: Meta, prompt: string, answer: string | number, distractors: (string | number)[]): ChoiceQuestion {
   const a = String(answer);
-  const ds = [...new Set(distractors.map(String))].filter((d) => d !== a).slice(0, 3);
+  // ontdubbel hoofdletterongevoelig: "Haa" en "haa" zijn voor een kind hetzelfde
+  const seen = new Set([a.toLowerCase()]);
+  const ds: string[] = [];
+  for (const d of distractors.map(String)) {
+    if (seen.has(d.toLowerCase())) continue;
+    seen.add(d.toLowerCase());
+    ds.push(d);
+    if (ds.length === 3) break;
+  }
   return { ...m, difficulty: m.difficulty ?? 1, kind: m.speak ? 'listen' : 'choice', prompt, answer: a, options: shuffle(r, [a, ...ds]) };
 }
 

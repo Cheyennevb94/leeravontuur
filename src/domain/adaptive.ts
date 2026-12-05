@@ -4,11 +4,8 @@ import type { Attempt, ReviewItem } from './types';
 
 export const BOX_INTERVAL_DAYS = [1, 2, 4, 8, 16];
 
-const addDays = (iso: string, n: number) => {
-  const d = new Date(iso);
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-};
+import { addDays } from './dates';
+export const MASTERED = '9999-12-31';
 
 /** Werk de herhaaldoos bij na een poging. */
 export function updateReview(prev: ReviewItem | undefined, a: Pick<Attempt, 'childId' | 'questionId' | 'lessonId' | 'firstTry' | 'correct' | 'hintsUsed'>, today: string): ReviewItem | null {
@@ -17,13 +14,15 @@ export function updateReview(prev: ReviewItem | undefined, a: Pick<Attempt, 'chi
     if (ok) return null; // meteen juist: niet in herhaling
     return { id: `${a.childId}:${a.questionId}`, childId: a.childId, questionId: a.questionId, lessonId: a.lessonId, box: 0, due: addDays(today, 1), lapses: 1 };
   }
+  // Juist in de laatste doos: beheerst, komt niet meer terug.
+  if (ok && prev.box >= 4) return { ...prev, due: MASTERED };
   const box = ok ? Math.min(4, prev.box + 1) : 0;
   return { ...prev, box, due: addDays(today, BOX_INTERVAL_DAYS[box]), lapses: prev.lapses + (ok ? 0 : 1) };
 }
 
 export function dueReviews(items: ReviewItem[], today: string, limit = 6): ReviewItem[] {
   return items
-    .filter((i) => i.due <= today && !(i.box >= 4 && i.lapses === 0))
+    .filter((i) => i.due <= today && i.due !== MASTERED)
     .sort((a, b) => a.box - b.box || a.due.localeCompare(b.due))
     .slice(0, limit);
 }

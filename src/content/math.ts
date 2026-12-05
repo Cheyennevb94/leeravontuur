@@ -271,11 +271,11 @@ const kalender: Gen = (r, g, id, d) => {
   }
   if (v === 2) {
     const q = pick(r, [
-      { p: 'Hoeveel dagen heeft een week?', a: 7, w: [5, 10, 12] },
-      { p: 'Hoeveel maanden heeft een jaar?', a: 12, w: [10, 7, 52] },
-      { p: 'Hoeveel uren heeft een dag?', a: 24, w: [12, 60, 7] }
+      { p: 'Hoeveel dagen heeft een week?', a: 7, w: [5, 10, 12], x: 'Een week heeft 7 dagen.' },
+      { p: 'Hoeveel maanden heeft een jaar?', a: 12, w: [10, 7, 52], x: 'Een jaar heeft 12 maanden.' },
+      { p: 'Hoeveel uren heeft een dag?', a: 24, w: [12, 60, 7], x: 'Een dag heeft 24 uren.' }
     ]);
-    return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Denk aan de kalender thuis.', explain: `${q.p.replace('Hoeveel', 'Er zijn')} → ${q.a}.` }, q.p, q.a, q.w);
+    return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Denk aan de kalender thuis.', explain: q.x }, q.p, q.a, q.w);
   }
   const i = pick(r, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   const ans = MONTH_DAYS[i];
@@ -400,9 +400,9 @@ const vraagstukken: Gen = (r, g, id, d) => {
     const k = int(r, 2, 10);
     return input({ id, subject: S, goal, difficulty: d, hint: 'Eerlijk verdelen: delen.', explain: `${k * per} : ${per} = ${k}.`, visual: '🍬' }, `${k * per} snoepjes worden eerlijk verdeeld over ${per} kinderen. Hoeveel krijgt elk kind?`, k);
   }
-  const start = int(r, 7, 10);
+  const start = int(r, 7, 9);
   const dur = int(r, 1, 3);
-  return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Tel de uren verder.', explain: `${start} uur + ${dur} uur = ${start + dur} uur.`, visual: '🕘' }, `De film begint om ${start} uur en duurt ${dur} uur. Hoe laat is hij gedaan?`, `${start + dur} uur`, [`${start + dur + 1} uur`, `${start + dur - 1} uur`, `${start} uur`]);
+  return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Tel de uren verder.', explain: `${start} uur + ${dur} uur = ${start + dur} uur.`, visual: '🕘' }, `De film begint om ${start} uur en duurt ${dur} uur. Hoe laat is hij gedaan?`, `${start + dur} uur`, [`${start + dur + 1} uur`, `${start + dur - 2} uur`, `${start} uur`]);
 };
 
 const logisch: Gen = (r, g, id, d) => {

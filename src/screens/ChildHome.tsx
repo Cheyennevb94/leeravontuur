@@ -7,6 +7,7 @@ import { levelForXp } from '../domain/gamification';
 import { dueReviews } from '../domain/adaptive';
 import type { Lesson, LessonResult, ReviewItem } from '../domain/types';
 import { Avatar, Meter, Page } from '../components/ui';
+import { localDay } from '../domain/dates';
 import { getTheme } from '../themes/themes';
 
 const SUBJECT_LABEL = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' } as const;
@@ -32,11 +33,11 @@ export function ChildHome() {
   const done = new Set(results.map((r) => r.lessonId));
   const lvl = levelForXp(balance.xp);
   const theme = getTheme(child.theme);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const due = dueReviews(reviews, today);
   const goals = monthGoals(program);
   const weekDone = week.lessons.filter((l) => done.has(l.id)).length;
-  const minutesToday = Math.round(results.filter((r) => r.at.slice(0, 10) === today).reduce((s, r) => s + r.seconds, 0) / 60);
+  const minutesToday = Math.round(results.filter((r) => localDay(new Date(r.at)) === today).reduce((s, r) => s + r.seconds, 0) / 60);
   const simple = child.a11y.simpleScreens;
 
   function startReview() {

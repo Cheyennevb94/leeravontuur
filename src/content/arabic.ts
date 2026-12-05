@@ -27,10 +27,11 @@ export function arabicQuestion(level: number, r: Rand, id: string): Question {
     case 'letters': {
       const pool = lettersFor(level);
       const l = pick(r, pool);
+      const others = sample(r, pool.filter((x) => x.ch !== l.ch && x.name.toLowerCase() !== l.name.toLowerCase()), 5);
       if (r() < 0.5) {
-        return choice(r, { ...base(id, 'ar-letters', 'Kijk naar de puntjes: hoeveel en waar?', `Dit is de letter ${l.name}.`), visual: l.ch }, 'Hoe heet deze letter?', l.name, sample(r, LETTERS.filter((x) => x.ch !== l.ch), 3).map((x) => x.name));
+        return choice(r, { ...base(id, 'ar-letters', 'Kijk naar de puntjes: hoeveel en waar?', `Dit is de letter ${l.name}.`), visual: l.ch }, 'Hoe heet deze letter?', l.name, others.map((x) => x.name));
       }
-      return choice(r, base(id, 'ar-letters', 'Zoek de vorm die bij de naam past.', `${l.name} schrijf je zo: ${l.ch}`), `Welke letter is ${l.name}?`, l.ch, sample(r, LETTERS.filter((x) => x.ch !== l.ch), 3).map((x) => x.ch));
+      return choice(r, base(id, 'ar-letters', 'Zoek de vorm die bij de naam past.', `${l.name} schrijf je zo: ${l.ch}`), `Welke letter is ${l.name}?`, l.ch, others.map((x) => x.ch));
     }
     case 'fatha':
       return vowelQuestion(r, id, HARAKAT[0]);

@@ -5,7 +5,8 @@ import { updateReview } from '../domain/adaptive';
 import { migrateProfile, PROFILE_SCHEMA_VERSION } from './migrations';
 import { uid } from '../domain/rng';
 
-const today = () => new Date().toISOString().slice(0, 10);
+import { localDay } from '../domain/dates';
+const today = () => localDay();
 
 // ---------- Profielen ----------
 export async function listProfiles(): Promise<ChildProfile[]> {
@@ -50,11 +51,14 @@ export async function byChild<S extends ChildStoreName>(store: S, childId: strin
 
 /** Voegt een boeking toe. Bestaat de id al, dan gebeurt er niets (idempotent). */
 export async function addLedger(entries: LedgerEntry[]): Promise<LedgerEntry[]> {
+  for (const e of entries) {
+    if (e.kind === 'xp' && e.amount < 0) throw new Error('XP kan niet dalen');
+    if (!Number.isFinite(e.amount)) throw new Error('Ongeldig bedrag');
+  }
   const db = await getDB();
   const tx = db.transaction('ledger', 'readwrite');
   const added: LedgerEntry[] = [];
   for (const e of entries) {
-    if (e.kind === 'xp' && e.amount < 0) throw new Error('XP kan niet dalen');
     if (!(await tx.store.get(e.id))) {
       await tx.store.add(e);
       added.push(e);
@@ -81,10 +85,19 @@ export async function recordAttempt(a: Attempt): Promise<void> {
 export async function saveResult(r: LessonResult): Promise<{ awarded: LedgerEntry[]; newUnlocks: Unlock[] }> {
   const db = await getDB();
   const prevResults = (await byChild('results', r.childId)).filter((x) => x.lessonId === r.lessonId && x.id !== r.id);
-  const already = await db.get('results', r.id);
-  if (!already) await db.put('results', r);
   const best = prevResults.length ? Math.max(...prevResults.map((x) => x.correctFirstTry)) : null;
-  const awarded = r.lessonId.startsWith('review-') && r.total === 0 ? [] : await addLedger(lessonAwards({ childId: r.childId, lessonId: r.lessonId, sessionId: r.sessionId, result: r, previousBestFirstTry: best, day: r.at.slice(0, 10), at: r.at }));
+  const entries = r.total === 0 ? [] : lessonAwards({ childId: r.childId, lessonId: r.lessonId, sessionId: r.sessionId, result: r, previousBestFirstTry: best, day: localDay(new Date(r.at)), at: r.at });
+  // Resultaat en beloningen in één transactie: alles of niets.
+  const tx = db.transaction(['results', 'ledger'], 'readwrite');
+  const awarded: LedgerEntry[] = [];
+  if (!(await tx.objectStore('results').get(r.id))) await tx.objectStore('results').put(r);
+  for (const e of entries) {
+    if (!(await tx.objectStore('ledger').get(e.id))) {
+      await tx.objectStore('ledger').add(e);
+      awarded.push(e);
+    }
+  }
+  await tx.done;
   const newUnlocks = await refreshUnlocks(r.childId);
   return { awarded, newUnlocks };
 }
@@ -93,7 +106,7 @@ export async function recordGamePlayed(childId: string, game: string, sessionId:
   const at = new Date().toISOString();
   const added = await addLedger([
     { id: `game:${childId}:${game}:${sessionId}`, childId, kind: 'xp', amount: 10, reason: `Spel: ${game}`, at },
-    { id: `gamecoins:${childId}:${game}:${at.slice(0, 10)}`, childId, kind: 'coins', amount: coins, reason: `Spel: ${game}`, at }
+    { id: `gamecoins:${childId}:${game}:${localDay()}`, childId, kind: 'coins', amount: coins, reason: `Spel: ${game}`, at }
   ]);
   await refreshUnlocks(childId);
   return added;
@@ -109,10 +122,12 @@ export async function computeStats(childId: string): Promise<Stats> {
   ]);
   const bySubject = { rekenen: 0, nederlands: 0, wo: 0, arabisch: 0 };
   const doneLessons = new Set<string>();
+  const perfect = new Set<string>();
   for (const r of results) {
     if (r.lessonId.startsWith('review-')) continue;
-    bySubject[r.subject]++;
+    if (!doneLessons.has(r.lessonId)) bySubject[r.subject]++;
     doneLessons.add(r.lessonId);
+    if (r.total > 0 && r.correctFirstTry === r.total) perfect.add(r.lessonId);
   }
   const weekMap = new Map<string, Set<string>>();
   for (const id of doneLessons) {
@@ -121,12 +136,13 @@ export async function computeStats(childId: string): Promise<Stats> {
   }
   const { xp } = totals(ledger);
   return {
-    lessonsDone: results.filter((r) => !r.lessonId.startsWith('review-')).length,
+    // verschillende lessen: één les 100 keer herhalen telt als één les
+    lessonsDone: doneLessons.size,
     lessonsBySubject: bySubject,
     correctFirstTry: results.reduce((s, r) => s + r.correctFirstTry, 0),
     correctAfterHint: results.reduce((s, r) => s + r.correctAfterHint, 0),
-    perfectLessons: results.filter((r) => r.total > 0 && r.correctFirstTry === r.total).length,
-    daysPracticed: new Set([...results.map((r) => r.at.slice(0, 10)), ...attempts.map((a) => a.at.slice(0, 10))]).size,
+    perfectLessons: perfect.size,
+    daysPracticed: new Set([...results.map((r) => localDay(new Date(r.at))), ...attempts.map((a) => localDay(new Date(a.at)))]).size,
     gamesPlayed: ledger.filter((e) => e.id.startsWith('game:')).length,
     level: levelForXp(xp).level,
     rewardsBought: requests.filter((q) => q.status !== 'geweigerd').length,
@@ -186,7 +202,10 @@ export async function saveParent(p: ParentSettings): Promise<void> {
 /** Kind vraagt een beloning aan. Munten worden pas afgeboekt bij goedkeuring. */
 export async function requestReward(childId: string, reward: RewardItem): Promise<RewardRequest | 'te-weinig'> {
   const { coins } = await balances(childId);
-  const pending = (await byChild('requests', childId)).filter((r) => r.status === 'aangevraagd').reduce((s, r) => s + r.price, 0);
+  const open = (await byChild('requests', childId)).filter((r) => r.status === 'aangevraagd');
+  const same = open.find((r) => r.rewardId === reward.id);
+  if (same) return same; // dubbel klikken maakt geen tweede aanvraag
+  const pending = open.reduce((s, r) => s + r.price, 0);
   if (coins - pending < reward.price) return 'te-weinig';
   const req: RewardRequest = { id: uid(), childId, rewardId: reward.id, title: reward.title, price: reward.price, status: 'aangevraagd', at: new Date().toISOString() };
   await (await getDB()).put('requests', req);
@@ -195,16 +214,28 @@ export async function requestReward(childId: string, reward: RewardItem): Promis
 
 export async function decideRequest(id: string, approve: boolean): Promise<void> {
   const db = await getDB();
-  const req = await db.get('requests', id);
-  if (!req || req.status !== 'aangevraagd') return;
   const at = new Date().toISOString();
-  if (approve) {
-    const { coins } = await balances(req.childId);
-    if (coins < req.price) throw new Error('Niet genoeg munten');
-    // munten afboeken: XP blijft ongemoeid
-    await addLedger([{ id: `spend:${req.id}`, childId: req.childId, kind: 'coins', amount: -req.price, reason: `Beloning: ${req.title}`, at }]);
+  // Eén transactie: status en afboeking samen, dubbel klikken doet niets extra.
+  const tx = db.transaction(['requests', 'ledger'], 'readwrite');
+  const req = await tx.objectStore('requests').get(id);
+  if (!req || req.status !== 'aangevraagd') {
+    await tx.done;
+    return;
   }
-  await db.put('requests', { ...req, status: approve ? 'goedgekeurd' : 'geweigerd', decidedAt: at });
+  if (approve) {
+    const entries = await tx.objectStore('ledger').index('byChild').getAll(req.childId);
+    const { coins } = totals(entries);
+    if (coins < req.price) {
+      tx.abort();
+      await tx.done.catch(() => undefined);
+      throw new Error('Niet genoeg munten');
+    }
+    // munten afboeken: XP blijft ongemoeid
+    const spend: LedgerEntry = { id: `spend:${req.id}`, childId: req.childId, kind: 'coins', amount: -req.price, reason: `Beloning: ${req.title}`, at };
+    if (!(await tx.objectStore('ledger').get(spend.id))) await tx.objectStore('ledger').add(spend);
+  }
+  await tx.objectStore('requests').put({ ...req, status: approve ? 'goedgekeurd' : 'geweigerd', decidedAt: at });
+  await tx.done;
   await refreshUnlocks(req.childId);
 }
 
@@ -223,16 +254,35 @@ export async function exportBackup(): Promise<Backup> {
   const db = await getDB();
   const data = {} as Backup['data'];
   for (const s of CHILD_STORES) data[s] = await db.getAll(s);
-  const parent = (await db.get('parent', 'parent')) ?? null;
+  const p = (await db.get('parent', 'parent')) ?? null;
+  // Pincode-gegevens gaan nooit mee in een back-up (kort pincode is offline te kraken).
+  const parent = p ? { id: p.id, failedAttempts: 0, rewards: p.rewards } : null;
   return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent };
 }
+
+const isStr = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length < 300;
 
 export function validateBackup(x: unknown): x is Backup {
   if (!x || typeof x !== 'object') return false;
   const b = x as Partial<Backup>;
   if (b.app !== 'mijn-leeravontuur' || !Array.isArray(b.profiles) || !b.data || typeof b.data !== 'object') return false;
+  if (typeof b.version === 'number' && b.version > 3) return false;
+  if (typeof b.dbVersion === 'number' && b.dbVersion > DB_VERSION) return false;
   for (const s of CHILD_STORES) if (!Array.isArray((b.data as Record<string, unknown>)[s])) return false;
-  return b.profiles.every((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && (p.grade === 2 || p.grade === 3));
+  if (!b.profiles.every((p) => p && isStr(p.id) && typeof p.name === 'string' && p.name.length <= 40 && (p.grade === 2 || p.grade === 3))) return false;
+  const ids = new Set(b.profiles.map((p) => p.id));
+  for (const s of CHILD_STORES) {
+    for (const rec of (b.data as Record<string, unknown[]>)[s]) {
+      const r = rec as Record<string, unknown>;
+      if (!r || !isStr(r.id) || !isStr(r.childId) || !ids.has(r.childId as string)) return false;
+    }
+  }
+  for (const e of b.data.ledger as Record<string, unknown>[]) {
+    if ((e.kind !== 'xp' && e.kind !== 'coins') || typeof e.amount !== 'number' || !Number.isFinite(e.amount)) return false;
+    if (e.kind === 'xp' && e.amount < 0) return false;
+  }
+  if (b.parent && !Array.isArray((b.parent as ParentSettings).rewards)) return false;
+  return true;
 }
 
 /** Herstelt een back-up. Bestaande records met dezelfde id worden overschreven. */
@@ -242,9 +292,14 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
   const stores = ['profiles', 'parent', ...CHILD_STORES] as const;
   const tx = db.transaction([...stores], 'readwrite');
   if (mode === 'vervangen') for (const s of stores) await tx.objectStore(s).clear();
-  for (const p of b.profiles) await tx.objectStore('profiles').put(migrateProfile(p));
+  for (const p of b.profiles) await tx.objectStore('profiles').put(sanitizeProfile(migrateProfile(p)));
   for (const s of CHILD_STORES) for (const rec of b.data[s]) await tx.objectStore(s).put(rec as never);
-  if (b.parent) await tx.objectStore('parent').put(b.parent);
+  // Pincode blijft altijd die van dit toestel; enkel de beloningenlijst wordt overgenomen.
+  if (b.parent) {
+    const cur = await tx.objectStore('parent').get('parent');
+    const rewards = mode === 'vervangen' || !cur ? b.parent.rewards : [...cur.rewards, ...b.parent.rewards.filter((r) => !cur.rewards.some((c) => c.id === r.id))];
+    await tx.objectStore('parent').put({ ...(cur ?? { id: 'parent', failedAttempts: 0 }), id: 'parent', rewards } as ParentSettings);
+  }
   await tx.done;
 }
 
@@ -257,6 +312,24 @@ export async function deleteChild(childId: string): Promise<void> {
   }
   await tx.objectStore('profiles').delete(childId);
   await tx.done;
+  const p = await getParent();
+  await saveParent({ ...p, rewards: p.rewards.map((r) => (r.childIds === 'all' ? r : { ...r, childIds: r.childIds.filter((c) => c !== childId) })).map((r) => (r.childIds !== 'all' && r.childIds.length === 0 ? { ...r, childIds: 'all' as const } : r)) });
+}
+
+/** Vult ontbrekende velden aan zodat een (oude of beschadigde) back-up de app niet breekt. */
+function sanitizeProfile(p: ChildProfile): ChildProfile {
+  const a11y = { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, ...(typeof p.a11y === 'object' ? p.a11y : {}) };
+  return {
+    ...p,
+    a11y,
+    avatar: p.avatar && typeof p.avatar.emoji === 'string' ? { ...p.avatar, accessories: Array.isArray(p.avatar.accessories) ? p.avatar.accessories : [] } : { kind: 'eigen', emoji: '🙂', accessories: [] },
+    pausedWeeks: Array.isArray(p.pausedWeeks) ? p.pausedWeeks.filter((n) => Number.isInteger(n)) : [],
+    favoriteThemes: Array.isArray(p.favoriteThemes) ? p.favoriteThemes : [],
+    favoriteColors: Array.isArray(p.favoriteColors) ? p.favoriteColors : [],
+    gradeHistory: Array.isArray(p.gradeHistory) ? p.gradeHistory : [{ grade: p.grade, from: localDay() }],
+    programStart: /^\d{4}-\d{2}-\d{2}$/.test(p.programStart) ? p.programStart : localDay(),
+    arabicLevel: Number.isInteger(p.arabicLevel) && p.arabicLevel >= 0 && p.arabicLevel <= 14 ? p.arabicLevel : 0
+  };
 }
 
 export async function deleteEverything(): Promise<void> {

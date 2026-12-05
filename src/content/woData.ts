@@ -34,7 +34,7 @@ export const WO_FACTS: Record<WoTopic, Fact[]> = {
     { q: 'Welk deel van de plant zit in de grond?', a: 'wortel', w: ['bloem', 'blad', 'vrucht'], e: '🌿', x: 'De wortels zitten in de grond en nemen water op.', g: 2 },
     { q: 'Welk dier houdt een winterslaap?', a: 'egel', w: ['kip', 'koe', 'hond'], e: '🦔', x: 'Een egel houdt een winterslaap.', g: 3 },
     { q: 'Welk dier is een zoogdier?', a: 'walvis', w: ['haai', 'krokodil', 'pinguïn'], e: '🐋', x: 'Een walvis drinkt als jong melk bij de moeder: het is een zoogdier.', g: 3 },
-    { q: 'Wat maakt een bij?', a: 'honing', w: ['melk', 'zijde', 'was voor kaarsen alleen'], e: '🐝', x: 'Bijen maken honing.', g: 2 },
+    { q: 'Wat maakt een bij?', a: 'honing', w: ['melk', 'zijde', 'inkt'], e: '🐝', x: 'Bijen maken honing.', g: 2 },
     { q: 'Welk dier is een planteneter?', a: 'konijn', w: ['vos', 'uil', 'leeuw'], e: '🐰', x: 'Een konijn eet planten. Vos, uil en leeuw eten vlees.', g: 3 }
   ],
   natuur: [
@@ -141,7 +141,7 @@ export const WO_FACTS: Record<WoTopic, Fact[]> = {
   ],
   seizoenen: [
     { q: 'In welk seizoen vallen de bladeren van de bomen?', a: 'herfst', w: ['lente', 'zomer', 'winter'], e: '🍂', x: 'In de herfst vallen de bladeren.', g: 2 },
-    { q: 'In welk seizoen bloeien veel bloemen weer?', a: 'lente', w: ['herfst', 'winter', 'zomer'], e: '🌷', x: 'In de lente beginnen planten weer te groeien en te bloeien.', g: 2 },
+    { q: 'In welk seizoen beginnen de eerste bloemen na de winter weer te bloeien?', a: 'lente', w: ['herfst', 'winter'], e: '🌷', x: 'In de lente beginnen planten weer te groeien en te bloeien.', g: 2 },
     { q: 'In welk seizoen is het meestal het warmst?', a: 'zomer', w: ['winter', 'herfst', 'lente'], e: '☀️', x: 'De zomer is het warmste seizoen.', g: 2 },
     { q: 'Hoeveel seizoenen zijn er?', a: '4', w: ['2', '3', '12'], e: '🗓️', x: 'Lente, zomer, herfst en winter.', g: 2 },
     { q: 'Welk seizoen komt na de winter?', a: 'lente', w: ['herfst', 'zomer', 'winter'], e: '🌱', x: 'Na de winter komt de lente.', g: 2 },

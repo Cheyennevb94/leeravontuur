@@ -196,6 +196,7 @@ export function findLesson(lessonId: string): Lesson | undefined {
 /** Huidige programmaweek op basis van startdatum en gepauzeerde (vakantie)weken. */
 export function currentWeek(programStart: string, pausedWeeks: number[], today = new Date()): number {
   const start = new Date(programStart + 'T00:00:00');
+  if (isNaN(start.getTime())) return 1;
   const days = Math.floor((today.getTime() - start.getTime()) / 86400000);
   const calendarWeek = Math.floor(Math.max(0, days) / 7) + 1;
   const paused = pausedWeeks.filter((w) => w < calendarWeek).length;

@@ -26,7 +26,7 @@ export const SPELLING_PAIRS: { word: string; wrong: string; rule: string; emoji:
   { word: 'vuur', wrong: 'vur', rule: 'uu (lange klank)', emoji: '🔥', grade: 2 },
   { word: 'been', wrong: 'ben', rule: 'ee (lange klank)', emoji: '🦵', grade: 2 },
   { word: 'ring', wrong: 'rink', rule: 'ng', emoji: '💍', grade: 2 },
-  { word: 'bank', wrong: 'bang', rule: 'nk', emoji: '🪑', grade: 2 },
+  { word: 'bank', wrong: 'bang', rule: 'nk', emoji: '🏦', grade: 2 },
   { word: 'slang', wrong: 'slank', rule: 'ng', emoji: '🐍', grade: 2 },
   { word: 'hond', wrong: 'hont', rule: 'd achteraan (honden)', emoji: '🐕', grade: 2 },
   { word: 'paard', wrong: 'paart', rule: 'd achteraan (paarden)', emoji: '🐴', grade: 2 },
@@ -61,7 +61,7 @@ export const SPELLING_PAIRS: { word: string; wrong: string; rule: string; emoji:
   { word: 'vogel', wrong: 'fogel', rule: 'v vooraan', emoji: '🐦', grade: 3 },
   { word: 'appel', wrong: 'apel', rule: 'gesloten lettergreep: dubbele medeklinker', emoji: '🍎', grade: 3 },
   { word: 'regen', wrong: 'reegen', rule: 'open lettergreep: één e', emoji: '🌧️', grade: 3 },
-  { word: 'tafel', wrong: 'taafel', rule: 'open lettergreep: één a', emoji: '🪑', grade: 3 }
+  { word: 'tafel', wrong: 'taafel', rule: 'open lettergreep: één a', emoji: '🍽️', grade: 3 }
 ];
 
 /** Meervouden. */

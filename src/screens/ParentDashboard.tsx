@@ -218,7 +218,14 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
   const [p, setP] = useState(child);
   const [msg, setMsg] = useState('');
   useEffect(() => setP(child), [child]);
-  const save = async () => { await repo.saveProfile(p); await reloadProfiles(); setMsg('Bewaard.'); };
+  const save = async () => {
+    if (!p.name.trim()) return setMsg('Vul een naam of bijnaam in.');
+    if (!Number.isInteger(p.age) || p.age < 5 || p.age > 12) return setMsg('Kies een leeftijd tussen 5 en 12.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.programStart) || isNaN(new Date(p.programStart).getTime())) return setMsg('Kies een geldige startdatum.');
+    await repo.saveProfile({ ...p, name: p.name.trim() });
+    await reloadProfiles();
+    setMsg('Bewaard.');
+  };
   const weekNow = currentWeek(p.programStart, p.pausedWeeks);
   return (
     <div className="grid gap-4">

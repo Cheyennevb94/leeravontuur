@@ -28,6 +28,7 @@ export function ParentGate({ onOk, onBack, title = 'Voor ouders' }: { onOk: () =
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setMsg('');
     const p = await repo.getParent();
