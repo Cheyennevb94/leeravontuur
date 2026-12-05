@@ -8,6 +8,7 @@ import { isCorrect } from '../content/helpers';
 import { QuestionView, type Answer } from '../components/QuestionView';
 import { Meter, Page, TopBar, speak } from '../components/ui';
 import { uid } from '../domain/rng';
+import { lessonIdOfQuestion } from '../content/resolve';
 import { BADGES, TROPHIES } from '../domain/gamification';
 
 type Tired = 'fris' | 'beetje-moe' | 'moe';
@@ -55,13 +56,13 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
       const firstTry = nextTries === 1 && hints === 0;
       setStats((s) => (firstTry ? { ...s, first: s.first + 1 } : { ...s, afterHint: s.afterHint + 1 }));
       if (child!.a11y.readAloud) speak(PRAISE[(i + nextTries) % PRAISE.length]);
-      await repo.recordAttempt({ id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id.startsWith('review-') ? findOrigin(q.id) : lesson.id, questionId: q.id, subject: q.subject, goal: q.goal, correct: true, firstTry, hintsUsed: hints, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString() });
+      await repo.recordAttempt({ id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id.startsWith('review-') ? lessonIdOfQuestion(q.id) : lesson.id, questionId: q.id, subject: q.subject, goal: q.goal, correct: true, firstTry, hintsUsed: hints, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString() });
     } else {
       setFeedback('wrong');
       if (nextTries === 1) setHints((h) => Math.max(h, 1));
       if (nextTries >= 2) {
         setRevealed(true);
-        await repo.recordAttempt({ id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id.startsWith('review-') ? findOrigin(q.id) : lesson.id, questionId: q.id, subject: q.subject, goal: q.goal, correct: false, firstTry: false, hintsUsed: hints, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString() });
+        await repo.recordAttempt({ id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id.startsWith('review-') ? lessonIdOfQuestion(q.id) : lesson.id, questionId: q.id, subject: q.subject, goal: q.goal, correct: false, firstTry: false, hintsUsed: hints, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString() });
       }
     }
   }
@@ -171,7 +172,3 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   );
 }
 
-/** Herhaalvragen horen bij hun oorspronkelijke les: g2-w03-l1-q4 → g2-w03-l1 */
-function findOrigin(questionId: string) {
-  return questionId.replace(/-q\d+$/, '');
-}

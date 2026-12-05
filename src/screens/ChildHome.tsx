@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Coins, Gamepad2, Gift, Moon, Repeat, Settings, Sparkles, Star, Users } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
-import { currentWeek, findLesson, getProgram, monthGoals } from '../content/program';
+import { currentWeek, getProgram, monthGoals } from '../content/program';
+import { resolveQuestion } from '../content/resolve';
 import { levelForXp } from '../domain/gamification';
 import { dueReviews } from '../domain/adaptive';
 import type { Lesson, LessonResult, ReviewItem } from '../domain/types';
@@ -42,8 +43,8 @@ export function ChildHome() {
 
   function startReview() {
     const questions = due
-      .map((d) => findLesson(d.lessonId)?.questions.find((q) => q.id === d.questionId))
-      .filter((q): q is NonNullable<typeof q> => !!q);
+      .map((d) => resolveQuestion(d.questionId))
+      .filter((q): q is NonNullable<typeof q> => !!q && (child!.arabicEnabled || q.subject !== 'arabisch'));
     if (!questions.length) return;
     const lesson: Lesson = { id: `review-${today}`, grade: child!.grade, week: 0, index: 0, subject: questions[0].subject, title: 'Herhaling van vroeger', goals: [], minutes: 5, intro: 'Deze vragen waren eerder lastig. Nu lukt het vast beter!', questions };
     go({ name: 'lesson', lesson });

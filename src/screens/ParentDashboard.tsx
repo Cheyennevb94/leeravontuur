@@ -8,7 +8,7 @@ import { difficultGoals, goalStats, dueReviews } from '../domain/adaptive';
 import { goalLabel } from '../content/goals';
 import { THEMES } from '../themes/themes';
 import { ARABIC_LEVELS } from '../content/arabicData';
-import { currentWeek, WEEKS } from '../content/program';
+import { calendarWeekSince, currentWeek, WEEKS } from '../content/program';
 import { Avatar, Page, TopBar } from '../components/ui';
 import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
@@ -251,8 +251,7 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
         <p className="text-sm">Pauzeer kalenderweken (bv. vakanties). Het programma schuift dan op, zonder achterstand.</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <button className="btn btn-soft" onClick={() => {
-            const start = new Date(p.programStart + 'T00:00:00');
-            const cal = Math.floor((Date.now() - start.getTime()) / 604800000) + 1;
+            const cal = calendarWeekSince(p.programStart);
             if (!p.pausedWeeks.includes(cal)) setP({ ...p, pausedWeeks: [...p.pausedWeeks, cal] });
           }}>Deze kalenderweek pauzeren</button>
           {p.pausedWeeks.map((w) => <button key={w} className="option !min-h-10" onClick={() => setP({ ...p, pausedWeeks: p.pausedWeeks.filter((x) => x !== w) })} aria-label={`Pauze kalenderweek ${w} opheffen`}>Week {w} ✕</button>)}

@@ -193,11 +193,25 @@ export function findLesson(lessonId: string): Lesson | undefined {
   return undefined;
 }
 
+/** Kalenderweek (1 = eerste 7 dagen) sinds de startdatum, ongevoelig voor zomer-/wintertijd. */
+export function calendarWeekSince(programStart: string, today = new Date()): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(programStart);
+  if (!m) return 1;
+  const startUtc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.floor(Math.max(0, Math.round((todayUtc - startUtc) / 86400000)) / 7) + 1;
+}
+
 /** Huidige programmaweek op basis van startdatum en gepauzeerde (vakantie)weken. */
 export function currentWeek(programStart: string, pausedWeeks: number[], today = new Date()): number {
-  const start = new Date(programStart + 'T00:00:00');
-  if (isNaN(start.getTime())) return 1;
-  const days = Math.floor((today.getTime() - start.getTime()) / 86400000);
+  // Kalenderdagen tellen in UTC op basis van de lokale datum: zomer- en
+  // wintertijd (23- of 25-uursdagen) verschuiven de week dan niet.
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(programStart);
+  if (!m) return 1;
+  const startUtc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  if (isNaN(startUtc)) return 1;
+  const days = Math.round((todayUtc - startUtc) / 86400000);
   const calendarWeek = Math.floor(Math.max(0, days) / 7) + 1;
   const paused = pausedWeeks.filter((w) => w < calendarWeek).length;
   return Math.min(WEEKS, Math.max(1, calendarWeek - paused));
