@@ -1,3 +1,4 @@
+import { ArabicReview } from './ArabicReview';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileText, Printer, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../app/AppContext';
@@ -14,7 +15,7 @@ import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
 import { uid } from '../domain/rng';
 
-type Tab = 'overzicht' | 'beloningen' | 'profielen' | 'gegevens';
+type Tab = 'overzicht' | 'beloningen' | 'profielen' | 'arabisch' | 'gegevens';
 type Period = 'dag' | 'week' | 'maand' | 'jaar';
 const PERIOD_DAYS: Record<Period, number> = { dag: 1, week: 7, maand: 31, jaar: 366 };
 
@@ -46,22 +47,23 @@ export function ParentDashboard() {
       <TopBar title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
-          {(['overzicht', 'beloningen', 'profielen', 'gegevens'] as Tab[]).map((t) => (
+          {(['overzicht', 'beloningen', 'profielen', 'arabisch', 'gegevens'] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
           ))}
           <button className="btn btn-soft" onClick={() => go({ name: 'print' })}><Printer aria-hidden /> Werkboeken</button>
         </div>
-        {profiles.length > 0 && tab !== 'gegevens' && (
+        {profiles.length > 0 && tab !== 'gegevens' && tab !== 'arabisch' && (
           <div className="mb-4 flex flex-wrap gap-2" aria-label="Kind kiezen">
             {profiles.map((p) => (
               <button key={p.id} className="option flex items-center gap-2 !min-h-12" aria-pressed={sel === p.id} onClick={() => setSel(p.id)}><Avatar child={p} size={36} /> {p.name}</button>
             ))}
           </div>
         )}
-        {profiles.length === 0 && tab !== 'gegevens' && <p className="card">Nog geen profielen. <button className="btn btn-soft ml-2" onClick={() => go({ name: 'onboarding' })}>Profiel maken</button></p>}
+        {profiles.length === 0 && tab !== 'gegevens' && tab !== 'arabisch' && <p className="card">Nog geen profielen. <button className="btn btn-soft ml-2" onClick={() => go({ name: 'onboarding' })}>Profiel maken</button></p>}
         {tab === 'overzicht' && selected && <Overview child={selected} />}
         {tab === 'beloningen' && <RewardsAdmin child={selected} />}
         {tab === 'profielen' && selected && <ProfileAdmin child={selected} />}
+        {tab === 'arabisch' && <ArabicReview />}
         {tab === 'gegevens' && <DataAdmin />}
       </Page>
     </>

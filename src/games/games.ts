@@ -4,6 +4,7 @@ import { MATH_GENERATORS } from '../content/math';
 import { DUTCH_GENERATORS } from '../content/dutch';
 import { READ_WORDS } from '../content/dutchData';
 import { arabicQuestion } from '../content/arabic';
+import { LETTERS } from '../content/arabicData';
 import { choice, order } from '../content/helpers';
 
 export interface GameDef {
@@ -58,13 +59,20 @@ export const GAMES: GameDef[] = [
     return order(r, { id: `puzzel-${i}`, subject: 'rekenen', goal: `g${g}-rek-logisch`, hint: `Tel telkens ${step} verder.`, explain: `De reeks gaat per ${step}: ${seq.join(', ')}.` }, `Leg de reeks: tel per ${step}.`, seq);
   } },
   { id: 'luisteren', title: 'Luister en kies', emoji: '👂', description: 'Luister naar het woord en kies het plaatje.', kind: 'rounds', rounds: (r, g, i) => DUTCH_GENERATORS.luisteren(r, g, `luister-${i}`, 1) },
+  { id: 'arabisch-memory', title: 'Arabische memory', emoji: '🃏', description: 'Zoek de letter en zijn naam.', kind: 'memory', arabic: true },
   { id: 'arabisch-verbinden', title: 'Arabische letters verbinden', emoji: '🌙', description: 'Verbind elke letter met zijn naam.', kind: 'connect', arabic: true },
   { id: 'arabisch-lezen', title: 'Arabische klanken', emoji: '✨', description: 'Lees letters met klinkertekens.', kind: 'rounds', arabic: true, rounds: (r, _g, i, lvl) => arabicQuestion(lvl, r, `arg-${i}`) }
 ];
 
 export const ROUNDS_PER_GAME = 8;
 
-export function memoryPairs(r: Rand, g: Grade): { id: string; pair: number; label: string }[] {
+export function memoryPairs(r: Rand, g: Grade, arabicLevel?: number): { id: string; pair: number; label: string; ar?: boolean }[] {
+  if (arabicLevel !== undefined) {
+    // Arabische memory: letter en letternaam. Letters uit het eigen niveau (minstens de eerste 6).
+    const upto = Math.min(LETTERS.length, Math.max(6, (Math.min(arabicLevel, 2) + 1) * 10));
+    const letters = sample(r, LETTERS.slice(0, upto), 6);
+    return shuffle(r, letters.flatMap((l, i) => [{ id: `${i}a`, pair: i, label: l.ch, ar: true }, { id: `${i}b`, pair: i, label: l.name }]));
+  }
   const tables = g === 2 ? [2, 5, 10] : [3, 4, 6, 7, 8, 9];
   const used = new Set<number>();
   const pairs: [string, string][] = [];

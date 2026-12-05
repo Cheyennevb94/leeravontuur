@@ -182,3 +182,56 @@ test('leercoach: hulpknoppen, 3 pogingen, uitleg en oefenvraag', async ({ page }
   await expect(page.getByText(/telt niet mee/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Volgende' })).toBeVisible();
 });
+
+test('Arabisch: leerkracht-controle, kind ziet enkel goedgekeurde inhoud', async ({ page }) => {
+  await page.goto('/');
+  await createProfile(page, 'Yasmine', 2, { firstTime: true });
+  // Kind: nog niets zichtbaar
+  await page.getByRole('button', { name: 'Arabisch' }).click();
+  await page.getByRole('tab', { name: "Soera's" }).click();
+  await expect(page.getByText(/Hier komen de soera's/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Letterkaarten' }).click();
+  await expect(page.getByText(/nog geen opname van je leerkracht/)).toBeVisible();
+  await page.getByRole('button', { name: 'Terug', exact: true }).click();
+
+  // Ouder voegt testinhoud toe (testtekst, geen echte Koranttekst)
+  await page.getByRole('button', { name: 'Voor ouders' }).click();
+  await page.getByLabel('Pincode', { exact: true }).fill(PIN);
+  await page.getByRole('button', { name: 'Openen' }).click();
+  await page.getByRole('tab', { name: 'Arabisch' }).click();
+  await page.getByRole('button', { name: 'Bewaren (wacht op controle)' }).click();
+  await expect(page.getByRole('alert')).toContainText('Vermeld de bron');
+  await page.getByLabel(/Arabische tekst/).fill('نص تجريبي');
+  await page.getByLabel(/Nederlandse betekenis/).fill('testbetekenis');
+  await page.getByLabel('Bron', { exact: true }).fill('E2E-testbron');
+  await page.getByLabel('Gebruiksrechten', { exact: true }).fill('testlicentie');
+  await page.getByRole('button', { name: 'Bewaren (wacht op controle)' }).click();
+  await expect(page.getByText('Wacht op controle', { exact: true })).toBeVisible();
+
+  // Letteropname importeren
+  await page.getByRole('radio', { name: 'Letteropname' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'alif.wav', mimeType: 'audio/wav', buffer: Buffer.from('RIFF0000WAVEfmt ') });
+  await page.getByLabel('Bron', { exact: true }).fill('opname test');
+  await page.getByLabel('Gebruiksrechten', { exact: true }).fill('eigen opname');
+  await page.getByRole('button', { name: 'Bewaren (wacht op controle)' }).click();
+  await expect(page.getByText('Letter alif', { exact: true })).toBeVisible();
+
+  // Goedkeuren vraagt naam en bevestiging
+  const row = page.locator('li', { hasText: 'Soera 1: Al-Fatiha' });
+  await row.getByText('Controleren').click();
+  await row.getByRole('button', { name: 'Goedkeuren' }).click();
+  await expect(row.getByRole('alert')).toContainText('Vink eerst aan');
+  await row.getByLabel(/Naam van de leerkracht/).fill('Juf Test');
+  await row.getByLabel(/bevoegde/).check();
+  await row.getByRole('button', { name: 'Goedkeuren' }).click();
+  await expect(page.getByText('Goedgekeurd', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Terug', exact: true }).click();
+  await page.getByRole('button', { name: 'Arabisch' }).click();
+  await page.getByRole('tab', { name: "Soera's" }).click();
+  await expect(page.getByText('نص تجريبي')).toBeVisible();
+  await expect(page.getByText(/Nagekeken door Juf Test/)).toBeVisible();
+  // Letteropname is nog niet goedgekeurd: kind ziet de computerstem-melding
+  await page.getByRole('tab', { name: 'Letterkaarten' }).click();
+  await expect(page.getByText(/nog geen opname van je leerkracht/)).toBeVisible();
+});

@@ -9,8 +9,6 @@ import { getProgram } from '../content/program';
 import { WorldScene } from '../components/art/WorldScene';
 import { THEMES } from '../themes/themes';
 import { Avatar, Page, TopBar } from '../components/ui';
-import { ARABIC_LEVELS, PROPHET_TOPICS, SURAHS } from '../content/arabicData';
-import { arabicLesson, ARABIC_LESSONS_PER_LEVEL } from '../content/arabic';
 
 export function Shop() {
   const { child, go, balance, refreshBalance } = useApp();
@@ -204,45 +202,6 @@ export function ChildSettings() {
               {label}
             </label>
           ))}
-        </section>
-      </Page>
-    </>
-  );
-}
-
-export function ArabicHome() {
-  const { child, go } = useApp();
-  const [done, setDone] = useState<Set<string>>(new Set());
-  useEffect(() => { if (child) repo.byChild('results', child.id).then((r) => setDone(new Set(r.map((x) => x.lessonId)))); }, [child]);
-  if (!child) return null;
-  const lv = ARABIC_LEVELS[child.arabicLevel];
-  const lessons = Array.from({ length: ARABIC_LESSONS_PER_LEVEL }, (_, i) => arabicLesson(child.arabicLevel, i + 1));
-  return (
-    <>
-      <TopBar title="Arabisch" onBack={() => go({ name: 'home' })} />
-      <Page>
-        <p className="card mb-4 border-dashed text-base">Alle Arabische inhoud is nog <strong>niet gecontroleerd</strong> door een bevoegde Arabisch- of Koranleerkracht. Er staat bewust geen Koranttekst of uitspraakbeoordeling in de app.</p>
-        <section className="card">
-          <h2 className="text-2xl font-bold">Niveau {lv.level + 1}: {lv.title}</h2>
-          <p>{lv.baghdadiStep}</p>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {lessons.map((l) => (
-              <li key={l.id}><button className="option flex w-full items-center gap-3 text-left" onClick={() => go({ name: 'lesson', lesson: l })}><span aria-hidden>{done.has(l.id) ? '✅' : '🌙'}</span> {l.title}</button></li>
-            ))}
-          </ul>
-          <p className="mt-3 text-sm">Een ouder zet je naar het volgende niveau in het ouderdashboard, samen met je leerkracht.</p>
-        </section>
-        <section className="card mt-4">
-          <h2 className="text-xl font-bold">Korte soera's</h2>
-          <p className="text-sm">De tekst en recitatie leer je met je leerkracht of uit een gecontroleerde bron. Hier zie je enkel de namen.</p>
-          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-            {SURAHS.map((s) => <li key={s.nr} className="rounded-xl bg-soft p-2">Soera {s.nr}: {s.name} ({s.nl}), {s.verses} verzen</li>)}
-          </ul>
-        </section>
-        <section className="card mt-4">
-          <h2 className="text-xl font-bold">Verhalen over profeten</h2>
-          <p className="text-sm">Deze verhalen worden nog aangeleverd en gecontroleerd door een leerkracht.</p>
-          <ul className="mt-2 flex flex-wrap gap-2">{PROPHET_TOPICS.map((p) => <li key={p} className="rounded-xl bg-soft px-3 py-1">{p}</li>)}</ul>
         </section>
       </Page>
     </>

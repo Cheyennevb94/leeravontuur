@@ -1,3 +1,4 @@
+import { ArabicHome } from './screens/ArabicHome';
 import { Wardrobe } from './screens/Wardrobe';
 import { useApp } from './app/AppContext';
 import { ProfilePicker } from './screens/ProfilePicker';
@@ -5,7 +6,7 @@ import { Onboarding } from './screens/Onboarding';
 import { ChildHome } from './screens/ChildHome';
 import { LessonPlayer } from './screens/LessonPlayer';
 import { GameScreen, GamesHub } from './games/GameScreens';
-import { ArabicHome, ChildSettings, Collection, Shop } from './screens/ChildPages';
+import { ChildSettings, Collection, Shop } from './screens/ChildPages';
 import { ParentGateRoute } from './screens/ParentGate';
 import { ParentDashboard } from './screens/ParentDashboard';
 import { PrintWorkbook } from './screens/PrintWorkbook';

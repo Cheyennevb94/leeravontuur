@@ -67,7 +67,7 @@ export function GameScreen({ id }: { id: string }) {
         {finished ? <Finished game={game} onAgain={again} /> : (
           <div key={session}>
             {game.kind === 'rounds' && <RoundsGame game={game} seed={session} onDone={finish} />}
-            {game.kind === 'memory' && <MemoryGame seed={session} onDone={finish} />}
+            {game.kind === 'memory' && <MemoryGame seed={session} onDone={finish} arabic={game.arabic} />}
             {game.kind === 'shop' && <ShopGame seed={session} onDone={finish} />}
             {game.kind === 'sort' && <SortGame seed={session} onDone={finish} />}
             {game.kind === 'connect' && <ConnectGame seed={session} onDone={finish} />}
@@ -109,9 +109,9 @@ function RoundsGame({ game, seed, onDone }: { game: GameDef; seed: string; onDon
   );
 }
 
-function MemoryGame({ seed, onDone }: { seed: string; onDone: () => void }) {
+function MemoryGame({ seed, onDone, arabic }: { seed: string; onDone: () => void; arabic?: boolean }) {
   const { child } = useApp();
-  const cards = useMemo(() => memoryPairs(rng(hashString(seed)), child!.grade), [seed, child]);
+  const cards = useMemo(() => memoryPairs(rng(hashString(seed)), child!.grade, arabic ? child!.arabicLevel : undefined), [seed, child, arabic]);
   const [open, setOpen] = useState<string[]>([]);
   const [found, setFound] = useState<number[]>([]);
   function flip(id: string) {
@@ -132,14 +132,14 @@ function MemoryGame({ seed, onDone }: { seed: string; onDone: () => void }) {
   }
   return (
     <div className="card">
-      <p className="mb-3">Draai twee kaarten om. Past de som bij het antwoord? Dan blijven ze open.</p>
+      <p className="mb-3">{arabic ? 'Draai twee kaarten om. Hoort de letter bij de naam? Dan blijven ze open.' : 'Draai twee kaarten om. Past de som bij het antwoord? Dan blijven ze open.'}</p>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {cards.map((c) => {
           const visible = open.includes(c.id) || found.includes(c.pair);
           return (
             <li key={c.id}>
               <button className={`option aspect-[4/3] w-full !text-2xl ${found.includes(c.pair) ? 'is-right' : ''}`} onClick={() => flip(c.id)} aria-label={visible ? c.label : 'Gesloten kaart'} disabled={found.includes(c.pair)}>
-                {visible ? c.label : '❓'}
+                {visible ? (c.ar ? <span className="ar text-4xl" lang="ar">{c.label}</span> : c.label) : '❓'}
               </button>
             </li>
           );
