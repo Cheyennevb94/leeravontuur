@@ -1,0 +1,124 @@
+@import 'tailwindcss';
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';
+@import '@fontsource/noto-naskh-arabic/400.css';
+@import '@fontsource/noto-naskh-arabic/700.css';
+
+@theme {
+  --font-sans: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-arabic: 'Noto Naskh Arabic', 'Amiri', serif;
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-ink: var(--c-ink);
+  --color-primary: var(--c-primary);
+  --color-primary-ink: var(--c-primaryInk);
+  --color-accent: var(--c-accent);
+  --color-soft: var(--c-soft);
+}
+
+:root {
+  --c-bg: #f4f6ff;
+  --c-surface: #fff;
+  --c-ink: #1f2350;
+  --c-primary: #4338ca;
+  --c-primaryInk: #fff;
+  --c-accent: #f59e0b;
+  --c-soft: #e0e7ff;
+  font-size: 18px;
+  color-scheme: light;
+}
+:root[data-large-text='true'] { font-size: 22px; }
+:root[data-theme='ruimte'][data-high-contrast='false'] { color-scheme: dark; }
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Rustige achtergrondpatronen per wereld, enkel decoratief */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.5;
+}
+:root[data-pattern='dots'] body::before { background-image: radial-gradient(color-mix(in srgb, var(--c-primary) 14%, transparent) 2px, transparent 2px); background-size: 28px 28px; }
+:root[data-pattern='stars'] body::before { background-image: radial-gradient(#ffffff55 1px, transparent 1.5px), radial-gradient(#ffffff33 1px, transparent 1.5px); background-size: 60px 60px, 37px 37px; background-position: 0 0, 18px 22px; opacity: 1; }
+:root[data-pattern='waves'] body::before { background-image: repeating-radial-gradient(circle at 0 120%, transparent 0 22px, color-mix(in srgb, var(--c-primary) 8%, transparent) 22px 24px); }
+:root[data-pattern='leaves'] body::before { background-image: radial-gradient(ellipse 10px 5px at 50% 50%, color-mix(in srgb, var(--c-primary) 12%, transparent) 98%, transparent); background-size: 46px 46px; }
+:root[data-pattern='field'] body::before { background-image: repeating-linear-gradient(90deg, transparent 0 60px, color-mix(in srgb, var(--c-primary) 6%, transparent) 60px 120px); }
+:root[data-pattern='sparkle'] body::before { background-image: radial-gradient(color-mix(in srgb, var(--c-accent) 25%, transparent) 1.5px, transparent 2px); background-size: 34px 34px; }
+:root[data-pattern='rainbow'] body::before { background: linear-gradient(180deg, transparent 70%, color-mix(in srgb, var(--c-accent) 10%, transparent)); }
+:root[data-pattern='geo'] body::before {
+  /* achtpuntige ster-tegel, geïnspireerd op islamitische geometrische patronen */
+  background-image:
+    linear-gradient(45deg, color-mix(in srgb, var(--c-primary) 9%, transparent) 25%, transparent 25% 75%, color-mix(in srgb, var(--c-primary) 9%, transparent) 75%),
+    linear-gradient(0deg, color-mix(in srgb, var(--c-accent) 9%, transparent) 25%, transparent 25% 75%, color-mix(in srgb, var(--c-accent) 9%, transparent) 75%);
+  background-size: 40px 40px;
+  background-position: 0 0, 20px 20px;
+}
+#root { position: relative; z-index: 1; }
+
+:focus-visible { outline: 4px solid var(--c-accent); outline-offset: 3px; border-radius: 12px; }
+
+.ar { font-family: var(--font-arabic); direction: rtl; unicode-bidi: isolate; line-height: 2; }
+
+/* Knoppen: groot tikdoel (min 48px) */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 3rem; padding: .7rem 1.3rem; border-radius: 1rem; font-weight: 700;
+  background: var(--c-primary); color: var(--c-primaryInk); border: 0; cursor: pointer;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--c-primary) 60%, black);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c-primary) 60%, black); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-soft { background: var(--c-soft); color: var(--c-ink); box-shadow: 0 4px 0 color-mix(in srgb, var(--c-soft) 70%, black); }
+.btn-ghost { background: transparent; color: var(--c-ink); box-shadow: none; border: 2px solid color-mix(in srgb, var(--c-ink) 25%, transparent); }
+
+.card { background: var(--c-surface); border-radius: 1.5rem; padding: 1.25rem; border: 2px solid color-mix(in srgb, var(--c-ink) 8%, transparent); }
+
+.option {
+  min-height: 3.5rem; padding: .75rem 1rem; border-radius: 1.1rem; font-size: 1.2rem; font-weight: 700;
+  background: var(--c-surface); color: var(--c-ink); cursor: pointer;
+  border: 3px solid color-mix(in srgb, var(--c-ink) 15%, transparent);
+}
+.option[aria-pressed='true'] { border-color: var(--c-primary); background: var(--c-soft); }
+.option.is-right { border-color: #15803d; background: #dcfce7; color: #052e16; }
+.option.is-wrong { border-color: #b45309; background: #fef3c7; color: #451a03; }
+
+/* Het pad door het jaar: het herkenbare element van de app */
+.trail { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: .6rem; }
+.stone {
+  aspect-ratio: 1; border-radius: 42% 58% 55% 45% / 50% 45% 55% 50%; display: grid; place-items: center; font-weight: 700;
+  background: var(--c-surface); border: 3px solid color-mix(in srgb, var(--c-ink) 12%, transparent); color: var(--c-ink);
+}
+.stone[data-state='done'] { background: var(--c-primary); color: var(--c-primaryInk); border-color: transparent; }
+.stone[data-state='now'] { border-color: var(--c-accent); border-width: 4px; transform: scale(1.12); }
+.stone[data-kind='herhaling'] { border-style: dashed; }
+.stone[data-paused='true'] { opacity: .45; }
+
+@keyframes pop { 0% { transform: scale(.8); opacity: 0 } 60% { transform: scale(1.06) } 100% { transform: scale(1); opacity: 1 } }
+.pop { animation: pop .35s ease-out both; }
+:root[data-reduced-motion='true'] *, :root[data-reduced-motion='true'] *::before { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* Afdrukken: A4 werkboeken */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff !important; color: #000 !important; font-size: 15pt; }
+  body::before, .no-print { display: none !important; }
+  .print-page { break-after: page; }
+  .print-page:last-child { break-after: auto; }
+  .card { border: 1px solid #999; }
+}
+.print-only { display: none; }
+@media print { .print-only { display: block; } }
+.write-line { border-bottom: 2px dotted #888; height: 2.2em; }

@@ -40,8 +40,12 @@ export function newProfile(input: Pick<ChildProfile, 'name' | 'age' | 'grade' | 
 }
 
 // ---------- Kindgegevens ----------
-export async function byChild<S extends (typeof CHILD_STORES)[number]>(store: S, childId: string) {
-  return (await getDB()).getAllFromIndex(store, 'byChild', childId);
+import type { LeerDB } from './db';
+type ChildStoreName = (typeof CHILD_STORES)[number];
+export async function byChild<S extends ChildStoreName>(store: S, childId: string): Promise<LeerDB[S]['value'][]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = (await getDB()) as any;
+  return db.getAllFromIndex(store, 'byChild', childId);
 }
 
 /** Voegt een boeking toe. Bestaat de id al, dan gebeurt er niets (idempotent). */
@@ -140,7 +144,7 @@ export async function refreshUnlocks(childId: string): Promise<Unlock[]> {
   const want: Unlock[] = [
     ...earnedBadges(stats).map((b) => ({ id: `${childId}:${b}`, childId, itemId: b, type: 'badge' as const, at })),
     ...TROPHIES.filter((t) => t.test(stats)).map((t) => ({ id: `${childId}:${t.id}`, childId, itemId: t.id, type: 'trofee' as const, at })),
-    ...STICKERS.slice(0, Math.min(STICKERS.length, Math.floor(stats.lessonsDone / 4))).map((s, i) => ({ id: `${childId}:sticker-${i}`, childId, itemId: `sticker-${i}`, type: 'sticker' as const, at }))
+    ...STICKERS.slice(0, Math.min(STICKERS.length, Math.floor(stats.lessonsDone / 4))).map((_s, i) => ({ id: `${childId}:sticker-${i}`, childId, itemId: `sticker-${i}`, type: 'sticker' as const, at }))
   ];
   const tx = db.transaction('unlocks', 'readwrite');
   const added: Unlock[] = [];

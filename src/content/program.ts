@@ -53,9 +53,6 @@ function makeQuestion(r: Rand, g: Grade, ref: TopicRef, id: string, d: 1 | 2 | 3
   return woQuestion(r, g, ref.topic, id, d);
 }
 
-const topicName = (ref: TopicRef) =>
-  ref.subject === 'rekenen' ? MATH_TOPIC_NAMES[ref.topic] : ref.subject === 'nederlands' ? DUTCH_TOPIC_NAMES[ref.topic] : WO_TOPIC_NAMES[ref.topic];
-
 /** Maakt 6 unieke vragen (op prompt) voor een les. */
 function buildQuestions(r: Rand, g: Grade, lessonId: string, refs: TopicRef[], d: 1 | 2 | 3): Question[] {
   const out: Question[] = [];
