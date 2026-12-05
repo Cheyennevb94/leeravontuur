@@ -59,5 +59,5 @@ export function TopBar({ title, onBack, right }: { title: string; onBack?: () =>
 }
 
 export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
-  return <main className={`mx-auto ${wide ? 'max-w-6xl' : 'max-w-5xl'} px-4 pb-16 pt-4`}>{children}</main>;
+  return <main className={`mx-auto ${wide ? 'max-w-6xl' : 'max-w-5xl'} px-4 pb-28 pt-4`}>{children}</main>;
 }

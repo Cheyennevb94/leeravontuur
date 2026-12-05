@@ -107,7 +107,7 @@ export function QuestionView({ q, value, onChange, feedback, readAloud }: { q: Q
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" data-testid="order-pool" aria-label="Nog te kiezen">
             {q.tokens.map((t, i) =>
               order.includes(i) ? null : (
                 <button key={i} type="button" disabled={locked} className="option !min-h-12 !text-lg" onClick={() => {

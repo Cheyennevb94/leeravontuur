@@ -122,3 +122,7 @@ body::before {
 .print-only { display: none; }
 @media print { .print-only { display: block; } }
 .write-line { border-bottom: 2px dotted #888; height: 2.2em; }
+
+/* Lange opties in keuzelijsten mogen de kaart niet breder maken (mobiel) */
+select.option { width: 100%; max-width: 100%; text-overflow: ellipsis; }
+.card, .card > * { min-width: 0; }

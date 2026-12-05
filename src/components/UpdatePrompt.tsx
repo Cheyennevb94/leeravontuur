@@ -12,6 +12,11 @@ export function UpdatePrompt() {
     window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
+  useEffect(() => {
+    if (!offlineReady) return;
+    const t = setTimeout(() => setOfflineReady(false), 4000);
+    return () => clearTimeout(t);
+  }, [offlineReady, setOfflineReady]);
   if (!needRefresh && !offlineReady && online) return null;
   return (
     <div className="no-print fixed inset-x-0 bottom-3 z-50 mx-auto flex w-fit max-w-[95vw] flex-wrap items-center gap-3 rounded-2xl bg-surface p-3 shadow-lg" role="status">

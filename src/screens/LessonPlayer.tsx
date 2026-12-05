@@ -41,7 +41,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     setHints(small ? 1 : 0);
     setFeedback(null);
     setRevealed(false);
-  }, [i, q?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [i, q?.id, small]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!child) return null;
 
