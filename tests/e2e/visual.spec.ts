@@ -24,6 +24,9 @@ test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
   await startLesson(page);
   await page.screenshot({ path: `screenshots/${info.project.name}-04-arabisch.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
+  await page.getByRole('button', { name: 'Letterkaarten' }).click();
+  await page.getByRole('button', { name: 'Letter baa' }).click();
+  await page.screenshot({ path: `screenshots/${info.project.name}-04b-letterkaart.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Spelletjes' }).click();
   await page.getByRole('button', { name: /Klok instellen/ }).click();

@@ -1,7 +1,7 @@
 {
   "name": "mijn-leeravontuur",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc -b --noEmit",
     "validate:content": "vitest run src/content",
-    "pdf": "node scripts/make-pdfs.mjs werkboeken"
+    "pdf": "node scripts/make-pdfs.mjs werkboeken",
+    "test:all": "tsc -b --noEmit && vitest run && vite build && playwright test"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
@@ -39,5 +40,9 @@
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0",
+    "npm": ">=10"
   }
 }

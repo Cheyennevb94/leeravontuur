@@ -66,7 +66,7 @@ export function ChildHome() {
   return (
     <Page>
       {/* Held: de eigen wereld van het kind, met Lumi en de volgende stap */}
-      <section className="hero px-5 pb-36 pt-5 sm:pb-40" aria-labelledby="hallo">
+      <section className={`hero px-5 pt-5 ${simple ? "pb-5" : "pb-36 sm:pb-40"}`} aria-labelledby="hallo">
         {!simple && <div className="hero-scene"><WorldScene theme={child.theme} /></div>}
         <div className="relative flex flex-wrap items-center gap-4">
           <Avatar child={child} size={84} />

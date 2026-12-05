@@ -235,3 +235,4 @@ h3 { font-family: 'Baloo 2', var(--font-sans); font-weight: 600; }
 :root[data-print='true'] body { background: #fff; }
 :root[data-print='true'] body::before { display: none; }
 @media print { .wb-screen { box-shadow: none; margin: 0; max-width: none; } .wb-screen .print-page { min-height: 0; } .wb-page { padding: 0; } .wb-cover { height: 271mm; border-radius: 6mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .wb-badge, .wb-guide { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+:root[data-high-contrast='true'] .hero { padding-bottom: 1.25rem !important; }

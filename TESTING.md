@@ -1,36 +1,48 @@
-# Testen – Mijn Leeravontuur 3.0
+# Testen – Mijn Leeravontuur 3.1
 
-## Snel
+## Installatie
+- Node 22 (zie `.nvmrc`; minimaal 20.19 of 22.12). npm 10+.
+- `npm ci` (getest: 436 pakketten, ±8 s, met de meegeleverde package-lock.json).
+- Playwright gebruikt een lokale Chrome via `CHROME_PATH` (in de bouwomgeving `/usr/bin/google-chrome`), of `npx playwright install chromium`.
+
+## Alles in één keer
 ```bash
-npm install
-npx vitest run           # 52 unit tests, incl. validatie van alle 2.496 vragen
-npm run build
-npx playwright test      # 12 browsertests (desktop, tablet, mobiel)
+npm ci
+npm run test:all        # tsc + vitest + build + playwright
+npm run pdf             # 8 werkboeken in werkboeken/
 ```
-Playwright gebruikt de lokale Chrome (`/usr/bin/google-chrome`); zet `CHROME_PATH` of installeer met `npx playwright install chromium`.
+
+## Resultaat 5 december 2026 (cloud, Linux, Node 22.23, Chrome)
+| Stap | Resultaat |
+|---|---|
+| `npx tsc -b --noEmit` | geen fouten |
+| `npx vitest run` | **85/85** geslaagd (13 bestanden) |
+| `npm run build` | geslaagd, service worker gegenereerd, CSP in index.html |
+| `npx playwright test` | **33/33** geslaagd: 13 flows + 15 spelletjes (desktop Chrome) en schermafbeeldingen op desktop, tablet (820×1180) en mobiel (390×844) |
+| `npm audit --omit=dev` | 0 kwetsbaarheden in wat de app meelevert |
+| `npm audit` (alles) | 4 × matig in bouwgereedschap (glob/minimatch via vite-plugin-pwa → workbox-build); enkel tijdens het bouwen, zie AUDIT.md |
+| PDF's | 8 bestanden gemaakt (20–117 pagina's), pagina's omgezet naar PNG en bekeken, ook Arabisch |
 
 ## Wat getest wordt
 | Eis | Test |
 |---|---|
-| Profielen aanmaken en wisselen | `flows.spec.ts` › meerdere profielen; `repo.test.ts` › profielen |
-| Beide leerjaren | `content.test.ts` (2 en 3), e2e met profielen in 2de en 3de leerjaar |
-| Alle thema's | `themes.test.ts` (WCAG-contrast AA per thema), `visual.spec.ts` (screenshot per thema × 3 formaten) |
-| Arabische RTL | `flows.spec.ts` › Arabisch (direction rtl, Arabisch lettertype, controle-melding) |
-| Correctheid antwoorden | `content.test.ts` (elke vraag geldig, rekenvragen onafhankelijk herberekend), `regression.test.ts` (geen hoofdletter-dubbels) |
-| XP- en muntenberekening | `repo.test.ts` › XP en munten (20 levels, ≥50 badges, idempotent, munten 1×/dag, verbetering) |
-| Beloningen | `repo.test.ts`, `regression.test.ts` (dubbel klikken), e2e aanvragen + goedkeuren |
-| Voortgang na herstart | e2e › herladen behoudt XP/munten zonder dubbele beloning |
-| Ouderbeveiliging | e2e › foute en juiste pincode; `repo.test.ts` › pincode |
-| Back-up en herstel | `repo.test.ts`, `regression.test.ts` (geen pincode in back-up, ongeldige back-ups geweigerd), e2e download → wissen → herstellen |
-| Offline | e2e › offline herladen na eerste bezoek |
-| Mobiel/tablet | `visual.spec.ts` op 390×844 en 820×1180, controle op horizontale overloop |
-| Toegankelijkheid | e2e axe (WCAG 2 A/AA, geen ernstige fouten op start- en kindscherm); tikalternatief voor slepen getest |
-| PDF-export | e2e › werkboek rendert en `page.pdf()` levert een A4-PDF |
-| Adaptief leren | `repo.test.ts`, `regression.test.ts` (herhaaldoos, beheerst, vermoeidheid) |
+| Lesresolver, Arabische herhaling, zomer-/wintertijd | `resolve.test.ts` |
+| Leercoach: hulpknoppen, 3 pogingen, uitleg, oefenvraag | e2e `leercoach` |
+| Statistiek meet wat het label zegt | `report.test.ts` (categorieën, begin/eind, maandrapport, aanbevelingen) |
+| Weekplanning | `planning.test.ts` |
+| Databasemigratie 3.0 → 3.1 | `migration.test.ts` (echte v1-database met XP, munten, resultaten, pincode) |
+| Leerkracht-controle religieuze inhoud | `contentRepo.test.ts` + e2e `leerkracht-controle` (kind ziet niets tot goedkeuring, naam + bevestiging verplicht) |
+| Arabische lettervormen | `arabicForms.test.ts`, e2e losse werkboekpagina, PDF-beelden |
+| Vraagstukken | `content.test.ts`: elke rekenstap in de uitleg nagerekend, eindigt bij het antwoord |
+| 15 spelletjes apart | `games.spec.ts` (rondespellen volledig uitgespeeld; memory, winkeltje, sorteren en verbinden: openen en interactie), zonder consolefouten |
+| Accessoires kopen, geen dubbele afboeking | `regression.test.ts` |
+| Pincode blijft bij "back-up vervangen" | `regression.test.ts` (codereview 3.1) |
+| Profielwijzigingen niet verloren bij snelle klikken | `regression.test.ts` › patchProfile |
+| Alle 3.0-tests | blijven groen (profielen, XP/munten, beloningen, back-up, offline, axe, thema-contrast) |
 
-## Nog niet automatisch getest
-- Spraaksynthese (afhankelijk van toestel/stemmen).
-- Alle 14 spelletjes afzonderlijk (enkel sorteren in e2e; memory/winkeltje/klok handmatig nog na te lopen).
-- Echte iPad/Android-toestellen en Safari/Firefox (enkel Chrome in emulatie).
-- Schermlezers (VoiceOver/TalkBack) handmatig.
-- Inhoudelijke juistheid door een leerkracht.
+## Niet automatisch getest (eerlijk)
+- **Firefox en WebKit/Safari**: de browsers zijn niet geïnstalleerd in de bouwomgeving; installeren is een externe download (`npx playwright install firefox webkit`) waarvoor eerst toestemming gevraagd wordt.
+- Echte toestellen (iPad, Android-tablet), schermlezers (VoiceOver, TalkBack) en microfoonopname in een echte browser.
+- Memory, winkeltje, sorteren en letters verbinden worden niet helemaal uitgespeeld in e2e (enkel geopend en bediend).
+- Spraaksynthese (hangt af van de stemmen op het toestel).
+- Inhoudelijke juistheid door een leerkracht, en de Arabische inhoud door een bevoegde Arabisch- of Koranleerkracht.

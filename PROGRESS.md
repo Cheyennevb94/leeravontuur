@@ -1,41 +1,33 @@
-# Voortgang – Mijn Leeravontuur 3.0
+# Voortgang – Mijn Leeravontuur 3.1
 
-Laatste update: 5 december 2026 (eerste bouwsessie).
+Laatste update: 5 december 2026 (3.1: audit, verbeteringen en afwerking).
 
-## Stand van zaken
-Legenda: ✅ klaar en getest · 🟡 klaar, deels getest of nog te controleren · ⬜ nog niet gedaan
+Legenda: ✅ klaar en getest · 🟡 klaar, maar menselijke controle of meer testen nodig · ⬜ niet gedaan
 
 | Onderdeel | Status | Opmerking |
 |---|---|---|
-| Architectuur (Vite, React, TS, Tailwind, IndexedDB, migraties) | ✅ | DB v1, profiel-schema v1 |
-| Onboarding (naam, leeftijd, leerjaar, avatar, kleuren, werelden, Arabisch startniveau + korte check) | ✅ | pincode eerst bij nieuw profiel |
-| Meerdere kinderen, eigen voortgang, leerjaarwissel behoudt resultaten | ✅ | |
-| 9 thema's, grote tekst, hoog contrast, minder animatie, eenvoudige schermen | ✅ | thema's voor iedereen beschikbaar |
-| Jaarprogramma 2 × 208 lessen, 2 × 1.248 vragen, begin/eind/herhaling, start op elke datum, pauzeweken | ✅ | inhoud 🟡: leerkrachtcontrole nodig |
-| Rekenen, Nederlands, WO (alle gevraagde domeinen) | 🟡 | zie CURRICULUM.md |
-| Lesspeler: hints, uitleg na fout, geen timer, vermoeidheidsmodus | ✅ | |
-| Gespreide herhaling (Leitner) en moeilijke onderwerpen | ✅ | |
-| 14 spelletjes (memory, tafels, sorteren met slepen/tikken, woorden bouwen, letters, getallenlijn, klok, winkeltje, dieren, verhalenquiz, puzzel, luisteren, Arabische letters verbinden, Arabische klanken) | 🟡 | sorteren e2e getest, rest via screenshots/handmatig |
-| XP (20 levels), munten, 53 badges, trofeeën, stickers, accessoires, week-/maanddoelen | ✅ | idempotent, XP daalt nooit |
-| Beloningswinkel met aanvragen, goedkeuring, prijzen, historiek | ✅ | |
-| Ouderdashboard: periodes, per vak/leerdoel, eerste poging, na hint, oefentijd, moeilijk, herhaling, historiek, instellingen, CSV, PDF (afdrukken), back-up/herstel, wissen | ✅ | |
-| Arabisch: 15 niveaus Baghdadi-opbouw, RTL | 🟡 | **nog niet gecontroleerd door bevoegde leerkracht** |
-| Koranteksten, recitaties, profetenverhalen | ⬜ | bewust niet gegenereerd; bron + controle nodig |
-| 8 werkboeken + losse weekbladen (A4, oplossingen apart) | 🟡 | via afdrukvenster; illustraties zijn emoji |
-| PWA en offline | ✅ | |
-| Privacy (lokaal, geen tracking, CSP, geen pincode in back-up) | ✅ | |
+| Bestaande profielen, voortgang, XP, munten, beloningen behouden | ✅ | DB v1 → v2 en profiel-schema 1 → 2, getest met echte v1-database |
+| Bug: herhaling met Arabische vragen (startReview/findLesson) | ✅ | centrale `resolve.ts`, regressietests |
+| Weeknummer bij zomer-/wintertijd | ✅ | UTC-datumverschil, getest |
+| Leercoach Lumi (uitleg vooraf, tip, kleine stappen, minder keuzes, voorbeeld, 3 pogingen, oefenvraag, pauze) | ✅ | e2e getest |
+| Oefenstanden rustig / normaal / extra uitdaging | ✅ | rustig telt niet als hulp |
+| Statistiek: in één keer / na nieuwe poging / met hulp / nog niet | ✅ | één categorie per vraag, getest |
+| Ontwerp: startscherm met wereld, Lumi, weekplanning, avonturenkaart, tegels | ✅ | screenshots bekeken in 9 werelden × 3 formaten |
+| Avatar-bouwer, kledingkast (16 accessoires: level of munten), stickerbord, trofeeën per vak, mijlpalen | ✅ | |
+| 59 badges (53 behouden + doorzetten en beter doen) | ✅ | |
+| Jaarprogramma: 2 × 52 weken, 2 × 208 lessen, 2 × 1.248 vragen | ✅/🟡 | 10 soorten vraagstukken, 28 leesteksten, 18 creatieve opdrachten; leerkrachtcontrole nodig |
+| Weekplanning (instelbaar, met Arabisch) | ✅ | |
+| Arabisch: letterkaarten met vormen, opname of computerstem (enkel letters), Arabische memory | ✅/🟡 | inhoud nog na te kijken |
+| Leerkracht-controle voor soera's, recitaties, verhalen, letteropnames | ✅ | kind ziet enkel goedgekeurd; e2e getest |
+| Koranteksten en recitaties in de app | ⬜ (bewust) | in te voeren door ouder/leerkracht uit gecontroleerde bron |
+| 5 conceptverhalen over profeten | 🟡 | verborgen tot goedkeuring |
+| Ouderdashboard: grafieken, begin/eind, per leerdoel, aanbevelingen, weekplan, maandrapport, jaaroverzicht, Arabisch apart | ✅ | dataviz-skill, palet gevalideerd |
+| 8 PDF-werkboeken | ✅/🟡 | Chrome-PDF, beelden bekeken; nog niet op papier afgedrukt |
+| 15 spelletjes | ✅ | elk apart in e2e (zie TESTING.md voor de grenzen) |
+| QA (npm ci, tsc, vitest 85, build, playwright 33, axe, audit, codereview) | ✅ | Firefox/WebKit niet (niet geïnstalleerd) |
 
-## Testresultaten (5 dec 2026)
-- Unit: 52/52 groen (`npx vitest run`).
-- E2E: 12/12 groen (`npx playwright test`) op desktop, tablet 820×1180 en mobiel 390×844.
-- axe: geen ernstige of kritieke WCAG A/AA-fouten op start- en kindscherm.
-- Onafhankelijke codereview (subagent) vond 15 punten; verwerkt: back-upvalidatie en geen pincode in back-up, atomaire beloningen, badge-farming, vermoeidheidsmodus telde hints verkeerd, tijdzones, Nederlandse fout in kalenderuitleg, dubbelzinnige afleiders (spelling, WO, Arabisch, soera-namen), lege startdatum, ouderslot na afdrukken, dubbele pincode-invoer, beheerste herhaalvragen. Regressietests in `src/db/regression.test.ts`.
-- Zelf gevonden: mobiele layoutfout (keuzelijst te breed) en hint niet zichtbaar in vermoeidheidsmodus; opgelost.
-
-## Bekende beperkingen / volgende sessie
-1. Inhoudelijke controle door leerkracht (Vlaams leerplan) en door bevoegde Arabisch-/Koranleerkracht.
-2. Meer handgeschreven inhoud (leesteksten, WO-feiten) en eigen illustraties.
-3. Specifieke minimumdoelcodes koppelen (onderwijsdoelen.be).
-4. E2E-tests voor elk spel afzonderlijk; Safari/Firefox; echte tablets.
-5. Profielen hebben nog geen aparte "uitdaging"-knop voor kinderen (supportMode ondersteunt het al).
-6. Werkboek-PDF gebeurt via het afdrukvenster van de browser (geen aparte PDF-bibliotheek).
+## Volgende stappen
+1. Leerkracht laat de lesinhoud nakijken; bevoegde Arabisch-/Koranleerkracht kijkt de Arabische oefeningen en conceptverhalen na en voert gecontroleerde teksten en opnames in.
+2. Met toestemming: Firefox en WebKit installeren en de tests daar draaien; testen op een echte tablet en met een schermlezer.
+3. Werkboeken een keer op papier afdrukken en bijsturen.
+4. vite-plugin-pwa opvolgen voor een versie zonder de matige kwetsbaarheden in bouwgereedschap.

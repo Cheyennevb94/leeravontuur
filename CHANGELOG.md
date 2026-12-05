@@ -1,0 +1,27 @@
+# Changelog
+
+## 3.1.0 – 5 december 2026
+### Opgelost
+- Herhaling met Arabische vragen werkte niet (lessen werden niet gevonden): centrale lesresolver `src/content/resolve.ts`.
+- Weeknummer kon verspringen bij de overgang zomer-/wintertijd.
+- Ouderpincode verdween bij "back-up herstellen: vervangen" (gevonden in codereview).
+- "Juist na hint" telde ook "juist na nog eens proberen" mee; nu apart.
+- Profielwijzigingen konden verloren gaan bij snelle klikken (nu atomisch).
+- `rewardsBought` telde ook nog niet goedgekeurde aanvragen.
+### Nieuw
+- Leercoach Lumi met uitleg vóór de les, tip, kleine stappen, minder keuzes, voorbeeld, oefenvraag en pauzevoorstel; oefenstanden rustig, normaal en extra uitdaging.
+- Nieuw startscherm: wereldillustratie, Lumi, weekplanning per dag, interactieve avonturenkaart, grote tegels.
+- Avatar-bouwer en kledingkast (alle kapsels en kleren voor iedereen, 16 accessoires), stickerbord, trofeeën per vak, mijlpalen, 6 nieuwe badges voor inzet en groei.
+- Arabisch: letterkaarten met vier vormen, opnames van de leerkracht, Arabische memory, tabbladen voor soera's en verhalen.
+- Leerkracht-controle: soerateksten, recitaties, verhalen en letteropnames toevoegen met bron en licentie; zichtbaar voor kinderen pas na goedkeuring.
+- Ouderdashboard met grafieken, begin- en eindniveau, per leerdoel, aanbevelingen, weekplan, maandrapport, jaaroverzicht en apart Arabisch.
+- 8 PDF-werkboeken via Chrome (`npm run pdf`) met omslag, uitleg, schrijfruimte, oplossingen apart en beloningskaartjes.
+- Meer inhoud: 10 soorten vraagstukken, 12 nieuwe leesteksten, 10 creatieve opdrachten.
+- Projectskills: design, pedagogiek, arabisch, gamification, security, pdf.
+### Technisch
+- IndexedDB versie 2 (stores `content` en `media`), profiel-schema 2. Bestaande gegevens blijven behouden.
+- CSP ook voor `media-src blob:`; CSP-injectie faalt luid als ze niet lukt.
+- `engines` en `.nvmrc` (Node 22).
+
+## 3.0.0 – 5 december 2026
+Eerste versie: profielen, 9 werelden, jaarprogramma 2de en 3de leerjaar, Arabisch (15 niveaus), 14 spelletjes, XP/munten/53 badges, beloningswinkel, ouderdashboard, werkboeken, PWA.
