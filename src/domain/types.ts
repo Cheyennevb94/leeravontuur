@@ -1,0 +1,199 @@
+// Kerntypes van Mijn Leeravontuur. Wijzigingen aan opgeslagen types vereisen
+// een migratie in src/db/migrations.ts (zie CLAUDE.md).
+
+export type Grade = 2 | 3;
+export type Subject = 'rekenen' | 'nederlands' | 'wo' | 'arabisch';
+export type ThemeId =
+  | 'regenboog'
+  | 'vlinder'
+  | 'ruimte'
+  | 'dino'
+  | 'voetbal'
+  | 'oceaan'
+  | 'natuur'
+  | 'magie'
+  | 'geometrie';
+
+export type AvatarKind = 'jongen' | 'meisje' | 'eigen';
+
+export interface A11ySettings {
+  largeText: boolean;
+  highContrast: boolean;
+  reducedMotion: boolean;
+  simpleScreens: boolean;
+  readAloud: boolean;
+}
+
+export interface ChildProfile {
+  id: string;
+  name: string; // voornaam of bijnaam
+  age: number;
+  grade: Grade;
+  avatar: { kind: AvatarKind; emoji: string; accessories: string[] };
+  favoriteColors: string[];
+  favoriteThemes: ThemeId[];
+  theme: ThemeId;
+  arabicLevel: number; // 0..ARABIC_LEVELS-1, onafhankelijk van het leerjaar
+  arabicEnabled: boolean;
+  a11y: A11ySettings;
+  dailyMinutesGoal: number; // instelbare oefentijd
+  programStart: string; // ISO-datum: programma start op elke datum
+  pausedWeeks: number[]; // vakantie- en rustweken die ouders overslaan
+  gradeHistory: { grade: Grade; from: string }[];
+  createdAt: string;
+  schemaVersion: number;
+}
+
+export type QuestionKind = 'choice' | 'input' | 'order' | 'clock' | 'numberline' | 'listen';
+
+export interface BaseQuestion {
+  id: string; // stabiel en uniek binnen het programma
+  kind: QuestionKind;
+  subject: Subject;
+  goal: string; // id van leerdoel uit curriculum-mapping
+  prompt: string;
+  hint: string;
+  explain: string; // vriendelijke uitleg na een fout
+  difficulty: 1 | 2 | 3;
+  visual?: string; // emoji of korte visuele ondersteuning
+  speak?: string; // tekst die voorgelezen wordt (luisteroefeningen, dictee)
+  rtl?: boolean;
+  needsReview?: boolean; // markering voor controle door bevoegde leerkracht
+}
+
+export interface ChoiceQuestion extends BaseQuestion {
+  kind: 'choice' | 'listen';
+  options: string[];
+  answer: string;
+}
+export interface InputQuestion extends BaseQuestion {
+  kind: 'input';
+  answer: string;
+  accept?: string[];
+  inputMode: 'numeric' | 'text';
+}
+export interface OrderQuestion extends BaseQuestion {
+  kind: 'order';
+  tokens: string[]; // geschudde volgorde
+  answer: string[]; // juiste volgorde
+}
+export interface ClockQuestion extends BaseQuestion {
+  kind: 'clock';
+  hours: number; // 1..12
+  minutes: number; // 0..55, stappen van 5
+}
+export interface NumberLineQuestion extends BaseQuestion {
+  kind: 'numberline';
+  min: number;
+  max: number;
+  step: number;
+  answer: number;
+}
+export type Question = ChoiceQuestion | InputQuestion | OrderQuestion | ClockQuestion | NumberLineQuestion;
+
+export type WeekKind = 'start-evaluatie' | 'les' | 'herhaling' | 'rust' | 'eind-evaluatie';
+
+export interface Lesson {
+  id: string; // g2-w01-l1
+  grade: Grade;
+  week: number; // 1..52
+  index: number; // 1..4
+  subject: Subject;
+  title: string;
+  goals: string[];
+  minutes: number; // 5..10
+  intro: string;
+  questions: Question[];
+  creative?: string; // creatieve of bewegingsopdracht
+}
+
+export interface Week {
+  grade: Grade;
+  week: number;
+  kind: WeekKind;
+  month: number; // programmamaand 1..12
+  title: string;
+  weekGoal: string;
+  lessons: Lesson[];
+}
+
+export interface Attempt {
+  id: string; // `${childId}:${lessonId}:${questionId}:${sessionId}`
+  childId: string;
+  lessonId: string;
+  questionId: string;
+  subject: Subject;
+  goal: string;
+  correct: boolean;
+  firstTry: boolean;
+  hintsUsed: number;
+  tries: number;
+  ms: number;
+  at: string;
+}
+
+export interface LessonResult {
+  id: string; // `${childId}:${lessonId}:${sessionId}`
+  childId: string;
+  lessonId: string;
+  subject: Subject;
+  sessionId: string;
+  correctFirstTry: number;
+  correctAfterHint: number;
+  total: number;
+  seconds: number;
+  tiredness?: 'fris' | 'beetje-moe' | 'moe';
+  at: string;
+}
+
+export type LedgerKind = 'xp' | 'coins';
+export interface LedgerEntry {
+  id: string; // idempotentiesleutel: dezelfde gebeurtenis schrijft nooit twee keer
+  childId: string;
+  kind: LedgerKind;
+  amount: number; // xp altijd >= 0; munten kunnen negatief zijn (uitgaven)
+  reason: string;
+  at: string;
+}
+
+export interface RewardItem {
+  id: string;
+  title: string;
+  emoji: string;
+  price: number;
+  type: 'digitaal' | 'echt';
+  active: boolean;
+  childIds: string[] | 'all';
+}
+
+export type RequestStatus = 'aangevraagd' | 'goedgekeurd' | 'geweigerd';
+export interface RewardRequest {
+  id: string;
+  childId: string;
+  rewardId: string;
+  title: string;
+  price: number;
+  status: RequestStatus;
+  at: string;
+  decidedAt?: string;
+}
+
+export interface ReviewItem {
+  id: string; // `${childId}:${questionId}`
+  childId: string;
+  questionId: string;
+  lessonId: string;
+  box: number; // Leitner-doos 0..4
+  due: string; // ISO-datum
+  lapses: number;
+}
+
+export interface ParentSettings {
+  id: 'parent';
+  pinHash?: string;
+  pinSalt?: string;
+  pinIterations?: number;
+  failedAttempts: number;
+  lockedUntil?: string;
+  rewards: RewardItem[];
+}
