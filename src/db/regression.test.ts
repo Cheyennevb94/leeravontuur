@@ -92,3 +92,19 @@ describe('regressies uit de codereview', () => {
     }
   });
 });
+
+describe('accessoires kopen (3.1)', () => {
+  it('koopt één keer, boekt munten af, XP blijft gelijk', async () => {
+    const p = mk();
+    await repo.saveProfile(p);
+    await repo.addLedger([
+      { id: 'x1', childId: p.id, kind: 'xp', amount: 100, reason: 't', at: new Date().toISOString() },
+      { id: 'c1', childId: p.id, kind: 'coins', amount: 50, reason: 't', at: new Date().toISOString() }
+    ]);
+    expect(await repo.buyAccessory(p.id, 'cape', 60, 'Cape')).toBe('te-weinig');
+    expect(await repo.buyAccessory(p.id, 'bloem', 30, 'Bloem')).toBe('gekocht');
+    expect(await repo.buyAccessory(p.id, 'bloem', 30, 'Bloem')).toBe('al-van-jou');
+    const b = await repo.balances(p.id);
+    expect(b).toEqual({ xp: 100, coins: 20 });
+  });
+});

@@ -1,3 +1,4 @@
+import { Wardrobe } from './screens/Wardrobe';
 import { useApp } from './app/AppContext';
 import { ProfilePicker } from './screens/ProfilePicker';
 import { Onboarding } from './screens/Onboarding';
@@ -13,7 +14,7 @@ import { UpdatePrompt } from './components/UpdatePrompt';
 export default function App() {
   const { route, child, ready } = useApp();
   if (!ready) return <p className="p-8 text-center text-xl">Even laden…</p>;
-  const needsChild = ['home', 'lesson', 'games', 'game', 'shop', 'collection', 'arabic', 'settings'].includes(route.name);
+  const needsChild = ['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings'].includes(route.name);
   let view;
   if (needsChild && !child) view = <ProfilePicker />;
   else
@@ -26,6 +27,7 @@ export default function App() {
       case 'game': view = <GameScreen key={route.game} id={route.game} />; break;
       case 'shop': view = <Shop />; break;
       case 'collection': view = <Collection />; break;
+      case 'wardrobe': view = <Wardrobe />; break;
       case 'arabic': view = <ArabicHome />; break;
       case 'settings': view = <ChildSettings />; break;
       case 'parentGate': view = <ParentGateRoute />; break;

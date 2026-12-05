@@ -15,6 +15,7 @@ test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
     await page.screenshot({ path: `screenshots/${info.project.name}-thema-${t.id}.png` });
   }
   await page.getByRole('button', { name: /Beginniveau rekenen/ }).click();
+  await page.screenshot({ path: `screenshots/${info.project.name}-03a-les-start.png`, fullPage: true });
   await startLesson(page);
   await page.screenshot({ path: `screenshots/${info.project.name}-03-les.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
@@ -28,6 +29,13 @@ test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
   await page.getByRole('button', { name: /Klok instellen/ }).click();
   await page.screenshot({ path: `screenshots/${info.project.name}-05-klokspel.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
+  await page.getByRole('button', { name: 'Terug', exact: true }).click();
+  await page.getByRole('button', { name: 'Kledingkast' }).click();
+  await page.getByRole('button', { name: 'Krullen' }).click();
+  await page.screenshot({ path: `screenshots/${info.project.name}-07-kledingkast.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Terug', exact: true }).click();
+  await page.getByRole('button', { name: 'Verzameling' }).click();
+  await page.screenshot({ path: `screenshots/${info.project.name}-08-verzameling.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Mijn wereld' }).click();
   await page.getByLabel('Grote letters').click();

@@ -1,18 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Coins, Gamepad2, Gift, Moon, Repeat, Settings, Sparkles, Star, Users } from 'lucide-react';
+import { BookOpen, Coins, Gamepad2, Gift, Moon, Play, Repeat, Settings, Shirt, Sparkles, Star, Users } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
 import { currentWeek, getProgram, monthGoals } from '../content/program';
 import { resolveQuestion } from '../content/resolve';
 import { levelForXp } from '../domain/gamification';
 import { dueReviews } from '../domain/adaptive';
+import { DAY_LABELS, nextLesson, weekPlan, weekdayIndex } from '../domain/planning';
 import type { Lesson, LessonResult, ReviewItem } from '../domain/types';
 import { Avatar, Meter, Page } from '../components/ui';
 import { localDay } from '../domain/dates';
-import { getTheme } from '../themes/themes';
+import { WorldScene } from '../components/art/WorldScene';
+import { LumiSays } from '../components/art/Lumi';
+import { AdventureMap } from '../components/AdventureMap';
 
 const SUBJECT_LABEL = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' } as const;
 const SUBJECT_ICON = { rekenen: '🔢', nederlands: '📖', wo: '🌍', arabisch: '🌙' } as const;
+const EXTRA_LABEL = { arabisch: '🌙 Arabisch', herhaling: '🔁 Herhalen', spel: '🎲 Een spelletje', vrij: '🌳 Vrije dag' } as const;
+
+function greeting(h: number) {
+  if (h < 12) return 'Goeiemorgen';
+  if (h < 18) return 'Hallo';
+  return 'Goedenavond';
+}
 
 export function ChildHome() {
   const { child, balance, go, selectChild } = useApp();
@@ -33,13 +43,16 @@ export function ChildHome() {
   const week = program[shownWeek - 1];
   const done = new Set(results.map((r) => r.lessonId));
   const lvl = levelForXp(balance.xp);
-  const theme = getTheme(child.theme);
   const today = localDay();
   const due = dueReviews(reviews, today);
   const goals = monthGoals(program);
   const weekDone = week.lessons.filter((l) => done.has(l.id)).length;
   const minutesToday = Math.round(results.filter((r) => localDay(new Date(r.at)) === today).reduce((s, r) => s + r.seconds, 0) / 60);
   const simple = child.a11y.simpleScreens;
+  const plan = weekPlan(week, { arabicEnabled: child.arabicEnabled, lessonDays: child.plan?.lessonDays, arabicDays: child.plan?.arabicDays });
+  const todayIdx = weekdayIndex();
+  const isNow = shownWeek === nowWeek;
+  const upNext = nextLesson(plan, done, isNow ? todayIdx : 0);
 
   function startReview() {
     const questions = due
@@ -52,48 +65,75 @@ export function ChildHome() {
 
   return (
     <Page>
-      <header className="flex flex-wrap items-center gap-4">
-        <Avatar child={child} size={72} />
-        <div className="min-w-48 flex-1">
-          <p className="text-2xl font-bold">Hoi {child.name}! <span aria-hidden>{theme.motifs.slice(0, Math.min(theme.motifs.length, 1 + Math.floor(lvl.level / 4))).join(' ')}</span></p>
-          <p>Level {lvl.level}: {lvl.name}</p>
-          <Meter value={lvl.progress} label={`Voortgang naar level ${Math.min(20, lvl.level + 1)}`} />
-          <p className="text-sm">{lvl.next ? `${balance.xp} van ${lvl.next} XP` : `${balance.xp} XP, hoogste level!`}</p>
+      {/* Held: de eigen wereld van het kind, met Lumi en de volgende stap */}
+      <section className="hero px-5 pb-36 pt-5 sm:pb-40" aria-labelledby="hallo">
+        {!simple && <div className="hero-scene"><WorldScene theme={child.theme} /></div>}
+        <div className="relative flex flex-wrap items-center gap-4">
+          <Avatar child={child} size={84} />
+          <div className="min-w-48 flex-1">
+            <p id="hallo" className="display text-3xl">Hoi {child.name}!</p>
+            <p className="font-bold">Level {lvl.level}: {lvl.name}</p>
+            <div className="max-w-sm"><Meter value={lvl.progress} label={`Voortgang naar level ${Math.min(20, lvl.level + 1)}`} /></div>
+            <p className="text-sm">{lvl.next ? `${balance.xp} van ${lvl.next} XP` : `${balance.xp} XP, hoogste level!`}</p>
+          </div>
+          <div className="flex items-center gap-2 rounded-2xl bg-surface px-4 py-2 text-xl font-bold shadow" aria-label={`${balance.coins} munten`}>
+            <Coins aria-hidden className="text-accent" /> {balance.coins}
+          </div>
+          <button className="btn btn-ghost bg-surface" onClick={() => { selectChild(null); go({ name: 'pick' }); }} aria-label="Ander profiel kiezen">
+            <Users aria-hidden />
+          </button>
         </div>
-        <div className="flex items-center gap-2 rounded-2xl bg-soft px-4 py-2 text-xl font-bold" aria-label={`${balance.coins} munten`}>
-          <Coins aria-hidden className="text-accent" /> {balance.coins}
+        <div className="relative mt-5 grid max-w-xl gap-3">
+          <LumiSays mood="zwaait" size={64}>
+            {greeting(new Date().getHours())}! {upNext
+              ? isNow ? `Zin in de volgende les? We gaan verder met ${SUBJECT_LABEL[upNext.subject].toLowerCase()}.` : `Je kijkt naar week ${shownWeek}.`
+              : weekDone === week.lessons.length ? 'Alle lessen van deze week zijn klaar. Knap! Speel een spelletje of herhaal iets.' : 'Kies een les hieronder.'}
+          </LumiSays>
+          {upNext && (
+            <button className="btn justify-self-start text-xl" aria-label="Start de volgende les" onClick={() => go({ name: 'lesson', lesson: upNext })}>
+              <Play aria-hidden /> <span>{upNext.title}</span>
+            </button>
+          )}
         </div>
-        <button className="btn btn-ghost" onClick={() => { selectChild(null); go({ name: 'pick' }); }} aria-label="Ander profiel kiezen">
-          <Users aria-hidden />
-        </button>
-      </header>
+      </section>
 
+      {/* Weekplanning */}
       <section className="card mt-6" aria-labelledby="weektitle">
         <div className="flex flex-wrap items-baseline gap-2">
-          <h2 id="weektitle" className="flex-1 text-2xl font-bold">
-            Week {shownWeek}: {week.title}
-          </h2>
+          <h2 id="weektitle" className="display flex-1 text-2xl">Week {shownWeek}: {week.title}</h2>
           {viewWeek && viewWeek !== nowWeek && <button className="btn btn-soft !min-h-10" onClick={() => setViewWeek(null)}>Naar deze week</button>}
         </div>
         <p className="mt-1">{week.weekGoal}</p>
         <div className="mt-3 flex items-center gap-3">
           <span className="font-bold">Weekdoel</span>
-          <div className="flex-1"><Meter value={weekDone / 4} label="Lessen deze week" /></div>
-          <span>{weekDone}/4</span>
+          <div className="flex-1"><Meter value={weekDone / week.lessons.length} label="Lessen deze week" /></div>
+          <span>{weekDone}/{week.lessons.length}</span>
         </div>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {week.lessons.map((l) => (
-            <li key={l.id}>
-              <button className="option flex w-full items-center gap-3 text-left" onClick={() => go({ name: 'lesson', lesson: l })}>
-                <span className="text-3xl" aria-hidden>{done.has(l.id) ? '✅' : SUBJECT_ICON[l.subject]}</span>
-                <span className="flex-1">
-                  <span className="block">{l.title}</span>
-                  <span className="block text-sm font-normal">{SUBJECT_LABEL[l.subject]} · ongeveer {l.minutes} minuten</span>
-                </span>
-              </button>
+        <ol className="mt-4 grid gap-3 md:grid-cols-2" aria-label="Weekplanning">
+          {plan.filter((d) => d.items.some((x) => x.kind !== 'vrij') || d.day === todayIdx).map((d) => (
+            <li key={d.day} className={`rounded-2xl p-3 ${isNow && d.day === todayIdx ? 'bg-soft ring-2 ring-primary' : ''}`}>
+              <p className="mb-2 font-bold">{DAY_LABELS[d.day]}{isNow && d.day === todayIdx ? ' (vandaag)' : ''}</p>
+              <ul className="grid gap-2">
+                {d.items.map((it, k) =>
+                  it.kind === 'les' ? (
+                    <li key={it.lesson.id}>
+                      <button className="lesson-card" data-done={done.has(it.lesson.id)} onClick={() => go({ name: 'lesson', lesson: it.lesson })}>
+                        <span className="lesson-badge text-2xl" aria-hidden>{done.has(it.lesson.id) ? '✅' : SUBJECT_ICON[it.lesson.subject]}</span>
+                        <span className="flex-1">
+                          <span className="block">{it.lesson.title}</span>
+                          <span className="block text-sm font-normal">{SUBJECT_LABEL[it.lesson.subject]}, ongeveer {it.lesson.minutes} minuten{done.has(it.lesson.id) ? ', klaar' : ''}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ) : (
+                    <li key={k} className="px-2 text-base">{EXTRA_LABEL[it.kind]}</li>
+                  )
+                )}
+              </ul>
             </li>
           ))}
-        </ul>
+        </ol>
+        <p className="mt-3 text-sm">De planning is een voorstel. Je mag altijd een andere les kiezen.</p>
         {due.length > 0 && (
           <button className="btn btn-soft mt-4" onClick={startReview}>
             <Repeat aria-hidden /> Herhaal {due.length} {due.length === 1 ? 'vraag' : 'vragen'} van vroeger
@@ -101,34 +141,21 @@ export function ChildHome() {
         )}
       </section>
 
-      {!simple && (
-        <section className="mt-6" aria-labelledby="trailtitle">
-          <h2 id="trailtitle" className="text-xl font-bold">Jouw pad door het jaar</h2>
-          <p className="mb-3 text-sm">{goals[week.month - 1].goal} Gestippelde stenen zijn herhalingsweken.</p>
-          <ol className="trail">
-            {program.map((w) => {
-              const complete = w.lessons.every((l) => done.has(l.id));
-              const state = complete ? 'done' : w.week === nowWeek ? 'now' : 'todo';
-              return (
-                <li key={w.week}>
-                  <button className="stone w-full" data-state={state} data-kind={w.kind} aria-current={w.week === nowWeek ? 'step' : undefined}
-                    aria-label={`Week ${w.week}${complete ? ', klaar' : ''}${w.week === nowWeek ? ', deze week' : ''}`} onClick={() => setViewWeek(w.week)}>
-                    {complete ? '★' : w.week}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
+      {/* Avonturenkaart */}
+      <section className="card mt-6" aria-labelledby="trailtitle">
+        <h2 id="trailtitle" className="display text-2xl">Jouw avonturenkaart</h2>
+        <p className="mb-4 text-sm">{goals[week.month - 1].goal} Tik op een steen om die week te bekijken. Gestippelde stenen zijn herhalingsweken.</p>
+        <AdventureMap weeks={program} done={(w) => w.lessons.filter((l) => done.has(l.id)).length} now={nowWeek} selected={shownWeek} onSelect={(w) => setViewWeek(w)} simple={simple} />
+      </section>
 
-      <nav className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Meer">
-        <button className="card flex items-center gap-3 text-lg font-bold" onClick={() => go({ name: 'games' })}><Gamepad2 aria-hidden /> Spelletjes</button>
-        {child.arabicEnabled && <button className="card flex items-center gap-3 text-lg font-bold" onClick={() => go({ name: 'arabic' })}><Moon aria-hidden /> Arabisch</button>}
-        <button className="card flex items-center gap-3 text-lg font-bold" onClick={() => go({ name: 'shop' })}><Gift aria-hidden /> Beloningen</button>
-        <button className="card flex items-center gap-3 text-lg font-bold" onClick={() => go({ name: 'collection' })}><Star aria-hidden /> Verzameling</button>
-        <button className="card flex items-center gap-3 text-lg font-bold" onClick={() => go({ name: 'settings' })}><Settings aria-hidden /> Mijn wereld</button>
-        <button className="card flex items-center gap-3 text-lg font-bold" onClick={() => go({ name: 'parentGate', next: 'parent' })}><BookOpen aria-hidden /> Voor ouders</button>
+      <nav className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Meer">
+        <button className="tile" onClick={() => go({ name: 'games' })}><Gamepad2 aria-hidden className="tile-icon" /> Spelletjes</button>
+        {child.arabicEnabled && <button className="tile" onClick={() => go({ name: 'arabic' })}><Moon aria-hidden className="tile-icon" /> Arabisch</button>}
+        <button className="tile" onClick={() => go({ name: 'collection' })}><Star aria-hidden className="tile-icon" /> Verzameling</button>
+        <button className="tile" onClick={() => go({ name: 'wardrobe' })}><Shirt aria-hidden className="tile-icon" /> Kledingkast</button>
+        <button className="tile" onClick={() => go({ name: 'shop' })}><Gift aria-hidden className="tile-icon" /> Beloningen</button>
+        <button className="tile" onClick={() => go({ name: 'settings' })}><Settings aria-hidden className="tile-icon" /> Mijn wereld</button>
+        <button className="tile" onClick={() => go({ name: 'parentGate', next: 'parent' })}><BookOpen aria-hidden className="tile-icon" /> Voor ouders</button>
       </nav>
       <p className="mt-6 flex items-center gap-2 text-sm">
         <Sparkles aria-hidden size={16} /> Vandaag {minutesToday} van {child.dailyMinutesGoal} minuten geoefend. Stoppen mag altijd, je voortgang blijft bewaard.

@@ -74,7 +74,12 @@ export interface Stats {
   lessonsDone: number;
   lessonsBySubject: Record<Subject, number>;
   correctFirstTry: number;
+  /** Juist na hulp van de coach (tip, stappen, minder keuzes, voorbeeld). */
   correctAfterHint: number;
+  /** Juist na een nieuwe poging, zonder hulp (v3.1; oudere resultaten tellen als 0). */
+  correctAfterRetry: number;
+  /** Lessen die bij een herhaling beter gingen dan de vorige beste keer. */
+  improvedLessons: number;
   perfectLessons: number;
   daysPracticed: number;
   gamesPlayed: number;
@@ -161,6 +166,20 @@ export const BADGES: BadgeDef[] = [
   { id: 'herhaling-10', title: 'Herhaalkampioen', emoji: '🔁', description: '10 herhaalvragen gemaakt', test: (s) => s.reviewDone >= 10 },
   { id: 'herhaling-50', title: 'Geheugenmeester', emoji: '🧠', description: '50 herhaalvragen gemaakt', test: (s) => s.reviewDone >= 50 },
   { id: 'beloning-1', title: 'Gespaard!', emoji: '🎁', description: 'Eerste beloning gekozen', test: (s) => s.rewardsBought >= 1 },
+  ...[5, 25, 100].map((n, i) => ({
+    id: `doorzet-${n}`,
+    title: ['Nog eens geprobeerd', 'Doorzetter', 'Geeft nooit op'][i],
+    emoji: ['🔁', '🧗', '🦾'][i],
+    description: `${n} vragen juist na een nieuwe poging, zonder hulp`,
+    test: (s: Stats) => s.correctAfterRetry >= n
+  })),
+  ...[1, 5, 20].map((n, i) => ({
+    id: `beter-${n}`,
+    title: ['Beter dan vorige keer', 'Groeier', 'Groeikampioen'][i],
+    emoji: ['📈', '🌱', '🌳'][i],
+    description: `${n} ${n === 1 ? 'les' : 'lessen'} opnieuw gedaan en beter dan de vorige keer`,
+    test: (s: Stats) => s.improvedLessons >= n
+  })),
   { id: 'week-1', title: 'Weekdoel', emoji: '✅', description: 'Een volledige week afgewerkt', test: (s) => s.weeksCompleted >= 1 },
   { id: 'week-4', title: 'Maanddoel', emoji: '🗓️', description: 'Vier volledige weken afgewerkt', test: (s) => s.weeksCompleted >= 4 }
 ];
@@ -170,8 +189,16 @@ export const TROPHIES = [
   { id: 'trofee-start', title: 'Startevaluatie gedaan', emoji: '🏁', test: (s: Stats) => s.lessonsDone >= 4 },
   { id: 'trofee-kwart', title: 'Kwart van het jaar', emoji: '🥉', test: (s: Stats) => s.weeksCompleted >= 13 },
   { id: 'trofee-half', title: 'Half jaar', emoji: '🥈', test: (s: Stats) => s.weeksCompleted >= 26 },
-  { id: 'trofee-jaar', title: 'Heel jaar', emoji: '🥇', test: (s: Stats) => s.weeksCompleted >= 52 }
+  { id: 'trofee-jaar', title: 'Heel jaar', emoji: '🥇', test: (s: Stats) => s.weeksCompleted >= 52 },
+  // v3.1: trofeeën per vak
+  { id: 'trofee-rekenen', title: 'Rekentrofee', emoji: '🧮', test: (s: Stats) => s.lessonsBySubject.rekenen >= 25 },
+  { id: 'trofee-nederlands', title: 'Taaltrofee', emoji: '📚', test: (s: Stats) => s.lessonsBySubject.nederlands >= 25 },
+  { id: 'trofee-wo', title: 'Ontdekkerstrofee', emoji: '🔭', test: (s: Stats) => s.lessonsBySubject.wo >= 20 },
+  { id: 'trofee-arabisch', title: 'Lettertrofee Arabisch', emoji: '🌙', test: (s: Stats) => s.lessonsBySubject.arabisch >= 12 }
 ];
+
+/** Mijlpalen op de avonturenkaart: elke programmamaand die helemaal af is. Afgeleid, niet bewaard. */
+export const MILESTONES = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, title: `Maand ${i + 1} afgewerkt`, emoji: ['🌱', '🍂', '🎃', '❄️', '⛄', '🌨️', '🌷', '🐣', '🌼', '☀️', '🏖️', '🎓'][i] }));
 
 /** Stickers: vrij te spelen per afgewerkte week, gekoppeld aan het thema. */
 export const STICKERS = ['🦋', '🌈', '🚀', '🦕', '⚽', '🐠', '🌻', '🦄', '🌙', '🐢', '🍀', '🪐', '🐬', '🦖', '🏵️', '🐝', '🌵', '🍄', '🐧', '🦜', '🐳', '🌟', '🎈', '🪁', '🧸', '🐞'];

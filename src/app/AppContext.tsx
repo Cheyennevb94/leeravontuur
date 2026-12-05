@@ -12,6 +12,7 @@ export type Route =
   | { name: 'game'; game: string }
   | { name: 'shop' }
   | { name: 'collection' }
+  | { name: 'wardrobe' }
   | { name: 'arabic' }
   | { name: 'settings' }
   | { name: 'parentGate'; next: 'parent' }

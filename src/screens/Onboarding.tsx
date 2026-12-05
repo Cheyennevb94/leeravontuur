@@ -6,6 +6,8 @@ import { ARABIC_LEVELS, LETTERS } from '../content/arabicData';
 import type { AvatarKind, Grade, ThemeId } from '../domain/types';
 import { Page, TopBar } from '../components/ui';
 import { ParentGate } from './ParentGate';
+import { AvatarBuilder } from './Wardrobe';
+import { AvatarArt, DEFAULT_PARTS, type AvatarParts } from '../components/art/AvatarArt';
 
 const AVATARS: Record<AvatarKind, string[]> = {
   jongen: ['👦', '👦🏽', '👦🏿', '🧒'],
@@ -24,7 +26,8 @@ export function Onboarding() {
   const [name, setName] = useState('');
   const [age, setAge] = useState(7);
   const [grade, setGrade] = useState<Grade>(2);
-  const [kind, setKind] = useState<AvatarKind>('eigen');
+  const [figure, setFigure] = useState(true);
+  const [parts, setParts] = useState<AvatarParts>(DEFAULT_PARTS);
   const [emoji, setEmoji] = useState('🦊');
   const [colors, setColors] = useState<string[]>([]);
   const [themes, setThemes] = useState<ThemeId[]>([]);
@@ -38,7 +41,7 @@ export function Onboarding() {
   const canNext = step === 0 ? name.trim().length >= 1 && name.trim().length <= 20 : step === 3 ? themes.length >= 1 : true;
 
   async function finish() {
-    const p = repo.newProfile({ name: name.trim(), age, grade, avatar: { kind, emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
+    const p = repo.newProfile({ name: name.trim(), age, grade, avatar: figure ? { kind: 'eigen', emoji, accessories: [], parts } : { kind: 'eigen', emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
     await repo.saveProfile(p);
     await reloadProfiles();
     selectChild(p.id);
@@ -90,20 +93,25 @@ export function Onboarding() {
             </>
           )}
           {step === 2 && (
-            <fieldset className="grid gap-3">
-              <legend className="text-2xl font-bold">Kies je avatar</legend>
+            <fieldset className="grid gap-4">
+              <legend className="text-2xl font-bold">Maak je avatar</legend>
               <div className="flex flex-wrap gap-2">
-                {(['jongen', 'meisje', 'eigen'] as AvatarKind[]).map((k) => (
-                  <button key={k} type="button" className="option" aria-pressed={kind === k} onClick={() => { setKind(k); setEmoji(AVATARS[k][0]); }}>
-                    {k === 'eigen' ? 'Eigen avatar' : k[0].toUpperCase() + k.slice(1)}
-                  </button>
-                ))}
+                <button type="button" className="option" aria-pressed={figure} onClick={() => setFigure(true)}>Eigen figuur</button>
+                <button type="button" className="option" aria-pressed={!figure} onClick={() => setFigure(false)}>Dier of gezichtje</button>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {AVATARS[kind].map((e) => (
-                  <button key={e} type="button" className="option text-4xl" aria-pressed={emoji === e} aria-label={`Avatar ${e}`} onClick={() => setEmoji(e)}>{e}</button>
-                ))}
-              </div>
+              {figure ? (
+                <div className="grid items-start gap-4 sm:grid-cols-[auto_1fr]">
+                  <AvatarArt parts={parts} size={150} label="Jouw avatar" />
+                  <AvatarBuilder parts={parts} onChange={setParts} />
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {[...AVATARS.eigen, ...AVATARS.jongen, ...AVATARS.meisje].map((e) => (
+                    <button key={e} type="button" className="option text-4xl" aria-pressed={emoji === e} aria-label={`Avatar ${e}`} onClick={() => setEmoji(e)}>{e}</button>
+                  ))}
+                </div>
+              )}
+              <p className="text-sm">Alle kapsels, kleuren en kleren zijn voor iedereen. Je kan alles later nog veranderen in je kledingkast.</p>
             </fieldset>
           )}
           {step === 3 && (

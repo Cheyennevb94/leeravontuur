@@ -141,7 +141,9 @@ export async function computeStats(childId: string): Promise<Stats> {
     lessonsDone: doneLessons.size,
     lessonsBySubject: bySubject,
     correctFirstTry: results.reduce((s, r) => s + r.correctFirstTry, 0),
-    correctAfterHint: results.reduce((s, r) => s + r.correctAfterHint + (r.correctAfterRetry ?? 0), 0),
+    correctAfterHint: results.reduce((s, r) => s + r.correctAfterHint, 0),
+    correctAfterRetry: results.reduce((s, r) => s + (r.correctAfterRetry ?? 0), 0),
+    improvedLessons: improvedLessonCount(results),
     perfectLessons: perfect.size,
     daysPracticed: new Set([...results.map((r) => localDay(new Date(r.at))), ...attempts.map((a) => localDay(new Date(a.at)))]).size,
     gamesPlayed: ledger.filter((e) => e.id.startsWith('game:')).length,
@@ -151,6 +153,24 @@ export async function computeStats(childId: string): Promise<Stats> {
     arabicLevel: profile?.arabicLevel ?? 0,
     weeksCompleted: [...weekMap.values()].filter((s) => s.size >= 4).length
   };
+}
+
+/** Aantal lessen waarbij een latere poging méér vragen in één keer juist had dan alle eerdere. */
+export function improvedLessonCount(results: LessonResult[]): number {
+  const by = new Map<string, LessonResult[]>();
+  for (const r of results) if (!r.lessonId.startsWith('review-')) by.set(r.lessonId, [...(by.get(r.lessonId) ?? []), r]);
+  let n = 0;
+  for (const list of by.values()) {
+    const sorted = list.slice().sort((a, b) => a.at.localeCompare(b.at));
+    let best = -1;
+    let improved = false;
+    for (const r of sorted) {
+      if (best >= 0 && r.correctFirstTry > best) improved = true;
+      best = Math.max(best, r.correctFirstTry);
+    }
+    if (improved) n++;
+  }
+  return n;
 }
 
 /** Berekent nieuw verdiende badges, trofeeën en stickers (idempotent). */
@@ -329,7 +349,14 @@ function sanitizeProfile(p: ChildProfile): ChildProfile {
     favoriteColors: Array.isArray(p.favoriteColors) ? p.favoriteColors : [],
     gradeHistory: Array.isArray(p.gradeHistory) ? p.gradeHistory : [{ grade: p.grade, from: localDay() }],
     programStart: /^\d{4}-\d{2}-\d{2}$/.test(p.programStart) ? p.programStart : localDay(),
-    arabicLevel: Number.isInteger(p.arabicLevel) && p.arabicLevel >= 0 && p.arabicLevel <= 14 ? p.arabicLevel : 0
+    arabicLevel: Number.isInteger(p.arabicLevel) && p.arabicLevel >= 0 && p.arabicLevel <= 14 ? p.arabicLevel : 0,
+    practiceMode: p.practiceMode === 'rustig' || p.practiceMode === 'uitdaging' ? p.practiceMode : 'normaal',
+    plan: p.plan && Array.isArray(p.plan.lessonDays) && Array.isArray(p.plan.arabicDays)
+      ? { lessonDays: p.plan.lessonDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6), arabicDays: p.plan.arabicDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) }
+      : undefined,
+    stickerBoard: p.stickerBoard && typeof p.stickerBoard === 'object'
+      ? Object.fromEntries(Object.entries(p.stickerBoard).filter(([k, v]) => /^\d+$/.test(k) && Number(k) < 12 && Number.isInteger(v)).map(([k, v]) => [Number(k), v]))
+      : undefined
   };
 }
 
@@ -339,4 +366,31 @@ export async function deleteEverything(): Promise<void> {
   const tx = db.transaction([...stores], 'readwrite');
   for (const s of stores) await tx.objectStore(s).clear();
   await tx.done;
+}
+
+/**
+ * Digitaal accessoire kopen met munten (geen echt geld). Idempotent: een
+ * accessoire kan maar één keer gekocht worden. Munten die al gereserveerd zijn
+ * voor openstaande aanvragen tellen niet mee. XP verandert nooit.
+ */
+export async function buyAccessory(childId: string, itemId: string, price: number, title: string): Promise<'gekocht' | 'al-van-jou' | 'te-weinig'> {
+  if (!Number.isInteger(price) || price <= 0) throw new Error('Ongeldige prijs');
+  const db = await getDB();
+  const pending = (await byChild('requests', childId)).filter((r) => r.status === 'aangevraagd').reduce((s, r) => s + r.price, 0);
+  const tx = db.transaction(['ledger', 'unlocks'], 'readwrite');
+  const unlockId = `${childId}:acc-${itemId}`;
+  if (await tx.objectStore('unlocks').get(unlockId)) {
+    await tx.done;
+    return 'al-van-jou';
+  }
+  const { coins } = totals(await tx.objectStore('ledger').index('byChild').getAll(childId));
+  if (coins - pending < price) {
+    await tx.done;
+    return 'te-weinig';
+  }
+  const at = new Date().toISOString();
+  await tx.objectStore('ledger').add({ id: `spend:acc:${childId}:${itemId}`, childId, kind: 'coins', amount: -price, reason: `Accessoire: ${title}`, at });
+  await tx.objectStore('unlocks').add({ id: unlockId, childId, itemId: `acc-${itemId}`, type: 'accessoire', at });
+  await tx.done;
+  return 'gekocht';
 }

@@ -19,6 +19,13 @@ export async function createProfile(page: Page, name: string, grade: 2 | 3 = 2, 
   await page.getByRole('button', { name: 'Volgende' }).click();
   await page.getByRole('button', { name: 'Profiel maken' }).click();
   await expect(page.getByText(`Hoi ${name}!`)).toBeVisible();
+  await dismissToast(page);
+}
+
+/** Sluit de offline-melding als die er staat (die verdwijnt ook vanzelf). */
+export async function dismissToast(page: Page) {
+  const close = page.getByRole('button', { name: 'Sluiten', exact: true });
+  if (await close.isVisible().catch(() => false)) await close.click();
 }
 
 export async function answer(page: Page, q: Question) {

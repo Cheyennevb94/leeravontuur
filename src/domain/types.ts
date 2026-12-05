@@ -42,6 +42,10 @@ export interface ChildProfile {
   dailyMinutesGoal: number; // instelbare oefentijd
   programStart: string; // ISO-datum: programma start op elke datum
   pausedWeeks: number[]; // vakantie- en rustweken die ouders overslaan
+  /** v3.1, optioneel: weekplanning door ouder gekozen (0 = maandag). */
+  plan?: { lessonDays: number[]; arabicDays: number[] };
+  /** v3.1, optioneel: stickerbord. Sleutel = plek 0..11, waarde = stickerindex. */
+  stickerBoard?: Record<number, number>;
   gradeHistory: { grade: Grade; from: string }[];
   createdAt: string;
   schemaVersion: number;

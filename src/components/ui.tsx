@@ -1,6 +1,7 @@
 import { Volume2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ChildProfile } from '../domain/types';
+import { ACCESSORY_ART, AvatarArt } from './art/AvatarArt';
 
 export function speak(text: string, lang = 'nl-BE') {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
@@ -23,14 +24,22 @@ export function SpeakButton({ text, label = 'Lees voor', lang }: { text: string;
 }
 
 export function Avatar({ child, size = 56 }: { child: Pick<ChildProfile, 'avatar' | 'name'>; size?: number }) {
+  if (child.avatar.parts) {
+    return (
+      <span className="inline-grid place-items-center rounded-full bg-soft" style={{ width: size, height: size }}>
+        <AvatarArt parts={child.avatar.parts} accessories={child.avatar.accessories.filter((a) => a in ACCESSORY_ART)} size={size} label={`Avatar van ${child.name}`} />
+      </span>
+    );
+  }
+  const acc = child.avatar.accessories.find((a) => !(a in ACCESSORY_ART));
   return (
     <span className="relative inline-grid place-items-center rounded-full bg-soft" style={{ width: size, height: size, fontSize: size * 0.55 }} aria-label={`Avatar van ${child.name}`} role="img">
       {child.avatar.emoji}
-      {child.avatar.accessories.slice(0, 1).map((a) => (
-        <span key={a} className="absolute -top-2 -right-1" style={{ fontSize: size * 0.35 }} aria-hidden>
-          {a}
+      {acc && (
+        <span className="absolute -top-2 -right-1" style={{ fontSize: size * 0.35 }} aria-hidden>
+          {acc}
         </span>
-      ))}
+      )}
     </span>
   );
 }

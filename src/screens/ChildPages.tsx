@@ -3,8 +3,10 @@ import { Coins } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
 import type { Unlock } from '../db/db';
-import type { LedgerEntry, RewardItem, RewardRequest } from '../domain/types';
-import { ACCESSORIES, BADGES, levelForXp, STICKERS, TROPHIES } from '../domain/gamification';
+import type { LedgerEntry, LessonResult, RewardItem, RewardRequest } from '../domain/types';
+import { BADGES, MILESTONES, STICKERS, TROPHIES } from '../domain/gamification';
+import { getProgram } from '../content/program';
+import { WorldScene } from '../components/art/WorldScene';
 import { THEMES } from '../themes/themes';
 import { Avatar, Page, TopBar } from '../components/ui';
 import { ARABIC_LEVELS, PROPHET_TOPICS, SURAHS } from '../content/arabicData';
@@ -60,27 +62,96 @@ export function Shop() {
 }
 
 export function Collection() {
-  const { child, go, balance } = useApp();
+  const { child, go, reloadProfiles } = useApp();
   const [unlocks, setUnlocks] = useState<Unlock[]>([]);
-  useEffect(() => { if (child) repo.byChild('unlocks', child.id).then(setUnlocks); }, [child]);
+  const [results, setResults] = useState<LessonResult[]>([]);
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => {
+    if (!child) return;
+    repo.byChild('unlocks', child.id).then(setUnlocks);
+    repo.byChild('results', child.id).then(setResults);
+  }, [child]);
   if (!child) return null;
   const has = (id: string) => unlocks.some((u) => u.itemId === id);
-  const level = levelForXp(balance.xp).level;
+  const ownedStickers = STICKERS.map((s, i) => ({ s, i })).filter((x) => has(`sticker-${x.i}`));
+  const board = child.stickerBoard ?? {};
+  const done = new Set(results.map((r) => r.lessonId));
+  const program = getProgram(child.grade);
+  const monthDone = (m: number) => program.filter((w) => w.month === m).every((w) => w.lessons.every((l) => done.has(l.id)));
+  const place = async (slot: number) => {
+    const next = { ...board };
+    if (picked === null) delete next[slot];
+    else next[slot] = picked;
+    await repo.saveProfile({ ...child, stickerBoard: next });
+    await reloadProfiles();
+  };
   return (
     <>
       <TopBar title="Mijn verzameling" onBack={() => go({ name: 'home' })} />
       <Page>
-        <section>
-          <h2 className="text-xl font-bold">Trofeeën</h2>
-          <ul className="mt-2 flex flex-wrap gap-3">
-            {TROPHIES.map((t) => <li key={t.id} className={`card w-40 text-center ${has(t.id) ? '' : 'opacity-40'}`}><span className="block text-4xl" aria-hidden>{t.emoji}</span>{t.title}{has(t.id) ? '' : ' (nog niet)'}</li>)}
+        <section className="card" aria-labelledby="album-h">
+          <h2 id="album-h" className="display text-2xl">Stickerbord</h2>
+          <p className="text-sm">Elke 4 lessen krijg je een nieuwe sticker. Kies een sticker en tik dan op een plek in je wereld. Kies "Weghalen" om een plek leeg te maken.</p>
+          <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Kies een sticker">
+            {ownedStickers.length === 0 && <p>Nog geen stickers. Werk 4 lessen af voor je eerste!</p>}
+            {ownedStickers.map(({ s, i }) => (
+              <button key={i} role="radio" aria-checked={picked === i} aria-label={`Sticker ${s}`} className={`sticker-slot !h-14 !w-14 !text-3xl ${picked === i ? 'ring-4 ring-primary' : ''}`} data-has="true" onClick={() => setPicked(i)}>{s}</button>
+            ))}
+            {ownedStickers.length > 0 && <button role="radio" aria-checked={picked === null} className={`btn btn-soft ${picked === null ? 'ring-4 ring-primary' : ''}`} onClick={() => setPicked(null)}>Weghalen</button>}
+          </div>
+          <div className="hero relative mt-4 overflow-hidden" style={{ aspectRatio: '16 / 7' }}>
+            <div className="absolute inset-0"><WorldScene theme={child.theme} /></div>
+            <ul className="absolute inset-0 grid grid-cols-6 grid-rows-2 gap-2 p-3">
+              {Array.from({ length: 12 }, (_, slot) => {
+                const st = board[slot];
+                return (
+                  <li key={slot} className="grid place-items-center">
+                    <button className="grid h-full max-h-20 w-full max-w-20 place-items-center rounded-2xl border-2 border-dashed border-white/70 text-[clamp(1.5rem,5vw,2.8rem)]"
+                      style={{ transform: st !== undefined ? `rotate(${((slot * 37) % 21) - 10}deg)` : undefined }}
+                      aria-label={st !== undefined ? `Plek ${slot + 1}: ${STICKERS[st]}` : `Lege plek ${slot + 1}`}
+                      onClick={() => place(slot)} disabled={ownedStickers.length === 0}>
+                      {st !== undefined ? STICKERS[st] : ''}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <p className="mt-2 text-sm">{ownedStickers.length} van {STICKERS.length} stickers verzameld.</p>
+        </section>
+
+        <section className="card mt-6" aria-labelledby="trofee-h">
+          <h2 id="trofee-h" className="display text-2xl">Trofeeënkast</h2>
+          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {TROPHIES.map((t) => (
+              <li key={t.id} className={`rounded-2xl p-3 text-center ${has(t.id) ? 'bg-soft' : 'opacity-50'}`}>
+                <span className="block text-4xl" aria-hidden>{has(t.id) ? t.emoji : '🔒'}</span>
+                <span className="font-bold">{t.title}</span>
+                <span className="sr-only">{has(t.id) ? ', verdiend' : ', nog niet verdiend'}</span>
+              </li>
+            ))}
           </ul>
         </section>
-        <section className="mt-6">
-          <h2 className="text-xl font-bold">Badges ({BADGES.filter((b) => has(b.id)).length} van {BADGES.length})</h2>
-          <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+
+        <section className="card mt-6" aria-labelledby="mijl-h">
+          <h2 id="mijl-h" className="display text-2xl">Mijlpalen</h2>
+          <p className="text-sm">Een mijlpaal haal je als alle lessen van een maand klaar zijn. Het maakt niet uit hoe lang je erover doet.</p>
+          <ol className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {MILESTONES.map((m) => (
+              <li key={m.month} className={`rounded-2xl p-2 text-center ${monthDone(m.month) ? 'bg-soft' : 'opacity-50'}`}>
+                <span className="block text-3xl" aria-hidden>{monthDone(m.month) ? m.emoji : '·'}</span>
+                <span className="text-sm font-bold">Maand {m.month}</span>
+                <span className="sr-only">{monthDone(m.month) ? ', klaar' : ', nog bezig'}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="card mt-6" aria-labelledby="badge-h">
+          <h2 id="badge-h" className="display text-2xl">Badges ({BADGES.filter((b) => has(b.id)).length} van {BADGES.length})</h2>
+          <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
             {BADGES.map((b) => (
-              <li key={b.id} className={`card !p-3 text-center ${has(b.id) ? '' : 'opacity-40'}`}>
+              <li key={b.id} className={`rounded-2xl p-3 text-center ${has(b.id) ? 'bg-soft' : 'opacity-50'}`}>
                 <span className="block text-3xl" aria-hidden>{has(b.id) ? b.emoji : '🔒'}</span>
                 <span className="block font-bold">{b.title}</span>
                 <span className="block text-sm">{b.description}</span>
@@ -88,20 +159,7 @@ export function Collection() {
             ))}
           </ul>
         </section>
-        <section className="mt-6">
-          <h2 className="text-xl font-bold">Stickeralbum</h2>
-          <p className="text-sm">Elke 4 lessen krijg je een sticker.</p>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {STICKERS.map((s, i) => <li key={i} className="grid h-14 w-14 place-items-center rounded-2xl bg-soft text-3xl" aria-label={has(`sticker-${i}`) ? `Sticker ${s}` : 'Lege plek'}>{has(`sticker-${i}`) ? s : ''}</li>)}
-          </ul>
-        </section>
-        <section className="mt-6">
-          <h2 className="text-xl font-bold">Accessoires voor je avatar</h2>
-          <p className="text-sm">Je speelt ze vrij met levels. Je bent level {level}.</p>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {ACCESSORIES.map((a) => <li key={a.id} className={`card !p-3 text-center ${level >= a.level ? '' : 'opacity-40'}`}><span className="text-3xl" aria-hidden>{a.emoji}</span><span className="block text-sm">{a.title} · level {a.level}</span></li>)}
-          </ul>
-        </section>
+        <button className="tile mt-6 w-full" onClick={() => go({ name: 'wardrobe' })}>👕 Naar je kledingkast</button>
       </Page>
     </>
   );
@@ -109,9 +167,8 @@ export function Collection() {
 
 /** Kind kan zelf thema, avatar-accessoire en toegankelijkheid aanpassen (geen gevoelige instellingen). */
 export function ChildSettings() {
-  const { child, go, balance, reloadProfiles } = useApp();
+  const { child, go, reloadProfiles } = useApp();
   if (!child) return null;
-  const level = levelForXp(balance.xp).level;
   const save = async (patch: Partial<typeof child>) => { await repo.saveProfile({ ...child, ...patch }); await reloadProfiles(); };
   return (
     <>
@@ -128,15 +185,10 @@ export function ChildSettings() {
             ))}
           </div>
         </section>
-        <section className="card mt-4">
-          <h2 className="text-xl font-bold">Accessoire</h2>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Avatar child={child} size={64} />
-            <button className="option" aria-pressed={child.avatar.accessories.length === 0} onClick={() => save({ avatar: { ...child.avatar, accessories: [] } })}>Geen</button>
-            {ACCESSORIES.filter((a) => level >= a.level).map((a) => (
-              <button key={a.id} className="option text-3xl" aria-label={a.title} aria-pressed={child.avatar.accessories[0] === a.emoji} onClick={() => save({ avatar: { ...child.avatar, accessories: [a.emoji] } })}>{a.emoji}</button>
-            ))}
-          </div>
+        <section className="card mt-4 flex flex-wrap items-center gap-3">
+          <Avatar child={child} size={64} />
+          <p className="flex-1">Je figuur en accessoires pas je aan in de kledingkast.</p>
+          <button className="btn btn-soft" onClick={() => go({ name: 'wardrobe' })}>Naar de kledingkast</button>
         </section>
         <section className="card mt-4 grid gap-3">
           <h2 className="text-xl font-bold">Zo lees ik het liefst</h2>
