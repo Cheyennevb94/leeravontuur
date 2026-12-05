@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Square, Trash2, Upload } from 'lucide-react';
 import type { ReviewedContent } from '../domain/types';
-import { checkAudio, deleteContent, listContent, saveDraft, saveMedia, setReviewStatus, type ContentDraft } from '../db/contentRepo';
+import { checkAudio, deleteContent, deleteMedia, listContent, saveDraft, saveMedia, setReviewStatus, type ContentDraft } from '../db/contentRepo';
 import { LETTERS, SURAHS } from '../content/arabicData';
 import { STORY_DRAFTS } from '../content/storyDrafts';
 import { AudioPlayer } from '../components/AudioPlayer';
@@ -86,6 +86,8 @@ function AddForm({ kind, onSaved }: { kind: Kind; onSaved: (msg: string) => void
   const [recording, setRecording] = useState(false);
   const rec = useRef<MediaRecorder | null>(null);
   const isAudio = kind === 'audio-letter' || kind === 'audio-recitatie';
+  // Microfoon altijd vrijgeven als dit formulier verdwijnt.
+  useEffect(() => () => { if (rec.current && rec.current.state === 'recording') rec.current.stop(); }, []);
   const s = SURAHS.find((x) => x.nr === surah)!;
 
   async function startRec() {
@@ -95,7 +97,7 @@ function AddForm({ kind, onSaved }: { kind: Kind; onSaved: (msg: string) => void
       const mr = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       mr.ondataavailable = (e) => chunks.push(e.data);
-      mr.onstop = () => { stream.getTracks().forEach((t) => t.stop()); setBlob(new Blob(chunks, { type: mr.mimeType.split(';')[0] || 'audio/webm' })); setRecording(false); };
+      mr.onstop = () => { stream.getTracks().forEach((t) => t.stop()); if (rec.current !== mr) return; setBlob(new Blob(chunks, { type: mr.mimeType.split(';')[0] || 'audio/webm' })); setRecording(false); };
       rec.current = mr;
       mr.start();
       setRecording(true);
@@ -123,7 +125,12 @@ function AddForm({ kind, onSaved }: { kind: Kind; onSaved: (msg: string) => void
       const v = validateDraft(d);
       if (v) throw new Error(v);
       if (isAudio) mediaId = await saveMedia(blob!);
-      await saveDraft({ ...d, mediaId: isAudio ? mediaId : undefined });
+      try {
+        await saveDraft({ ...d, mediaId: isAudio ? mediaId : undefined });
+      } catch (e) {
+        if (mediaId) await deleteMedia(mediaId);
+        throw e;
+      }
       onSaved(`${d.title} is bewaard en wacht op controle.`);
       setText(''); setTranslation(''); setTitle(''); setBlob(null);
     } catch (e) {

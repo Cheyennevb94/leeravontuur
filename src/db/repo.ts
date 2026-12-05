@@ -26,6 +26,22 @@ export async function saveProfile(p: ChildProfile): Promise<void> {
   await (await getDB()).put('profiles', next);
 }
 
+/**
+ * Wijzigt enkele velden van een profiel in één transactie, op basis van de
+ * actuele versie in de database (geen verouderde kopie uit het scherm).
+ */
+export async function patchProfile(id: string, patch: (p: ChildProfile) => Partial<ChildProfile>): Promise<ChildProfile | undefined> {
+  const db = await getDB();
+  const tx = db.transaction('profiles', 'readwrite');
+  const raw = await tx.store.get(id);
+  if (!raw) { await tx.done; return undefined; }
+  const cur = migrateProfile(raw);
+  const next = { ...cur, ...patch(cur), id: cur.id, grade: cur.grade, schemaVersion: PROFILE_SCHEMA_VERSION };
+  await tx.store.put(next);
+  await tx.done;
+  return next;
+}
+
 export function newProfile(input: Pick<ChildProfile, 'name' | 'age' | 'grade' | 'avatar' | 'favoriteColors' | 'favoriteThemes' | 'theme' | 'arabicLevel' | 'arabicEnabled'> & { practiceMode?: ChildProfile['practiceMode'] }): ChildProfile {
   return {
     id: uid(),
@@ -148,7 +164,7 @@ export async function computeStats(childId: string): Promise<Stats> {
     daysPracticed: new Set([...results.map((r) => localDay(new Date(r.at))), ...attempts.map((a) => localDay(new Date(a.at)))]).size,
     gamesPlayed: ledger.filter((e) => e.id.startsWith('game:')).length,
     level: levelForXp(xp).level,
-    rewardsBought: requests.filter((q) => q.status !== 'geweigerd').length,
+    rewardsBought: requests.filter((q) => q.status === 'goedgekeurd').length,
     reviewDone: results.filter((r) => r.lessonId.startsWith('review-')).reduce((s, r) => s + r.total, 0),
     arabicLevel: profile?.arabicLevel ?? 0,
     weeksCompleted: [...weekMap.values()].filter((s) => s.size >= 4).length
@@ -312,12 +328,13 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
   const db = await getDB();
   const stores = ['profiles', 'parent', ...CHILD_STORES] as const;
   const tx = db.transaction([...stores], 'readwrite');
-  if (mode === 'vervangen') for (const s of stores) await tx.objectStore(s).clear();
+  // Ouderinstellingen (pincode) eerst lezen: de parent-store wordt nooit gewist.
+  const cur = await tx.objectStore('parent').get('parent');
+  if (mode === 'vervangen') for (const s of stores) if (s !== 'parent') await tx.objectStore(s).clear();
   for (const p of b.profiles) await tx.objectStore('profiles').put(sanitizeProfile(migrateProfile(p)));
   for (const s of CHILD_STORES) for (const rec of b.data[s]) await tx.objectStore(s).put(rec as never);
   // Pincode blijft altijd die van dit toestel; enkel de beloningenlijst wordt overgenomen.
   if (b.parent) {
-    const cur = await tx.objectStore('parent').get('parent');
     const rewards = mode === 'vervangen' || !cur ? b.parent.rewards : [...cur.rewards, ...b.parent.rewards.filter((r) => !cur.rewards.some((c) => c.id === r.id))];
     await tx.objectStore('parent').put({ ...(cur ?? { id: 'parent', failedAttempts: 0 }), id: 'parent', rewards } as ParentSettings);
   }
@@ -338,12 +355,26 @@ export async function deleteChild(childId: string): Promise<void> {
 }
 
 /** Vult ontbrekende velden aan zodat een (oude of beschadigde) back-up de app niet breekt. */
+function sanitizeParts(x: unknown): ChildProfile['avatar']['parts'] {
+  if (!x || typeof x !== 'object') return undefined;
+  const o = x as Record<string, unknown>;
+  const n = (v: unknown, max: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < max ? (v as number) : 0);
+  return { skin: n(o.skin, 5), hair: n(o.hair, 8), hairColor: n(o.hairColor, 6), shirt: n(o.shirt, 8), eyes: n(o.eyes, 3) };
+}
+
 function sanitizeProfile(p: ChildProfile): ChildProfile {
   const a11y = { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, ...(typeof p.a11y === 'object' ? p.a11y : {}) };
   return {
     ...p,
     a11y,
-    avatar: p.avatar && typeof p.avatar.emoji === 'string' ? { ...p.avatar, accessories: Array.isArray(p.avatar.accessories) ? p.avatar.accessories : [] } : { kind: 'eigen', emoji: '🙂', accessories: [] },
+    avatar: p.avatar && typeof p.avatar.emoji === 'string'
+      ? {
+          kind: p.avatar.kind === 'jongen' || p.avatar.kind === 'meisje' ? p.avatar.kind : 'eigen',
+          emoji: p.avatar.emoji.slice(0, 8),
+          accessories: Array.isArray(p.avatar.accessories) ? p.avatar.accessories.filter((a): a is string => typeof a === 'string' && a.length <= 20).slice(0, 5) : [],
+          parts: sanitizeParts(p.avatar.parts)
+        }
+      : { kind: 'eigen', emoji: '🙂', accessories: [] },
     pausedWeeks: Array.isArray(p.pausedWeeks) ? p.pausedWeeks.filter((n) => Number.isInteger(n)) : [],
     favoriteThemes: Array.isArray(p.favoriteThemes) ? p.favoriteThemes : [],
     favoriteColors: Array.isArray(p.favoriteColors) ? p.favoriteColors : [],

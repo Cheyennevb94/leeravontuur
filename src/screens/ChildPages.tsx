@@ -77,10 +77,12 @@ export function Collection() {
   const program = getProgram(child.grade);
   const monthDone = (m: number) => program.filter((w) => w.month === m).every((w) => w.lessons.every((l) => done.has(l.id)));
   const place = async (slot: number) => {
-    const next = { ...board };
-    if (picked === null) delete next[slot];
-    else next[slot] = picked;
-    await repo.saveProfile({ ...child, stickerBoard: next });
+    await repo.patchProfile(child.id, (cur) => {
+      const next = { ...(cur.stickerBoard ?? {}) };
+      if (picked === null) delete next[slot];
+      else next[slot] = picked;
+      return { stickerBoard: next };
+    });
     await reloadProfiles();
   };
   return (

@@ -44,6 +44,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const [pauseOffered, setPauseOffered] = useState(false);
   const [stats, setStats] = useState({ first: 0, retry: 0, hint: 0 });
   const [bonusRight, setBonusRight] = useState(0);
+  const [saveError, setSaveError] = useState(false);
   const [done, setDone] = useState<{ awarded: LedgerEntry[]; unlocks: Unlock[] } | null>(null);
   const startedAt = useRef(Date.now());
   const qStarted = useRef(Date.now());
@@ -67,7 +68,9 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const isBonus = i >= graded.length;
   const q = questions[i];
   const tipAlways = mode === 'rustig';
-  // Hulp = elke hulp die het kind te zien kreeg. In de rustige stand staat de tip altijd open, dus telt dat als hulp.
+  // Hulp = hulp die het kind zelf koos (tip, stappen, minder keuzes, voorbeeld).
+  // De tip die in de rustige stand standaard openstaat telt niet als hulp: anders
+  // zou elke rustige les (ook bij vermoeidheid) als 'met hulp' en 'moeilijk' verschijnen.
 
   useEffect(() => {
     qStarted.current = Date.now();
@@ -92,7 +95,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   if (!child) return null;
   const back = () => go(lesson.subject === 'arabisch' ? { name: 'arabic' } : { name: 'home' });
 
-  const helpUsed = help.length > 0 || tipAlways;
+  const helpUsed = help.length > 0;
 
   function addHelp(h: Help) {
     setHelp((cur) => (cur.includes(h) ? cur : [...cur, h]));
@@ -106,7 +109,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
       id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id,
       lessonId: isReview ? lessonIdOfQuestion(q.id) : lesson.id,
       questionId: q.id, subject: q.subject, goal: q.goal, correct, firstTry,
-      hintsUsed: help.length + (tipAlways ? 1 : 0), tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString()
+      hintsUsed: help.length, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString()
     });
   }
 
@@ -150,14 +153,22 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     }
     if (saved.current) return;
     saved.current = true;
-    const res = await repo.saveResult(
+    let res: Awaited<ReturnType<typeof repo.saveResult>>;
+    try {
+      res = await repo.saveResult(
       {
         id: `${child!.id}:${lesson.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id, subject: lesson.subject, sessionId,
         correctFirstTry: stats.first, correctAfterRetry: stats.retry, correctAfterHint: stats.hint, total: graded.length, mode,
         seconds: Math.round((Date.now() - startedAt.current) / 1000), tiredness: tired ?? undefined, at: new Date().toISOString()
       },
       { challengeBonus: mode === 'uitdaging' && bonus.length > 0 && bonusRight > 0 }
-    );
+      );
+    } catch {
+      saved.current = false;
+      setSaveError(true);
+      return;
+    }
+    setSaveError(false);
     await refreshBalance();
     setDone({ awarded: res.awarded, unlocks: res.newUnlocks });
   }
@@ -274,9 +285,10 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
               <ol className="ml-6 list-decimal">{guide.voorbeeld.map((s, k) => <li key={k}>{s}</li>)}</ol>
             </div>
           )}
-          {feedback === 'wrong' && !revealed && (
+          {saveError && <p role="alert" className="rounded-2xl border-2 p-3 font-bold">Bewaren lukte niet. Probeer nog eens op Klaar te tikken. Je antwoorden zijn niet weg.</p>}
+          <div role="status">{feedback === 'wrong' && !revealed && (
             <LumiSays mood="denkt" size={56}>{ENCOURAGEMENTS[(tries + i) % ENCOURAGEMENTS.length]} Je hebt nog {MAX_TRIES - tries} {MAX_TRIES - tries === 1 ? 'poging' : 'pogingen'}.</LumiSays>
-          )}
+          )}</div>
           {revealed && (
             <div className="rounded-2xl border-2 border-dashed p-3 text-lg" role="status">
               <p className="font-bold">Zo zit het:</p>

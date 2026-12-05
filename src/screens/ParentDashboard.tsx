@@ -139,7 +139,7 @@ function Overview({ child }: { child: ChildProfile }) {
             <div><dt className="text-sm">{CATEGORY_NAME.fout}</dt><dd className="text-2xl font-bold">{b.fout}</dd></div>
           </dl>
         )}
-        <p className="mt-2 text-xs">"Met hulp" = het kind koos een tip, kleine stappen, minder keuzes of een voorbeeld, of oefende in de rustige stand (tip altijd zichtbaar). Oefeningen uit versie 3.0 met een fout en daarna juist tellen als "met hulp", omdat de tip toen automatisch verscheen.</p>
+        <p className="mt-2 text-xs">"Met hulp" = het kind koos zelf een tip, kleine stappen, minder keuzes of een voorbeeld. In de rustige stand staat de tip standaard open; dat telt niet als hulp. Oefeningen uit versie 3.0 met een fout en daarna juist tellen als "met hulp", omdat de tip toen automatisch verscheen.</p>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">

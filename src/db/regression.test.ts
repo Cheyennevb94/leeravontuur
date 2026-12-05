@@ -108,3 +108,35 @@ describe('accessoires kopen (3.1)', () => {
     expect(b).toEqual({ xp: 100, coins: 20 });
   });
 });
+
+describe('codereview 3.1', () => {
+  it('back-up "vervangen" behoudt de pincode van dit toestel', async () => {
+    await repo.saveParent({ ...(await repo.getParent()), pinHash: 'HASH', pinSalt: 'SALT' } as never);
+    const p = mk();
+    await repo.saveProfile(p);
+    const b = await repo.exportBackup();
+    await repo.restoreBackup(b, 'vervangen');
+    const parent = await repo.getParent();
+    expect((parent as unknown as { pinHash: string }).pinHash).toBe('HASH');
+  });
+  it('patchProfile werkt op de actuele versie (geen verloren wijziging)', async () => {
+    const p = mk();
+    await repo.saveProfile(p);
+    await Promise.all([
+      repo.patchProfile(p.id, (c) => ({ stickerBoard: { ...(c.stickerBoard ?? {}), 0: 1 } })),
+      repo.patchProfile(p.id, (c) => ({ avatar: { ...c.avatar, accessories: ['pet'] } }))
+    ]);
+    const after = await repo.getProfile(p.id);
+    expect(after?.stickerBoard?.[0]).toBe(1);
+    expect(after?.avatar.accessories).toEqual(['pet']);
+  });
+  it('herstel saneert avatar-onderdelen en accessoires', async () => {
+    const p = mk();
+    await repo.saveProfile(p);
+    const b = await repo.exportBackup();
+    (b.profiles[0] as unknown as { avatar: unknown }).avatar = { kind: 'x', emoji: '🦊', accessories: ['pet', 5, 'x'.repeat(50)], parts: { skin: 99, hair: 2, hairColor: -1, shirt: 1.5, eyes: 1 } };
+    await repo.restoreBackup(b, 'vervangen');
+    const r = await repo.getProfile(p.id);
+    expect(r?.avatar).toEqual({ kind: 'eigen', emoji: '🦊', accessories: ['pet'], parts: { skin: 0, hair: 2, hairColor: 0, shirt: 0, eyes: 1 } });
+  });
+});

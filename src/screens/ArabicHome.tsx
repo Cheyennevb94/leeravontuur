@@ -42,14 +42,14 @@ export function ArabicHome() {
       <TopBar title="Arabisch" onBack={() => go({ name: 'home' })} />
       <Page>
         <p className="card mb-4 border-dashed text-base">De oefeningen Arabisch zijn nog <strong>niet gecontroleerd</strong> door een bevoegde Arabisch- of Koranleerkracht. Koranteksten, recitaties en verhalen zie je hier pas als een leerkracht ze heeft goedgekeurd.</p>
-        <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen Arabisch">
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Onderdelen Arabisch">
           {TABS.map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={tab === id} className={`btn ${tab === id ? '' : 'btn-soft'}`} onClick={() => setTab(id)}>{label}</button>
+            <button key={id} aria-pressed={tab === id} className={`btn ${tab === id ? '' : 'btn-soft'}`} onClick={() => setTab(id)}>{label}</button>
           ))}
         </div>
 
         {tab === 'lessen' && (
-          <section className="card" role="tabpanel" aria-label="Lessen">
+          <section className="card" aria-label="Lessen">
             <h2 className="display text-2xl">Niveau {lv.level + 1} van {ARABIC_LEVELS.length}: {lv.title}</h2>
             <p>{lv.baghdadiStep}</p>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -62,7 +62,7 @@ export function ArabicHome() {
         )}
 
         {tab === 'letters' && (
-          <section className="grid gap-4" role="tabpanel" aria-label="Letterkaarten">
+          <section className="grid gap-4" aria-label="Letterkaarten">
             <div className="card grid gap-4 md:grid-cols-[1fr_1.2fr]">
               <div className="grid place-items-center gap-2 rounded-3xl bg-soft p-6">
                 <span className="ar text-[7rem] leading-none" lang="ar" dir="rtl">{L.ch}</span>
@@ -105,7 +105,7 @@ export function ArabicHome() {
         )}
 
         {tab === 'soeras' && (
-          <section className="grid gap-4" role="tabpanel" aria-label="Soera's">
+          <section className="grid gap-4" aria-label="Soera's">
             {texts.length === 0 && (
               <LumiSays mood="rustig">Hier komen de soera's die je leerkracht heeft nagekeken. Tot dan leer je ze samen met je juf, meester of ouder.</LumiSays>
             )}
@@ -136,7 +136,7 @@ export function ArabicHome() {
         )}
 
         {tab === 'verhalen' && (
-          <section className="grid gap-4" role="tabpanel" aria-label="Verhalen en waarden">
+          <section className="grid gap-4" aria-label="Verhalen en waarden">
             {stories.length === 0 && <LumiSays mood="rustig">De verhalen over profeten verschijnen hier zodra een leerkracht ze heeft nagekeken.</LumiSays>}
             {stories.map((s) => (
               <article key={s.id} className="card">

@@ -14,7 +14,7 @@ test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
     await expect(page.getByText('Hoi Lina!')).toBeVisible();
     await page.screenshot({ path: `screenshots/${info.project.name}-thema-${t.id}.png` });
   }
-  await page.getByRole('button', { name: /Beginniveau rekenen/ }).click();
+  await page.getByRole('button', { name: /Beginniveau rekenen/ }).first().click();
   await page.screenshot({ path: `screenshots/${info.project.name}-03a-les-start.png`, fullPage: true });
   await startLesson(page);
   await page.screenshot({ path: `screenshots/${info.project.name}-03-les.png`, fullPage: true });

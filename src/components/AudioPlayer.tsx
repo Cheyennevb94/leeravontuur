@@ -12,10 +12,11 @@ export function AudioPlayer({ mediaId, label }: { mediaId: string; label: string
 
   useEffect(() => {
     let u: string | null = null;
+    let active = true;
     getMedia(mediaId).then((m) => {
-      if (m) { u = URL.createObjectURL(m.blob); setUrl(u); }
+      if (m && active) { u = URL.createObjectURL(m.blob); setUrl(u); }
     });
-    return () => { if (u) URL.revokeObjectURL(u); };
+    return () => { active = false; if (u) URL.revokeObjectURL(u); };
   }, [mediaId]);
 
   useEffect(() => { if (ref.current) { ref.current.playbackRate = rate; ref.current.loop = loop; } }, [rate, loop, url]);

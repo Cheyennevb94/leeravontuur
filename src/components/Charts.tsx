@@ -53,9 +53,9 @@ export function StackedBars({ title, rows, categories }: { title: string; rows: 
                 <span className="truncate text-sm" style={{ color: INK2 }}>{r.label}</span>
                 <div className="flex h-6 gap-[2px] overflow-hidden rounded" role="img" aria-label={`${r.label}: ${r.values.map((v, i) => `${categories[i]} ${v}`).join(', ')}`}>
                   {r.values.map((v, i) => v > 0 && (
-                    <span key={i} tabIndex={0} className="h-full outline-offset-2 first:rounded-l last:rounded-r" style={{ width: `${(v / total) * 100}%`, background: SERIES[i] }}
+                    <span key={i} className="h-full first:rounded-l last:rounded-r" style={{ width: `${(v / total) * 100}%`, background: SERIES[i] }}
                       onMouseEnter={() => setHover(`${r.label}, ${categories[i]}: ${v} van ${total} (${Math.round((v / total) * 100)}%)`)}
-                      onFocus={() => setHover(`${r.label}, ${categories[i]}: ${v} van ${total} (${Math.round((v / total) * 100)}%)`)} />
+                    />
                   ))}
                 </div>
                 <span className="text-right text-sm tabular-nums">{total}</span>
@@ -146,7 +146,7 @@ export function YearGrid({ weeks, now }: { weeks: { week: number; month: number;
       <ol className="grid grid-cols-13 gap-1" aria-label="Weken van het jaar" onMouseLeave={() => setHover(null)}>
         {weeks.map((w) => (
           <li key={w.week}>
-            <span tabIndex={0} role="img" aria-label={`Week ${w.week}: ${w.done} van ${w.total} lessen`} onMouseEnter={() => setHover(w.week)} onFocus={() => setHover(w.week)}
+            <span role="img" aria-label={`Week ${w.week}: ${w.done} van ${w.total} lessen`} onMouseEnter={() => setHover(w.week)}
               className={`block aspect-square rounded ${w.week === now ? 'ring-2 ring-gray-900' : ''}`} style={{ background: SEQ[Math.round((w.done / w.total) * 4)] }} />
           </li>
         ))}

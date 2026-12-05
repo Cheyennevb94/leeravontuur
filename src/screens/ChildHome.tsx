@@ -90,7 +90,7 @@ export function ChildHome() {
               : weekDone === week.lessons.length ? 'Alle lessen van deze week zijn klaar. Knap! Speel een spelletje of herhaal iets.' : 'Kies een les hieronder.'}
           </LumiSays>
           {upNext && (
-            <button className="btn justify-self-start text-xl" aria-label="Start de volgende les" onClick={() => go({ name: 'lesson', lesson: upNext })}>
+            <button className="btn justify-self-start text-xl" aria-label={`Start de volgende les: ${upNext.title}`} onClick={() => go({ name: 'lesson', lesson: upNext })}>
               <Play aria-hidden /> <span>{upNext.title}</span>
             </button>
           )}

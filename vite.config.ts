@@ -12,7 +12,10 @@ export default defineConfig({
       name: 'csp-in-build',
       apply: 'build',
       transformIndexHtml: (html) =>
-        html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`)
+        (() => {
+          if (!/<head[^>]*>/i.test(html)) throw new Error('CSP kon niet toegevoegd worden: geen <head> gevonden');
+          return html.replace(/<head[^>]*>/i, (m) => `${m}\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
+        })()
     },
     react(),
     tailwindcss(),

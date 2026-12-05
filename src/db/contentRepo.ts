@@ -30,7 +30,13 @@ export async function saveDraft(d: ContentDraft): Promise<ReviewedContent> {
   const err = validateDraft(d);
   if (err) throw new Error(err);
   const item: ReviewedContent = { ...d, title: d.title.trim(), source: d.source.trim(), license: d.license.trim(), status: 'concept', updatedAt: new Date().toISOString() };
-  await (await getDB()).put('content', item);
+  const db = await getDB();
+  const tx = db.transaction(['content', 'media'], 'readwrite');
+  const prev = await tx.objectStore('content').get(d.id);
+  // Oude opname opruimen als ze vervangen wordt.
+  if (prev?.mediaId && prev.mediaId !== d.mediaId) await tx.objectStore('media').delete(prev.mediaId);
+  await tx.objectStore('content').put(item);
+  await tx.done;
   return item;
 }
 
@@ -81,4 +87,8 @@ export async function saveMedia(blob: Blob): Promise<string> {
 
 export async function getMedia(id: string): Promise<MediaItem | undefined> {
   return (await getDB()).get('media', id);
+}
+
+export async function deleteMedia(id: string): Promise<void> {
+  await (await getDB()).delete('media', id);
 }

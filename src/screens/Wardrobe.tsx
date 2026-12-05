@@ -45,20 +45,24 @@ export function Wardrobe() {
   if (!child) return null;
   const level = levelForXp(balance.xp).level;
   const parts = child.avatar.parts ?? DEFAULT_PARTS;
-  const worn = child.avatar.accessories.filter((a) => a in ACCESSORY_ART);
+  const worn = child.avatar.accessories.filter((a) => Object.hasOwn(ACCESSORY_ART, a));
   const owned = (id: string) => {
     const a = ACCESSORY_ART[id];
     return a.price ? unlocks.some((u) => u.itemId === `acc-${id}`) : level >= a.level;
   };
-  const save = async (patch: Partial<typeof child.avatar>) => {
-    await repo.saveProfile({ ...child, avatar: { ...child.avatar, ...patch } });
+  // Altijd vertrekken van het profiel in de database: snelle klikken overschrijven elkaar niet.
+  type Av = NonNullable<typeof child>["avatar"];
+  const save = async (patch: (a: Av) => Partial<Av>) => {
+    await repo.patchProfile(child!.id, (cur) => ({ avatar: { ...cur.avatar, ...patch(cur.avatar) } }));
     await reloadProfiles();
   };
   const toggle = (id: string) => {
-    if (worn.includes(id)) return save({ accessories: worn.filter((x) => x !== id) });
-    if (worn.length >= MAX_WORN) { setMsg(`Je kan ${MAX_WORN} dingen tegelijk dragen. Doe eerst iets uit.`); return; }
+    if (!worn.includes(id) && worn.length >= MAX_WORN) { setMsg(`Je kan ${MAX_WORN} dingen tegelijk dragen. Doe eerst iets uit.`); return; }
     setMsg('');
-    return save({ accessories: [...worn, id] });
+    return save((a) => {
+      const cur = a.accessories.filter((x) => Object.hasOwn(ACCESSORY_ART, x));
+      return { accessories: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(0, MAX_WORN) };
+    });
   };
   async function buy(id: string) {
     const a = ACCESSORY_ART[id];
@@ -82,12 +86,12 @@ export function Wardrobe() {
           <div className="grid gap-6">
             <section className="card" aria-labelledby="bouw-h">
               <h2 id="bouw-h" className="display mb-3 text-2xl">Maak je figuur</h2>
-              <AvatarBuilder parts={parts} onChange={(p) => save({ parts: p, kind: 'eigen' })} />
+              <AvatarBuilder parts={parts} onChange={(p) => save(() => ({ parts: p, kind: 'eigen' }))} />
             </section>
             <section className="card" aria-labelledby="acc-h">
               <h2 id="acc-h" className="display text-2xl">Accessoires</h2>
               <p className="mb-3 text-sm">Sommige speel je vrij met levels (je bent level {level}), andere koop je met munten. Je XP en level blijven altijd van jou.</p>
-              {msg && <LumiSays mood="blij" size={48}>{msg}</LumiSays>}
+              <div role="status">{msg && <LumiSays mood="blij" size={48}>{msg}</LumiSays>}</div>
               <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {ids.map((id) => {
                   const a = ACCESSORY_ART[id];
@@ -95,10 +99,10 @@ export function Wardrobe() {
                   const on = worn.includes(id);
                   return (
                     <li key={id} className={`card grid place-items-center gap-1 !p-3 text-center ${on ? 'ring-4 ring-primary' : ''}`}>
-                      <AvatarArt parts={parts} accessories={[id]} size={72} label={a.title} />
+                      <span aria-hidden><AvatarArt parts={parts} accessories={[id]} size={72} /></span>
                       <span className="font-bold">{a.title}</span>
                       {has ? (
-                        <button className="btn btn-soft !min-h-11" aria-pressed={on} onClick={() => toggle(id)}>{on ? 'Uitdoen' : 'Aandoen'}</button>
+                        <button className="btn btn-soft !min-h-11" aria-label={`${a.title} ${on ? 'uitdoen' : 'aandoen'}`} onClick={() => toggle(id)}>{on ? 'Uitdoen' : 'Aandoen'}</button>
                       ) : a.price ? (
                         <button className="btn !min-h-11" onClick={() => buy(id)} aria-label={`${a.title} kopen voor ${a.price} munten`}><Coins aria-hidden size={18} /> {a.price}</button>
                       ) : (

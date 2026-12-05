@@ -27,11 +27,11 @@ export function Avatar({ child, size = 56 }: { child: Pick<ChildProfile, 'avatar
   if (child.avatar.parts) {
     return (
       <span className="inline-grid place-items-center rounded-full bg-soft" style={{ width: size, height: size }}>
-        <AvatarArt parts={child.avatar.parts} accessories={child.avatar.accessories.filter((a) => a in ACCESSORY_ART)} size={size} label={`Avatar van ${child.name}`} />
+        <AvatarArt parts={child.avatar.parts} accessories={child.avatar.accessories.filter((a) => Object.hasOwn(ACCESSORY_ART, a))} size={size} label={`Avatar van ${child.name}`} />
       </span>
     );
   }
-  const acc = child.avatar.accessories.find((a) => !(a in ACCESSORY_ART));
+  const acc = child.avatar.accessories.find((a) => !Object.hasOwn(ACCESSORY_ART, a));
   return (
     <span className="relative inline-grid place-items-center rounded-full bg-soft" style={{ width: size, height: size, fontSize: size * 0.55 }} aria-label={`Avatar van ${child.name}`} role="img">
       {child.avatar.emoji}

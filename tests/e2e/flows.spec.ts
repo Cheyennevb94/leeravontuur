@@ -30,7 +30,7 @@ test('onboarding, les spelen, beloning zonder dubbels na herladen', async ({ pag
 test('foute antwoorden geven een tip en uitleg, geen straf', async ({ page }) => {
   await page.goto('/');
   await createProfile(page, 'Adam', 3, { firstTime: true, theme: 'Ruimtewereld' });
-  await page.getByRole('button', { name: /Beginniveau Nederlands/ }).click();
+  await page.getByRole('button', { name: /Beginniveau Nederlands/ }).first().click();
   await startLesson(page, 'Moe');
   await expect(page.getByText(/Tip: /)).toBeVisible(); // moe: tip meteen zichtbaar
   await expect(page.getByText('1 / 4')).toBeVisible(); // kortere les
@@ -189,9 +189,9 @@ test('Arabisch: leerkracht-controle, kind ziet enkel goedgekeurde inhoud', async
   await createProfile(page, 'Yasmine', 2, { firstTime: true });
   // Kind: nog niets zichtbaar
   await page.getByRole('button', { name: 'Arabisch' }).click();
-  await page.getByRole('tab', { name: "Soera's" }).click();
+  await page.getByRole('button', { name: "Soera's" }).click();
   await expect(page.getByText(/Hier komen de soera's/)).toBeVisible();
-  await page.getByRole('tab', { name: 'Letterkaarten' }).click();
+  await page.getByRole('button', { name: 'Letterkaarten' }).click();
   await expect(page.getByText(/nog geen opname van je leerkracht/)).toBeVisible();
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
 
@@ -229,11 +229,11 @@ test('Arabisch: leerkracht-controle, kind ziet enkel goedgekeurde inhoud', async
 
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Arabisch' }).click();
-  await page.getByRole('tab', { name: "Soera's" }).click();
+  await page.getByRole('button', { name: "Soera's" }).click();
   await expect(page.getByText('نص تجريبي')).toBeVisible();
   await expect(page.getByText(/Nagekeken door Juf Test/)).toBeVisible();
   // Letteropname is nog niet goedgekeurd: kind ziet de computerstem-melding
-  await page.getByRole('tab', { name: 'Letterkaarten' }).click();
+  await page.getByRole('button', { name: 'Letterkaarten' }).click();
   await expect(page.getByText(/nog geen opname van je leerkracht/)).toBeVisible();
 });
 
