@@ -16,7 +16,7 @@ npm run pdf             # 8 werkboeken in werkboeken/
 | Stap | Resultaat |
 |---|---|
 | `npx tsc -b --noEmit` | geen fouten |
-| `npx vitest run` | **85/85** geslaagd (13 bestanden) |
+| `npx vitest run` | **85/85** geslaagd (10 testbestanden) |
 | `npm run build` | geslaagd, service worker gegenereerd, CSP in index.html |
 | `npx playwright test` | **33/33** geslaagd: 13 flows + 15 spelletjes (desktop Chrome) en schermafbeeldingen op desktop, tablet (820×1180) en mobiel (390×844) |
 | `npm audit --omit=dev` | 0 kwetsbaarheden in wat de app meelevert |
