@@ -6,7 +6,9 @@ import type {
   LessonResult,
   ParentSettings,
   ReviewItem,
-  RewardRequest
+  RewardRequest,
+  ReviewedContent,
+  MediaItem
 } from '../domain/types';
 
 export interface Unlock {
@@ -26,6 +28,8 @@ export interface LeerDB extends DBSchema {
   review: { key: string; value: ReviewItem; indexes: { byChild: string } };
   unlocks: { key: string; value: Unlock; indexes: { byChild: string } };
   parent: { key: string; value: ParentSettings };
+  content: { key: string; value: ReviewedContent; indexes: { byStatus: string } };
+  media: { key: string; value: MediaItem };
   meta: { key: string; value: { key: string; value: unknown } };
 }
 
@@ -35,7 +39,7 @@ export const DB_NAME = 'mijn-leeravontuur';
  * `upgrade` hieronder; bestaande stappen worden nooit aangepast zodat
  * bestaande gebruikersgegevens behouden blijven.
  */
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<LeerDB>> | null = null;
 
@@ -53,7 +57,13 @@ export function getDB(): Promise<IDBPDatabase<LeerDB>> {
           db.createObjectStore('parent', { keyPath: 'id' });
           db.createObjectStore('meta', { keyPath: 'key' });
         }
-        // Volgende versies: `if (oldVersion < 2) { ... }`
+        // v1 -> v2 (3.1): gecontroleerde religieuze inhoud en audio
+        if (oldVersion < 2) {
+          const c = db.createObjectStore('content', { keyPath: 'id' });
+          c.createIndex('byStatus', 'status');
+          db.createObjectStore('media', { keyPath: 'id' });
+        }
+        // Volgende versies: `if (oldVersion < 3) { ... }`
       }
     });
   }

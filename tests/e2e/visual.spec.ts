@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProfile } from './helpers';
+import { createProfile, startLesson } from './helpers';
 import { THEMES } from '../../src/themes/themes';
 
 test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
@@ -15,12 +15,12 @@ test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
     await page.screenshot({ path: `screenshots/${info.project.name}-thema-${t.id}.png` });
   }
   await page.getByRole('button', { name: /Beginniveau rekenen/ }).click();
-  await page.getByRole('button', { name: /Fris/ }).click();
+  await startLesson(page);
   await page.screenshot({ path: `screenshots/${info.project.name}-03-les.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Arabisch' }).click();
   await page.getByRole('button', { name: /les 1/ }).click();
-  await page.getByRole('button', { name: /Fris/ }).click();
+  await startLesson(page);
   await page.screenshot({ path: `screenshots/${info.project.name}-04-arabisch.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Terug', exact: true }).click();

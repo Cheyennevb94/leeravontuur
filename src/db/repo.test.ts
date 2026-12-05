@@ -45,7 +45,8 @@ describe('profielen', () => {
     const p = migrateProfile({ id: 'x', name: 'Oud', grade: 2, age: 8 });
     expect(p.name).toBe('Oud');
     expect(p.a11y.readAloud).toBe(true);
-    expect(p.schemaVersion).toBe(1);
+    expect(p.schemaVersion).toBe(2);
+    expect(p.practiceMode).toBe('normaal');
   });
 });
 

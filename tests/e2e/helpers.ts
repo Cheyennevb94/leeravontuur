@@ -61,7 +61,7 @@ export async function answer(page: Page, q: Question) {
 export async function playLesson(page: Page, lessonId: string, tired = 'Fris') {
   const lesson = findLesson(lessonId)!;
   await page.getByRole('button', { name: new RegExp(lesson.title) }).first().click();
-  await page.getByRole('button', { name: new RegExp(tired) }).click();
+  await startLesson(page, tired);
   for (const [i, q] of lesson.questions.entries()) {
     await expect(page.getByRole('heading', { level: 2, name: q.prompt })).toBeVisible();
     await answer(page, q);
@@ -69,4 +69,11 @@ export async function playLesson(page: Page, lessonId: string, tired = 'Fris') {
     await page.getByRole('button', { name: i + 1 < lesson.questions.length ? 'Volgende' : 'Klaar' }).click();
   }
   await expect(page.getByText('Les klaar!')).toBeVisible();
+}
+
+/** Startscherm van een les: gevoel kiezen (en eventueel stand), dan Start. */
+export async function startLesson(page: Page, tired = 'Fris', mode?: 'Rustig' | 'Normaal' | 'Extra uitdaging') {
+  await page.getByRole('radio', { name: new RegExp(tired) }).click();
+  if (mode) await page.getByRole('radio', { name: new RegExp(mode) }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
 }

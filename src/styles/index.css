@@ -3,6 +3,8 @@
 @import '@fontsource/atkinson-hyperlegible/700.css';
 @import '@fontsource/noto-naskh-arabic/400.css';
 @import '@fontsource/noto-naskh-arabic/700.css';
+@import '@fontsource/baloo-2/600.css';
+@import '@fontsource/baloo-2/800.css';
 
 @theme {
   --font-sans: 'Atkinson Hyperlegible', system-ui, sans-serif;
@@ -126,3 +128,48 @@ body::before {
 /* Lange opties in keuzelijsten mogen de kaart niet breder maken (mobiel) */
 select.option { width: 100%; max-width: 100%; text-overflow: ellipsis; }
 .card, .card > * { min-width: 0; }
+
+/* ===== 3.1 visuele identiteit ===== */
+.display, h1, h2 { font-family: 'Baloo 2', var(--font-sans); font-weight: 800; letter-spacing: .005em; line-height: 1.15; }
+h3 { font-family: 'Baloo 2', var(--font-sans); font-weight: 600; }
+
+.bubble { border: 3px solid color-mix(in srgb, var(--c-ink) 12%, transparent); }
+.bubble::before { content: ''; position: absolute; left: -10px; bottom: 10px; border: 10px solid transparent; border-right-color: var(--c-surface); border-left: 0; }
+
+.stone[data-state='busy'] { background: color-mix(in srgb, var(--c-primary) 25%, var(--c-surface)); }
+.stone { font-size: clamp(.8rem, 2.2vw, 1.05rem); box-shadow: 0 3px 0 color-mix(in srgb, var(--c-ink) 18%, transparent); cursor: pointer; }
+.stone[aria-pressed='true'] { outline: 4px solid var(--c-primary); outline-offset: 2px; }
+.month-tag { position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -2px); white-space: nowrap; font-size: .65rem; font-weight: 700; padding: 0 .4rem; border-radius: 99px; background: var(--c-surface); color: var(--c-ink); opacity: .85; }
+.lumi-marker { transform: translate(-50%, -115%); }
+
+.hero { position: relative; overflow: hidden; border-radius: 2rem; background: color-mix(in srgb, var(--c-primary) 10%, var(--c-surface)); }
+.hero-scene { position: absolute; inset: auto 0 0 0; height: 70%; pointer-events: none; }
+
+.tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; min-height: 7rem; border-radius: 1.6rem; padding: 1rem; font-weight: 700; font-size: 1.1rem; background: var(--c-surface); color: var(--c-ink); border: 3px solid color-mix(in srgb, var(--c-ink) 10%, transparent); box-shadow: 0 5px 0 color-mix(in srgb, var(--c-ink) 12%, transparent); cursor: pointer; }
+.tile:active { transform: translateY(3px); box-shadow: 0 2px 0 color-mix(in srgb, var(--c-ink) 12%, transparent); }
+.tile svg.tile-icon { width: 2.4rem; height: 2.4rem; color: var(--c-primary); }
+
+.lesson-card { position: relative; display: flex; align-items: center; gap: .9rem; text-align: left; width: 100%; min-height: 5rem; padding: .9rem 1rem; border-radius: 1.4rem; background: var(--c-surface); border: 3px solid color-mix(in srgb, var(--c-ink) 12%, transparent); color: var(--c-ink); font-weight: 700; cursor: pointer; }
+.lesson-card[data-done='true'] { border-color: color-mix(in srgb, var(--c-primary) 60%, transparent); }
+.lesson-badge { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 1rem; background: var(--c-soft); flex-shrink: 0; }
+
+.sticker-slot { aspect-ratio: 1; display: grid; place-items: center; border-radius: 1.2rem; border: 3px dashed color-mix(in srgb, var(--c-ink) 18%, transparent); font-size: 2rem; background: var(--c-surface); }
+.sticker-slot[data-has='true'] { border-style: solid; border-color: transparent; background: var(--c-soft); transform: rotate(var(--tilt, 0deg)); }
+
+/* animaties */
+@keyframes bounce { 0%, 100% { transform: translateY(0) } 40% { transform: translateY(-14px) } }
+.lumi-bounce { animation: bounce 1s ease-in-out 2; }
+@keyframes wave { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(-16deg) } }
+.lumi-wave { transform-origin: 96px 64px; animation: wave 1.6s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { opacity: .12 } 50% { opacity: .24 } }
+.lumi-glow { animation: glow 3s ease-in-out infinite; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti span { position: absolute; top: -10px; width: 10px; height: 14px; border-radius: 3px; animation: fall 1.8s ease-in forwards; }
+@keyframes fall { to { top: 105%; opacity: 0; } }
+:root[data-reduced-motion='true'] .confetti { display: none; }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+/* hoog contrast: decoratie weg, duidelijke randen */
+:root[data-high-contrast='true'] .hero-scene, :root[data-high-contrast='true'] .adventure-map svg { display: none; }
+:root[data-high-contrast='true'] .tile, :root[data-high-contrast='true'] .lesson-card, :root[data-high-contrast='true'] .card, :root[data-high-contrast='true'] .option { border-color: #000; }
+:root[data-high-contrast='true'] .stone { border-color: #000; }

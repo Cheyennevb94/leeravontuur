@@ -1,50 +1,114 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lightbulb } from 'lucide-react';
+import { Footprints, Lightbulb, ListChecks, Sparkles, Shuffle } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
 import type { Unlock } from '../db/db';
-import type { Lesson, LedgerEntry, Question } from '../domain/types';
+import type { Lesson, LedgerEntry, PracticeMode, Question } from '../domain/types';
 import { isCorrect } from '../content/helpers';
 import { QuestionView, type Answer } from '../components/QuestionView';
 import { Meter, Page, TopBar, speak } from '../components/ui';
 import { uid } from '../domain/rng';
-import { lessonIdOfQuestion } from '../content/resolve';
+import { lessonIdOfQuestion, lessonKind } from '../content/resolve';
 import { BADGES, TROPHIES } from '../domain/gamification';
+import { guideFor } from '../content/guides';
+import { ENCOURAGEMENTS, PRAISE, fewerOptions, similarQuestion, smallSteps } from '../content/coach';
+import { MOVEMENT_BREAKS } from '../content/dutchData';
+import { Lumi, LumiSays } from '../components/art/Lumi';
+import { Celebration } from '../components/Celebration';
 
 type Tired = 'fris' | 'beetje-moe' | 'moe';
-const PRAISE = ['Goed gedaan!', 'Super!', 'Knap gewerkt!', 'Dat klopt!', 'Prima!', 'Top!'];
-const ENCOURAGE = ['Bijna! Probeer het nog eens.', 'Nog niet helemaal. Kijk naar de tip.', 'Goed geprobeerd! Nog een keer?'];
+type Help = 'tip' | 'stappen' | 'minder' | 'voorbeeld';
+const MAX_TRIES = 3;
+const MODES: { id: PracticeMode; label: string; emoji: string; uitleg: string }[] = [
+  { id: 'rustig', label: 'Rustig', emoji: '🐢', uitleg: '4 vragen, tip meteen zichtbaar' },
+  { id: 'normaal', label: 'Normaal', emoji: '🚶', uitleg: '6 vragen' },
+  { id: 'uitdaging', label: 'Extra uitdaging', emoji: '🚀', uitleg: '6 vragen + 2 bonusvragen' }
+];
 
 export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const { child, go, refreshBalance } = useApp();
   const sessionId = useMemo(() => uid(), []);
   const [tired, setTired] = useState<Tired | null>(null);
+  const [mode, setMode] = useState<PracticeMode>(child?.practiceMode ?? 'normaal');
+  const [started, setStarted] = useState(false);
   const [i, setI] = useState(0);
   const [value, setValue] = useState<Answer>(null);
   const [tries, setTries] = useState(0);
-  const [hints, setHints] = useState(0);
+  const [help, setHelp] = useState<Help[]>([]);
   const [feedback, setFeedback] = useState<'right' | 'wrong' | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [stats, setStats] = useState({ first: 0, afterHint: 0 });
+  const [practice, setPractice] = useState<Question | null>(null);
+  const [practiceFeedback, setPracticeFeedback] = useState<'right' | 'wrong' | null>(null);
+  const [practiceValue, setPracticeValue] = useState<Answer>(null);
+  const [revealedCount, setRevealedCount] = useState(0);
+  const [pauseOffered, setPauseOffered] = useState(false);
+  const [stats, setStats] = useState({ first: 0, retry: 0, hint: 0 });
+  const [bonusRight, setBonusRight] = useState(0);
   const [done, setDone] = useState<{ awarded: LedgerEntry[]; unlocks: Unlock[] } | null>(null);
-  const started = useRef(Date.now());
+  const startedAt = useRef(Date.now());
   const qStarted = useRef(Date.now());
   const saved = useRef(false);
 
-  const questions: Question[] = useMemo(() => (tired === 'moe' ? lesson.questions.slice(0, 4) : lesson.questions), [lesson, tired]);
+  const isReview = lessonKind(lesson.id) === 'herhaling';
+  const guide = useMemo(() => (isReview ? null : guideFor(lesson.goals[0] ?? '', child?.grade ?? 2)), [lesson, isReview, child?.grade]);
+  const graded: Question[] = useMemo(() => (mode === 'rustig' ? lesson.questions.slice(0, 4) : lesson.questions), [lesson, mode]);
+  // Bonusvragen bij "extra uitdaging": nieuwe oefeningen, tellen niet mee in statistieken of herhaling.
+  const bonus: Question[] = useMemo(() => {
+    if (mode !== 'uitdaging') return [];
+    const out: Question[] = [];
+    for (let k = 0; k < lesson.questions.length && out.length < 2; k++) {
+      const base = lesson.questions[lesson.questions.length - 1 - k];
+      const s = similarQuestion({ ...base, difficulty: 3 }, 100 + k, child?.grade ?? 2, child?.arabicLevel ?? 0);
+      if (s) out.push({ ...s, id: `${base.id}-bonus-${k}` });
+    }
+    return out;
+  }, [lesson, mode, child?.grade, child?.arabicLevel]);
+  const questions = useMemo(() => [...graded, ...bonus], [graded, bonus]);
+  const isBonus = i >= graded.length;
   const q = questions[i];
-  const small = tired === 'moe';
+  const tipAlways = mode === 'rustig';
+  // Hulp = elke hulp die het kind te zien kreeg. In de rustige stand staat de tip altijd open, dus telt dat als hulp.
 
   useEffect(() => {
     qStarted.current = Date.now();
     setValue(q?.kind === 'clock' ? { h: 12, m: 0 } : null);
     setTries(0);
-    setHints(0);
+    setHelp([]);
     setFeedback(null);
     setRevealed(false);
-  }, [i, q?.id, small]); // eslint-disable-line react-hooks/exhaustive-deps
+    setPractice(null);
+    setPracticeFeedback(null);
+  }, [i, q?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const shownQ: Question = useMemo(() => {
+    if (!q) return q;
+    if (help.includes('minder')) {
+      const fewer = fewerOptions(q, 1);
+      if (fewer && (q.kind === 'choice' || q.kind === 'listen')) return { ...q, options: fewer };
+    }
+    return q;
+  }, [q, help]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!child) return null;
+  const back = () => go(lesson.subject === 'arabisch' ? { name: 'arabic' } : { name: 'home' });
+
+  const helpUsed = help.length > 0 || tipAlways;
+
+  function addHelp(h: Help) {
+    setHelp((cur) => (cur.includes(h) ? cur : [...cur, h]));
+    if (h === 'minder' && Array.isArray(value)) return;
+    if (h === 'minder') setValue(null);
+  }
+
+  async function record(correct: boolean, nextTries: number, firstTry: boolean) {
+    if (isBonus) return;
+    await repo.recordAttempt({
+      id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id,
+      lessonId: isReview ? lessonIdOfQuestion(q.id) : lesson.id,
+      questionId: q.id, subject: q.subject, goal: q.goal, correct, firstTry,
+      hintsUsed: help.length + (tipAlways ? 1 : 0), tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString()
+    });
+  }
 
   async function check() {
     if (!q || value === null || value === '') return;
@@ -53,17 +117,29 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     setTries(nextTries);
     if (ok) {
       setFeedback('right');
-      const firstTry = nextTries === 1 && hints === 0;
-      setStats((s) => (firstTry ? { ...s, first: s.first + 1 } : { ...s, afterHint: s.afterHint + 1 }));
+      const firstTry = nextTries === 1 && !helpUsed;
+      if (isBonus) setBonusRight((b) => b + 1);
+      else setStats((s) => (firstTry ? { ...s, first: s.first + 1 } : helpUsed ? { ...s, hint: s.hint + 1 } : { ...s, retry: s.retry + 1 }));
       if (child!.a11y.readAloud) speak(PRAISE[(i + nextTries) % PRAISE.length]);
-      await repo.recordAttempt({ id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id.startsWith('review-') ? lessonIdOfQuestion(q.id) : lesson.id, questionId: q.id, subject: q.subject, goal: q.goal, correct: true, firstTry, hintsUsed: hints, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString() });
+      await record(true, nextTries, firstTry);
     } else {
       setFeedback('wrong');
-      if (nextTries === 1) setHints((h) => Math.max(h, 1));
-      if (nextTries >= 2) {
+      if (nextTries >= MAX_TRIES) {
         setRevealed(true);
-        await repo.recordAttempt({ id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id.startsWith('review-') ? lessonIdOfQuestion(q.id) : lesson.id, questionId: q.id, subject: q.subject, goal: q.goal, correct: false, firstTry: false, hintsUsed: hints, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString() });
+        const rc = revealedCount + 1;
+        setRevealedCount(rc);
+        if (rc >= 2 && !pauseOffered) setPauseOffered(true);
+        await record(false, nextTries, false);
       }
+    }
+  }
+
+  function startPractice() {
+    const s = similarQuestion(q, tries + i + 1, child!.grade, child!.arabicLevel);
+    if (s) {
+      setPractice(s);
+      setPracticeFeedback(null);
+      setPracticeValue(s.kind === 'clock' ? { h: 12, m: 0 } : null);
     }
   }
 
@@ -74,40 +150,67 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     }
     if (saved.current) return;
     saved.current = true;
-    const res = await repo.saveResult({
-      id: `${child!.id}:${lesson.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id, subject: lesson.subject, sessionId,
-      correctFirstTry: stats.first, correctAfterHint: stats.afterHint, total: questions.length,
-      seconds: Math.round((Date.now() - started.current) / 1000), tiredness: tired ?? undefined, at: new Date().toISOString()
-    });
+    const res = await repo.saveResult(
+      {
+        id: `${child!.id}:${lesson.id}:${sessionId}`, childId: child!.id, lessonId: lesson.id, subject: lesson.subject, sessionId,
+        correctFirstTry: stats.first, correctAfterRetry: stats.retry, correctAfterHint: stats.hint, total: graded.length, mode,
+        seconds: Math.round((Date.now() - startedAt.current) / 1000), tiredness: tired ?? undefined, at: new Date().toISOString()
+      },
+      { challengeBonus: mode === 'uitdaging' && bonus.length > 0 && bonusRight > 0 }
+    );
     await refreshBalance();
     setDone({ awarded: res.awarded, unlocks: res.newUnlocks });
   }
 
-  const back = () => go(lesson.subject === 'arabisch' ? { name: 'arabic' } : { name: 'home' });
-
-  if (!tired) {
+  // ---------- Startscherm: uitleg, gevoel en modus ----------
+  if (!started) {
     return (
       <>
         <TopBar title={lesson.title} onBack={back} />
         <Page>
-          <div className="card mx-auto grid max-w-xl gap-4 text-center">
-            <p className="text-xl">{lesson.intro}</p>
+          <div className="mx-auto grid max-w-2xl gap-4">
+            <LumiSays mood="zwaait">{lesson.intro}</LumiSays>
             {lesson.questions.some((x) => x.needsReview) && (
               <p className="rounded-xl bg-soft p-3 text-sm">Deze les wordt nog nagekeken door een leerkracht. Twijfel je? Vraag het aan je juf, meester of ouder.</p>
             )}
-            <h2 className="text-2xl font-bold">Hoe voel je je nu?</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <button className="option" onClick={() => setTired('fris')}>😀 Fris</button>
-              <button className="option" onClick={() => setTired('beetje-moe')}>🙂 Een beetje moe</button>
-              <button className="option" onClick={() => setTired('moe')}>😴 Moe</button>
-            </div>
-            <p className="text-sm">Ben je moe? Dan krijg je een kortere les met meteen een tip.</p>
+            {guide && (
+              <section className="card grid gap-2" aria-labelledby="uitleg-h">
+                <h2 id="uitleg-h" className="display text-2xl">Eerst even uitleg: {guide.title}</h2>
+                <p className="text-lg">{guide.uitleg}</p>
+                <ol className="ml-6 list-decimal text-lg">{guide.voorbeeld.map((s, k) => <li key={k}>{s}</li>)}</ol>
+                <p className="flex items-start gap-2 rounded-2xl bg-soft p-3"><Lightbulb aria-hidden className="shrink-0 text-accent" /> {guide.tip}</p>
+              </section>
+            )}
+            <section className="card grid gap-3" aria-labelledby="gevoel-h">
+              <h2 id="gevoel-h" className="display text-2xl">Hoe voel je je nu?</h2>
+              <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Hoe voel je je?">
+                {([['fris', '😀 Fris'], ['beetje-moe', '🙂 Een beetje moe'], ['moe', '😴 Moe']] as const).map(([id, label]) => (
+                  <button key={id} role="radio" aria-checked={tired === id} className={`option ${tired === id ? 'ring-4 ring-primary' : ''}`}
+                    onClick={() => { setTired(id); if (id === 'moe') setMode('rustig'); }}>{label}</button>
+                ))}
+              </div>
+              {tired === 'moe' && <p className="rounded-2xl bg-soft p-3">Je bent moe. Misschien eerst even pauzeren? {MOVEMENT_BREAKS[lesson.week % MOVEMENT_BREAKS.length]} Wil je toch oefenen, dan zet ik de les op rustig.</p>}
+            </section>
+            <section className="card grid gap-3" aria-labelledby="modus-h">
+              <h2 id="modus-h" className="display text-2xl">Hoe wil je oefenen?</h2>
+              <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Oefenstand">
+                {MODES.map((m) => (
+                  <button key={m.id} role="radio" aria-checked={mode === m.id} className={`option text-left ${mode === m.id ? 'ring-4 ring-primary' : ''}`} onClick={() => setMode(m.id)}>
+                    <span className="block text-xl font-bold">{m.emoji} {m.label}</span>
+                    <span className="block text-sm">{m.uitleg}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+            <button className="btn justify-self-center text-2xl" disabled={!tired} onClick={() => { startedAt.current = Date.now(); setStarted(true); }}>Start</button>
+            {!tired && <p className="text-center text-sm">Kies eerst hoe je je voelt.</p>}
           </div>
         </Page>
       </>
     );
   }
 
+  // ---------- Eindscherm ----------
   if (done) {
     const xp = done.awarded.filter((e) => e.kind === 'xp').reduce((s, e) => s + e.amount, 0);
     const coins = done.awarded.filter((e) => e.kind === 'coins').reduce((s, e) => s + e.amount, 0);
@@ -116,12 +219,18 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
       <>
         <TopBar title="Les klaar!" />
         <Page>
-          <div className="card pop mx-auto grid max-w-xl gap-4 text-center">
-            <p className="text-6xl" aria-hidden>🎉</p>
-            <h2 className="text-3xl font-bold">Goed gewerkt, {child.name}!</h2>
-            <p className="text-xl">{stats.first} in één keer juist, {stats.afterHint} juist met hulp. Elke poging telt.</p>
-            <p className="text-xl font-bold">+{xp} XP{coins > 0 ? ` · +${coins} munten` : ''}</p>
-            {coins === 0 && <p className="text-sm">Munten krijg je één keer per les per dag. XP krijg je altijd.</p>}
+          <div className="card pop mx-auto grid max-w-xl gap-4">
+            <Celebration title={`Goed gewerkt, ${child.name}!`}>
+              <ul className="mx-auto mt-3 grid max-w-sm gap-1 text-left text-lg">
+                <li>⭐ {stats.first} in één keer juist</li>
+                <li>🔁 {stats.retry} juist na nog eens proberen</li>
+                <li>💡 {stats.hint} juist met hulp</li>
+                {bonus.length > 0 && <li>🚀 {bonusRight} van {bonus.length} bonusvragen juist</li>}
+              </ul>
+              <p className="mt-2">Elke poging telt. Zo leer je!</p>
+            </Celebration>
+            <p className="text-center text-xl font-bold">+{xp} XP{coins > 0 ? ` en +${coins} munten` : ''}</p>
+            {coins === 0 && <p className="text-center text-sm">Munten krijg je één keer per les per dag. XP krijg je altijd.</p>}
             {names.length > 0 && (
               <div className="rounded-2xl bg-soft p-3">
                 <p className="font-bold">Nieuw verdiend:</p>
@@ -129,37 +238,90 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
               </div>
             )}
             {lesson.creative && <p className="rounded-2xl border-2 border-dashed p-3">Extra opdracht: {lesson.creative}</p>}
-            {tired !== 'fris' && <p>Tijd voor een pauze? Even bewegen of iets drinken doet deugd.</p>}
-            <button className="btn" onClick={back}>Verder</button>
+            {tired !== 'fris' && <p>Tijd voor een pauze? {MOVEMENT_BREAKS[(lesson.week + 3) % MOVEMENT_BREAKS.length]}</p>}
+            <button className="btn justify-self-center" onClick={back}>Verder</button>
           </div>
         </Page>
       </>
     );
   }
 
+  const steps = help.includes('stappen') ? smallSteps(q) : [];
+  const canFewer = (q.kind === 'choice' || q.kind === 'listen') && q.options.length > 2;
+  const open = feedback !== 'right' && !revealed;
+
   return (
     <>
-      <TopBar title={lesson.title} onBack={back} right={<span className="font-bold" aria-live="polite">{i + 1} / {questions.length}</span>} />
+      <TopBar title={lesson.title} onBack={back} right={<span className="font-bold" aria-live="polite">{isBonus ? `Bonus ${i - graded.length + 1}` : `${i + 1} / ${graded.length}`}</span>} />
       <Page>
         <div className="mb-4"><Meter value={i / questions.length} label="Voortgang in de les" /></div>
         <div className="card grid gap-5" dir="ltr">
-          <QuestionView q={q} value={value} onChange={(v) => { setValue(v); if (feedback === 'wrong' && !revealed) setFeedback(null); }} feedback={feedback} readAloud={child.a11y.readAloud} />
+          {isBonus && <p className="rounded-2xl bg-soft p-2 text-center font-bold">🚀 Bonusvraag: extra uitdaging</p>}
+          <QuestionView q={shownQ} value={value} onChange={(v) => { setValue(v); if (feedback === 'wrong' && !revealed) setFeedback(null); }} feedback={feedback} readAloud={child.a11y.readAloud} />
 
-          {(hints > 0 || small) && !revealed && feedback !== 'right' && (
+          {open && (help.includes('tip') || tipAlways) && (
             <p className="flex items-start gap-2 rounded-2xl bg-soft p-3 text-lg" role="status"><Lightbulb aria-hidden className="shrink-0 text-accent" /> Tip: {q.hint}</p>
           )}
-          {feedback === 'wrong' && !revealed && <p className="text-lg font-bold" role="status">{ENCOURAGE[tries % ENCOURAGE.length]}</p>}
+          {open && steps.length > 0 && (
+            <div className="rounded-2xl bg-soft p-3 text-lg">
+              <p className="font-bold">Kleine stappen:</p>
+              <ol className="ml-6 list-decimal">{steps.map((s, k) => <li key={k}>{s}</li>)}</ol>
+            </div>
+          )}
+          {open && help.includes('voorbeeld') && guide && (
+            <div className="rounded-2xl bg-soft p-3 text-lg">
+              <p className="font-bold">Voorbeeld:</p>
+              <ol className="ml-6 list-decimal">{guide.voorbeeld.map((s, k) => <li key={k}>{s}</li>)}</ol>
+            </div>
+          )}
+          {feedback === 'wrong' && !revealed && (
+            <LumiSays mood="denkt" size={56}>{ENCOURAGEMENTS[(tries + i) % ENCOURAGEMENTS.length]} Je hebt nog {MAX_TRIES - tries} {MAX_TRIES - tries === 1 ? 'poging' : 'pogingen'}.</LumiSays>
+          )}
           {revealed && (
             <div className="rounded-2xl border-2 border-dashed p-3 text-lg" role="status">
               <p className="font-bold">Zo zit het:</p>
               <p>{q.explain}</p>
-              {small || <p className="mt-1 text-base">Deze vraag komt later nog eens terug om te oefenen.</p>}
+              {!isBonus && <p className="mt-1 text-base">Deze vraag komt later nog eens terug om te oefenen.</p>}
             </div>
           )}
-          {feedback === 'right' && <p className="pop text-xl font-bold" role="status">{PRAISE[(i + tries) % PRAISE.length]} {q.explain}</p>}
+          {feedback === 'right' && (
+            <div className="pop flex items-center gap-3" role="status">
+              <Lumi mood="juicht" size={56} />
+              <p className="text-xl font-bold">{PRAISE[(i + tries) % PRAISE.length]} {q.explain}</p>
+            </div>
+          )}
 
-          <div className="flex flex-wrap justify-end gap-3">
-            {feedback !== 'right' && !revealed && hints === 0 && !small && <button className="btn btn-soft" onClick={() => setHints(1)}><Lightbulb aria-hidden /> Tip</button>}
+          {revealed && practice && (
+            <div className="grid gap-3 rounded-2xl border-2 p-3">
+              <p className="font-bold">Oefen een gelijkaardige vraag (telt niet mee):</p>
+              <QuestionView q={practice} value={practiceValue} onChange={(v) => { setPracticeValue(v); setPracticeFeedback(null); }} feedback={practiceFeedback} readAloud={child.a11y.readAloud} />
+              {practiceFeedback === 'right' && <p className="font-bold" role="status">Ja! Nu snap je het. {practice.explain}</p>}
+              {practiceFeedback === 'wrong' && <p role="status">Nog niet. Tip: {practice.hint}</p>}
+              <button className="btn btn-soft justify-self-end" disabled={practiceValue === null || practiceValue === ''}
+                onClick={() => setPracticeFeedback(isCorrect(practice, practiceValue!) ? 'right' : 'wrong')}>Controleer oefening</button>
+            </div>
+          )}
+
+          {revealed && pauseOffered && revealedCount === 2 && (
+            <LumiSays mood="rustig" size={56}>
+              Dit is best moeilijk vandaag. Even pauzeren mag altijd. {MOVEMENT_BREAKS[(i + lesson.week) % MOVEMENT_BREAKS.length]}
+              <span className="mt-2 flex flex-wrap gap-2">
+                <button className="btn btn-soft" onClick={back}>Pauze nemen</button>
+                <button className="btn btn-soft" onClick={() => setRevealedCount(3)}>Verder oefenen</button>
+              </span>
+            </LumiSays>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {open && (
+              <div className="mr-auto flex flex-wrap gap-2" aria-label="Hulp van Lumi">
+                {!tipAlways && !help.includes('tip') && <button className="btn btn-soft" onClick={() => addHelp('tip')}><Lightbulb aria-hidden /> Tip</button>}
+                {!help.includes('stappen') && <button className="btn btn-soft" onClick={() => addHelp('stappen')}><Footprints aria-hidden /> Kleine stappen</button>}
+                {canFewer && !help.includes('minder') && <button className="btn btn-soft" onClick={() => addHelp('minder')}><ListChecks aria-hidden /> Minder keuzes</button>}
+                {guide && !help.includes('voorbeeld') && <button className="btn btn-soft" onClick={() => addHelp('voorbeeld')}><Sparkles aria-hidden /> Voorbeeld</button>}
+              </div>
+            )}
+            {revealed && !practice && <button className="btn btn-soft" onClick={startPractice}><Shuffle aria-hidden /> Oefen een gelijkaardige vraag</button>}
             {feedback === 'right' || revealed ? (
               <button className="btn" onClick={next} autoFocus>{i + 1 < questions.length ? 'Volgende' : 'Klaar'}</button>
             ) : (
@@ -171,4 +333,3 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     </>
   );
 }
-

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { createProfile, PIN, playLesson } from './helpers';
+import { findLesson } from '../../src/content/program';
+import { createProfile, PIN, playLesson, startLesson } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -11,7 +12,7 @@ test('onboarding, les spelen, beloning zonder dubbels na herladen', async ({ pag
   await expect(page.getByText(/Week 1:/)).toBeVisible();
 
   await playLesson(page, 'g2-w01-l1');
-  await expect(page.getByText(/\+\d+ XP · \+\d+ munten/)).toBeVisible();
+  await expect(page.getByText(/\+\d+ XP en \+\d+ munten/)).toBeVisible();
   await page.getByRole('button', { name: 'Verder' }).click();
   const coins = await page.getByLabel(/munten$/).first().innerText();
   const level = await page.getByText(/van \d+ XP/).innerText();
@@ -30,7 +31,7 @@ test('foute antwoorden geven een tip en uitleg, geen straf', async ({ page }) =>
   await page.goto('/');
   await createProfile(page, 'Adam', 3, { firstTime: true, theme: 'Ruimtewereld' });
   await page.getByRole('button', { name: /Beginniveau Nederlands/ }).click();
-  await page.getByRole('button', { name: /Moe/ }).click();
+  await startLesson(page, 'Moe');
   await expect(page.getByText(/Tip: /)).toBeVisible(); // moe: tip meteen zichtbaar
   await expect(page.getByText('1 / 4')).toBeVisible(); // kortere les
 });
@@ -103,7 +104,7 @@ test('Arabisch toont RTL en controle-markering', async ({ page }) => {
   await expect(page.getByText(/niet gecontroleerd/)).toBeVisible();
   await page.getByRole('button', { name: /les 1/ }).click();
   await expect(page.getByText(/nog nagekeken door een leerkracht/)).toBeVisible();
-  await page.getByRole('button', { name: /Fris/ }).click();
+  await startLesson(page);
   const ar = page.locator('.ar').first();
   await expect(ar).toBeVisible();
   expect(await ar.evaluate((e) => getComputedStyle(e).direction)).toBe('rtl');
@@ -155,4 +156,29 @@ test('werkt offline na eerste bezoek', async ({ page, context }) => {
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Mijn Leeravontuur' })).toBeVisible();
   await context.setOffline(false);
+});
+
+test('leercoach: hulpknoppen, 3 pogingen, uitleg en oefenvraag', async ({ page }) => {
+  const lesson = findLesson('g2-w01-l2')!;
+  const q = lesson.questions[0];
+  await page.goto('/');
+  await createProfile(page, 'Sami', 2, { firstTime: true });
+  await page.getByRole('button', { name: new RegExp(lesson.title) }).first().click();
+  await expect(page.getByRole('heading', { name: /Eerst even uitleg/ })).toBeVisible();
+  await startLesson(page, 'Fris');
+  await page.getByRole('button', { name: 'Kleine stappen' }).click();
+  await expect(page.getByText('Kleine stappen:')).toBeVisible();
+  for (let t = 0; t < 3; t++) {
+    if (q.kind === 'choice' || q.kind === 'listen') {
+      const wrong = q.options.find((o) => o !== q.answer)!;
+      await page.getByRole('group').first().getByRole('button', { name: wrong, exact: true }).click();
+    } else if (q.kind === 'input') {
+      await page.locator('input.option').first().fill('999999');
+    } else test.skip(true, 'eerste vraag is geen keuze- of invulvraag');
+    await page.getByRole('button', { name: 'Controleer', exact: true }).click();
+  }
+  await expect(page.getByText('Zo zit het:')).toBeVisible();
+  await page.getByRole('button', { name: 'Oefen een gelijkaardige vraag' }).click();
+  await expect(page.getByText(/telt niet mee/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Volgende' })).toBeVisible();
 });

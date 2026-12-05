@@ -35,7 +35,8 @@ export interface AwardInput {
   childId: string;
   lessonId: string;
   sessionId: string;
-  result: Pick<LessonResult, 'correctFirstTry' | 'correctAfterHint' | 'total'>;
+  result: Pick<LessonResult, 'correctFirstTry' | 'correctAfterHint' | 'total' | 'correctAfterRetry'>;
+  challengeBonus?: boolean;
   previousBestFirstTry: number | null; // null = eerste keer
   day: string; // YYYY-MM-DD
   at: string;
@@ -50,16 +51,19 @@ export interface AwardInput {
  */
 export function lessonAwards(a: AwardInput): LedgerEntry[] {
   const { correctFirstTry, correctAfterHint, total } = a.result;
+  const correctAfterRetry = a.result.correctAfterRetry ?? 0;
   const effort = total * 2;
-  const skill = correctFirstTry * 8 + correctAfterHint * 5;
+  // inzet telt: ook juist na opnieuw proberen of na een hint levert XP op
+  const skill = correctFirstTry * 8 + correctAfterRetry * 6 + correctAfterHint * 5;
   const repeat = a.previousBestFirstTry !== null;
   const base = 15 + effort + skill;
   const xp = repeat ? Math.round(base * 0.6) : base;
   const improved = repeat && correctFirstTry > (a.previousBestFirstTry ?? 0);
   const out: LedgerEntry[] = [
     { id: `xp:${a.childId}:${a.lessonId}:${a.sessionId}`, childId: a.childId, kind: 'xp', amount: xp, reason: repeat ? 'Les herhaald' : 'Les afgewerkt', at: a.at },
-    { id: `coins:${a.childId}:${a.lessonId}:${a.day}`, childId: a.childId, kind: 'coins', amount: 5 + Math.ceil((correctFirstTry + correctAfterHint) / 2), reason: 'Les afgewerkt', at: a.at }
+    { id: `coins:${a.childId}:${a.lessonId}:${a.day}`, childId: a.childId, kind: 'coins', amount: 5 + Math.ceil((correctFirstTry + correctAfterRetry + correctAfterHint) / 2), reason: 'Les afgewerkt', at: a.at }
   ];
+  if (a.challengeBonus) out.push({ id: `xp-uitdaging:${a.childId}:${a.lessonId}:${a.sessionId}`, childId: a.childId, kind: 'xp', amount: 10, reason: 'Extra uitdaging geprobeerd', at: a.at });
   if (improved) {
     out.push({ id: `xp-beter:${a.childId}:${a.lessonId}:${a.sessionId}`, childId: a.childId, kind: 'xp', amount: 15, reason: 'Beter dan vorige keer', at: a.at });
   }

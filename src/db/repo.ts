@@ -26,9 +26,10 @@ export async function saveProfile(p: ChildProfile): Promise<void> {
   await (await getDB()).put('profiles', next);
 }
 
-export function newProfile(input: Pick<ChildProfile, 'name' | 'age' | 'grade' | 'avatar' | 'favoriteColors' | 'favoriteThemes' | 'theme' | 'arabicLevel' | 'arabicEnabled'>): ChildProfile {
+export function newProfile(input: Pick<ChildProfile, 'name' | 'age' | 'grade' | 'avatar' | 'favoriteColors' | 'favoriteThemes' | 'theme' | 'arabicLevel' | 'arabicEnabled'> & { practiceMode?: ChildProfile['practiceMode'] }): ChildProfile {
   return {
     id: uid(),
+    practiceMode: 'normaal',
     ...input,
     a11y: { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true },
     dailyMinutesGoal: 15,
@@ -82,11 +83,11 @@ export async function recordAttempt(a: Attempt): Promise<void> {
   await tx.done;
 }
 
-export async function saveResult(r: LessonResult): Promise<{ awarded: LedgerEntry[]; newUnlocks: Unlock[] }> {
+export async function saveResult(r: LessonResult, opts: { challengeBonus?: boolean } = {}): Promise<{ awarded: LedgerEntry[]; newUnlocks: Unlock[] }> {
   const db = await getDB();
   const prevResults = (await byChild('results', r.childId)).filter((x) => x.lessonId === r.lessonId && x.id !== r.id);
   const best = prevResults.length ? Math.max(...prevResults.map((x) => x.correctFirstTry)) : null;
-  const entries = r.total === 0 ? [] : lessonAwards({ childId: r.childId, lessonId: r.lessonId, sessionId: r.sessionId, result: r, previousBestFirstTry: best, day: localDay(new Date(r.at)), at: r.at });
+  const entries = r.total === 0 ? [] : lessonAwards({ childId: r.childId, lessonId: r.lessonId, sessionId: r.sessionId, result: r, previousBestFirstTry: best, day: localDay(new Date(r.at)), at: r.at, challengeBonus: opts.challengeBonus });
   // Resultaat en beloningen in één transactie: alles of niets.
   const tx = db.transaction(['results', 'ledger'], 'readwrite');
   const awarded: LedgerEntry[] = [];
@@ -140,7 +141,7 @@ export async function computeStats(childId: string): Promise<Stats> {
     lessonsDone: doneLessons.size,
     lessonsBySubject: bySubject,
     correctFirstTry: results.reduce((s, r) => s + r.correctFirstTry, 0),
-    correctAfterHint: results.reduce((s, r) => s + r.correctAfterHint, 0),
+    correctAfterHint: results.reduce((s, r) => s + r.correctAfterHint + (r.correctAfterRetry ?? 0), 0),
     perfectLessons: perfect.size,
     daysPracticed: new Set([...results.map((r) => localDay(new Date(r.at))), ...attempts.map((a) => localDay(new Date(a.at)))]).size,
     gamesPlayed: ledger.filter((e) => e.id.startsWith('game:')).length,

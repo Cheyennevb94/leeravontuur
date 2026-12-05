@@ -15,6 +15,7 @@ export type ThemeId =
   | 'geometrie';
 
 export type AvatarKind = 'jongen' | 'meisje' | 'eigen';
+export type PracticeMode = 'rustig' | 'normaal' | 'uitdaging';
 
 export interface A11ySettings {
   largeText: boolean;
@@ -29,7 +30,9 @@ export interface ChildProfile {
   name: string; // voornaam of bijnaam
   age: number;
   grade: Grade;
-  avatar: { kind: AvatarKind; emoji: string; accessories: string[] };
+  /** accessories: ids uit ACCESSORY_ART (v2). parts: SVG-avatar (v2). */
+  avatar: { kind: AvatarKind; emoji: string; accessories: string[]; parts?: { skin: number; hair: number; hairColor: number; shirt: number; eyes: number } };
+  practiceMode: PracticeMode;
   favoriteColors: string[];
   favoriteThemes: ThemeId[];
   theme: ThemeId;
@@ -140,6 +143,9 @@ export interface LessonResult {
   sessionId: string;
   correctFirstTry: number;
   correctAfterHint: number;
+  /** v3.1: juist na meerdere pogingen, zonder hint. Oudere resultaten: undefined. */
+  correctAfterRetry?: number;
+  mode?: PracticeMode;
   total: number;
   seconds: number;
   tiredness?: 'fris' | 'beetje-moe' | 'moe';
@@ -196,4 +202,28 @@ export interface ParentSettings {
   failedAttempts: number;
   lockedUntil?: string;
   rewards: RewardItem[];
+}
+
+/** Inhoud die een bevoegde leerkracht moet goedkeuren voor kinderen ze zien. */
+export type ReviewStatus = 'concept' | 'goedgekeurd' | 'afgekeurd';
+export interface ReviewedContent {
+  id: string; // bv. surah-112, story-yunus, audio-letter-ب
+  type: 'soera-tekst' | 'verhaal' | 'audio-letter' | 'audio-recitatie';
+  title: string;
+  text?: string; // soera-tekst of verhaal
+  translation?: string; // Nederlandse betekenis
+  mediaId?: string; // verwijzing naar audio in store 'media'
+  source: string; // bronvermelding
+  license: string; // gebruiksrechten
+  status: ReviewStatus;
+  reviewer?: string;
+  reviewNote?: string;
+  updatedAt: string;
+  reviewedAt?: string;
+}
+export interface MediaItem {
+  id: string;
+  mime: string;
+  blob: Blob;
+  createdAt: string;
 }

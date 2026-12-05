@@ -5,7 +5,9 @@ import type { ChildProfile } from '../domain/types';
  * stap toe; oude stappen nooit wijzigen. Profielen worden bij het lezen
  * gemigreerd, zodat oude back-ups ook werken.
  */
-export const PROFILE_SCHEMA_VERSION = 1;
+export const PROFILE_SCHEMA_VERSION = 2;
+
+const EMOJI_TO_ACCESSORY: Record<string, string> = { '🧢': 'pet', '👑': 'kroon', '🕶️': 'bril', '🎀': 'strik', '⛑️': 'helm', '🎩': 'hoed', '🎖️': 'medaille', '🧣': 'sjaal', '🚀': 'raket', '🪄': 'toverstaf' };
 
 export function migrateProfile(raw: ChildProfile | Record<string, unknown>): ChildProfile {
   const p = { ...(raw as Record<string, unknown>) } as Record<string, unknown>;
@@ -25,6 +27,14 @@ export function migrateProfile(raw: ChildProfile | Record<string, unknown>): Chi
     p.gradeHistory ??= [{ grade: p.grade ?? 2, from: p.programStart }];
     p.createdAt ??= new Date().toISOString();
     p.schemaVersion = 1;
+  }
+  if ((p.schemaVersion as number) < 2) {
+    // v1 → v2 (3.1): oefenmodus, accessoires als id, SVG-avatar optioneel
+    p.practiceMode ??= 'normaal';
+    const av = { ...(p.avatar as { kind: string; emoji: string; accessories: string[] }) };
+    av.accessories = (av.accessories ?? []).map((a) => EMOJI_TO_ACCESSORY[a] ?? a);
+    p.avatar = av;
+    p.schemaVersion = 2;
   }
   return p as unknown as ChildProfile;
 }
