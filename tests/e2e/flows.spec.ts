@@ -65,7 +65,7 @@ test('ouderbeveiliging, beloning aanvragen en goedkeuren, back-up', async ({ pag
   await page.getByLabel('Pincode', { exact: true }).fill(PIN);
   await page.getByRole('button', { name: 'Openen' }).click();
   await expect(page.getByRole('heading', { name: 'Ouderdashboard' })).toBeVisible();
-  await expect(page.getByText('Lessen', { exact: true })).toBeVisible();
+  await expect(page.getByText('Lessen', { exact: true }).first()).toBeVisible();
 
   await page.getByRole('tab', { name: 'Beloningen' }).click();
   const xpBefore = await page.evaluate(async () => 0);
@@ -133,8 +133,9 @@ test('werkboek toont weekbladen en oplossingen', async ({ page }) => {
   await page.getByRole('button', { name: 'Openen' }).click();
   await page.getByRole('button', { name: 'Werkboeken' }).click();
   await expect(page.getByTestId('workbook').getByRole('heading', { name: 'Rekenen – 3de leerjaar' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: /^Week 2:/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Oplossingen voor ouders' })).toBeVisible();
+  await expect(page.getByTestId('workbook').getByText(/Zo doe je het/).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Oplossingen (voor ouders)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Beloningskaartjes' })).toBeVisible();
   const pdf = await page.pdf({ format: 'A4' });
   expect(pdf.byteLength).toBeGreaterThan(10_000);
 });
@@ -234,4 +235,14 @@ test('Arabisch: leerkracht-controle, kind ziet enkel goedgekeurde inhoud', async
   // Letteropname is nog niet goedgekeurd: kind ziet de computerstem-melding
   await page.getByRole('tab', { name: 'Letterkaarten' }).click();
   await expect(page.getByText(/nog geen opname van je leerkracht/)).toBeVisible();
+});
+
+test('losse werkboekpagina voor PDF (Arabisch met lettervormen)', async ({ page }) => {
+  await page.goto('/?werkboek=ar1');
+  await expect(page.getByRole('heading', { name: 'Letters en hun vormen' })).toBeVisible();
+  // tatweel-vormen staan in de tabel; Chrome kiest de verbonden vorm
+  await expect(page.locator('.wb-artable td.ar', { hasText: 'ـبـ' })).toBeVisible();
+  await expect(page.getByText(/bevat geen Koranttekst/)).toBeVisible();
+  const pdf = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true });
+  expect(pdf.byteLength).toBeGreaterThan(50_000);
 });

@@ -114,7 +114,7 @@ body::before {
 
 /* Afdrukken: A4 werkboeken */
 @media print {
-  @page { size: A4; margin: 14mm; }
+  @page { size: A4; margin: 12mm 13mm; }
   body { background: #fff !important; color: #000 !important; font-size: 15pt; }
   body::before, .no-print { display: none !important; }
   .print-page { break-after: page; }
@@ -173,3 +173,65 @@ h3 { font-family: 'Baloo 2', var(--font-sans); font-weight: 600; }
 :root[data-high-contrast='true'] .hero-scene, :root[data-high-contrast='true'] .adventure-map svg { display: none; }
 :root[data-high-contrast='true'] .tile, :root[data-high-contrast='true'] .lesson-card, :root[data-high-contrast='true'] .card, :root[data-high-contrast='true'] .option { border-color: #000; }
 :root[data-high-contrast='true'] .stone { border-color: #000; }
+
+/* ===== 3.1 werkboeken (A4) ===== */
+.workbook { background: #fff; color: #111; font-size: 15pt; line-height: 1.45; }
+.wb-screen { max-width: 210mm; margin: 0 auto 4rem; box-shadow: 0 2px 16px rgba(0,0,0,.12); }
+.wb-screen .print-page { min-height: 297mm; }
+.wb-page { padding: 12mm 14mm; }
+.wb-cover { position: relative; height: 297mm; overflow: hidden; display: grid; place-items: center; background: #f4f8ff; }
+.wb-cover-scene { position: absolute; inset: auto 0 0 0; height: 45%; }
+.wb-cover-text { position: relative; display: grid; justify-items: center; gap: 6mm; text-align: center; margin-bottom: 30%; padding: 0 16mm; }
+.wb-brand { font-family: 'Baloo 2', sans-serif; font-size: 18pt; font-weight: 700; letter-spacing: .02em; }
+.wb-title { font-family: 'Baloo 2', sans-serif; font-size: 36pt; line-height: 1.05; font-weight: 800; }
+.wb-range { font-size: 16pt; }
+.wb-name { font-size: 15pt; display: flex; align-items: end; gap: 3mm; background: #fff; padding: 3mm 6mm; border-radius: 6mm; }
+.wb-name-line { width: 70mm; }
+.wb-h2 { font-family: 'Baloo 2', sans-serif; font-size: 22pt; font-weight: 800; line-height: 1.15; }
+.wb-list { list-style: disc; padding-left: 7mm; margin-top: 4mm; display: grid; gap: 2mm; }
+.wb-head { display: flex; gap: 5mm; align-items: center; margin-bottom: 4mm; }
+.wb-badge { flex-shrink: 0; display: grid; place-items: center; width: 22mm; height: 22mm; border-radius: 50%; background: var(--c-primary, #4338ca); color: #fff; font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 20pt; line-height: 1; }
+.wb-badge small { display: block; font-size: 8pt; font-weight: 700; }
+.wb-guide { border: 2px solid #c7d2fe; background: #eef2ff; border-radius: 5mm; padding: 4mm 5mm; margin-bottom: 5mm; break-inside: avoid; font-size: 13pt; }
+.wb-guide ol { list-style: decimal; padding-left: 7mm; }
+.wb-guide-title { display: flex; align-items: center; gap: 2mm; font-weight: 800; }
+.wb-tip { margin-top: 1mm; font-style: italic; }
+.wb-qs { display: grid; gap: 5mm; }
+.wb-q { break-inside: avoid; }
+.wb-prompt { font-weight: 700; display: flex; gap: 3mm; }
+.wb-num { flex-shrink: 0; display: inline-grid; place-items: center; width: 8mm; height: 8mm; border-radius: 50%; border: 2px solid #111; font-size: 11pt; }
+.wb-read { margin: 2mm 0; padding: 3mm 4mm; border: 1.5px solid #999; border-radius: 3mm; font-size: 14pt; }
+.wb-visual { font-size: 26pt; }
+.wb-visual-ar { font-size: 34pt; line-height: 1.6; }
+.wb-options { display: flex; flex-wrap: wrap; gap: 2mm 10mm; margin: 1mm 0 0 11mm; }
+.wb-options li { display: flex; align-items: center; gap: 2mm; }
+.wb-opt-ar { font-size: 24pt; }
+.wb-box { display: inline-block; width: 5.5mm; height: 5.5mm; border: 2px solid #111; border-radius: 1.5mm; }
+.wb-answer { display: flex; align-items: end; gap: 3mm; margin: 2mm 0 0 11mm; }
+.wb-line { display: inline-block; flex: 1; max-width: 90mm; border-bottom: 2px dotted #777; height: 11mm; }
+.wb-tokens { display: flex; flex-wrap: wrap; gap: 2mm; margin: 2mm 0 0 11mm; }
+.wb-token { border: 1.5px solid #777; border-radius: 2mm; padding: 0 2.5mm; }
+.wb-creative { margin-top: 6mm; break-inside: avoid; }
+.wb-draw { height: 55mm; border: 2px dashed #999; border-radius: 4mm; margin-top: 2mm; }
+.wb-feel { margin-top: 5mm; font-size: 13pt; }
+.wb-sol-grid { columns: 3; column-gap: 8mm; font-size: 11pt; margin-top: 4mm; }
+.wb-sol { break-inside: avoid; margin-bottom: 4mm; }
+.wb-sol h3 { font-weight: 800; }
+.wb-sol ol { list-style: decimal; padding-left: 6mm; }
+.wb-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 5mm; }
+.wb-card { border: 2px dashed #555; border-radius: 6mm; padding: 5mm; display: grid; justify-items: center; text-align: center; gap: 1mm; break-inside: avoid; }
+.wb-card-title { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 20pt; }
+.wb-card-sign { font-size: 11pt; margin-top: 2mm; }
+.wb-artable { width: 100%; border-collapse: collapse; margin-top: 3mm; font-size: 11pt; }
+.wb-artable th, .wb-artable td { border: 1px solid #bbb; padding: 0 2mm; text-align: center; }
+.wb-artable td.ar { font-size: 17pt; line-height: 1.2; }
+.wb-artable tr { break-inside: avoid; }
+.wb-trace { display: grid; gap: 2mm; margin-top: 4mm; }
+.wb-trace-row { display: grid; grid-template-columns: 20mm 20mm 20mm 1fr 22mm; align-items: center; border-bottom: 1.5px solid #bbb; height: 14.5mm; overflow: hidden; }
+.wb-trace-model { font-size: 26pt; line-height: 1; text-align: center; }
+.wb-trace-ghost { font-size: 26pt; line-height: 1; text-align: center; color: #c4c8cf; }
+.wb-trace-free { align-self: end; border-bottom: 2px dotted #777; margin: 0 4mm 3mm; height: 1px; }
+.wb-trace-name { font-size: 11pt; text-align: left; }
+:root[data-print='true'] body { background: #fff; }
+:root[data-print='true'] body::before { display: none; }
+@media print { .wb-screen { box-shadow: none; margin: 0; max-width: none; } .wb-screen .print-page { min-height: 0; } .wb-page { padding: 0; } .wb-cover { height: 271mm; border-radius: 6mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .wb-badge, .wb-guide { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

@@ -94,7 +94,7 @@ describe.each([2, 3] as Grade[])('jaarprogramma leerjaar %i', (g) => {
         const v = op === '+' ? A + B : op === '-' ? A - B : op === '×' ? A * B : Math.floor(A / B);
         expect(v, q.explain).toBe(Number(c));
       }
-      expect(Number(steps.at(-1)![4]), q.prompt).toBe(Number(q.answer));
+      expect(Number(steps.at(-1)![4]), q.prompt).toBe(Number((q as { answer: string }).answer));
     }
   });
 
