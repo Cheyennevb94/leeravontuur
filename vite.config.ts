@@ -28,7 +28,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Mijn Leeravontuur',
@@ -51,6 +51,10 @@ export default defineConfig({
         ]
       },
       workbox: {
+        // Nieuwe versie neemt meteen over (geen oude versie die blijft hangen).
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,woff}'],
         // OCR (±16 MB) en PDF-lezer niet vooraf laden; wel bewaren na eerste gebruik,
         // zodat scannen en het dictee daarna ook offline werken.

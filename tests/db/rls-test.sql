@@ -35,9 +35,25 @@ do $$ begin if exists (select 1 from public.children where display_name = 'Indri
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false), set_config('request.jwt.claims', '{"is_anonymous":true}', false);
 \set ON_ERROR_STOP off
 select public.create_family(); -- moet mislukken: anoniem
-select public.redeem_pairing_code('FOUTCODE', 'Tablet'); -- moet mislukken
 \set ON_ERROR_STOP on
-select public.redeem_pairing_code(:'code', 'Tablet van Kind A') = :'fam_a' as gekoppeld;
+-- Koppelcode bestaat uit 8 cijfers
+select :'code' ~ '^[0-9]{8}$' as ok \gset
+\if :ok \else \echo FOUT: koppelcode is geen 8 cijfers \endif
+-- Foute code geeft null en wordt geteld; na 5 fouten blokkeert het toestel
+select public.redeem_pairing_code('00000000', 'Tablet') is null as fout1_null \gset
+\if :fout1_null \else \echo FOUT: foute code gaf geen null \endif
+select public.redeem_pairing_code('00000001', 'Tablet'), public.redeem_pairing_code('00000002', 'Tablet'), public.redeem_pairing_code('00000003', 'Tablet');
+\set ON_ERROR_STOP off
+select public.redeem_pairing_code('00000004', 'Tablet'); -- 5de fout: null
+select public.redeem_pairing_code(:'code', 'Tablet'); -- moet mislukken: te veel pogingen, zelfs met juiste code
+\set ON_ERROR_STOP on
+reset role;
+do $$ begin if exists (select 1 from public.family_members where user_id = '00000000-0000-0000-0000-0000000000a2') then raise exception 'FOUT: koppelen lukte na 5 fouten'; end if; end $$;
+delete from public.pairing_attempts;
+set role authenticated;
+-- Spaties en streepjes in de code mogen
+select public.redeem_pairing_code(substr(:'code',1,4) || ' ' || substr(:'code',5,4), 'Tablet van Kind A') = :'fam_a' as gekoppeld \gset
+\if :gekoppeld \else \echo FOUT: koppelen met juiste code mislukte \endif
 do $$ begin if (select count(*) from public.word_lists) <> 1 then raise exception 'FOUT: tablet ziet woordenlijst niet'; end if; end $$;
 -- Tablet mag budget niet wijzigen
 update public.families set monthly_budget_eur = 99;

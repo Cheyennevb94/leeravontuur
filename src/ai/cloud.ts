@@ -73,8 +73,11 @@ export async function pairDevice(code: string, label: string) {
     const { error } = await sb.auth.signInAnonymously();
     if (error) throw new Error('Aanmelden lukte niet. Is er internet?');
   }
-  const { error } = await sb.rpc('redeem_pairing_code', { code: code.trim().toUpperCase(), label: label.slice(0, 40) });
-  if (error) throw new Error('Deze code is ongeldig of verlopen. Vraag een nieuwe code op de gsm.');
+  const clean = code.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  const { data: fid, error } = await sb.rpc('redeem_pairing_code', { code: clean, label: label.slice(0, 40) });
+  if (error && /Te veel pogingen/.test(error.message)) throw new Error('Te veel foute pogingen. Wacht 10 minuten en maak dan een nieuwe code op de gsm.');
+  if (error && /al gekoppeld/.test(error.message)) throw new Error('Deze tablet is al gekoppeld.');
+  if (error || !fid) throw new Error('Deze code klopt niet of is verlopen. Kijk de 8 cijfers na, of maak een nieuwe code op de gsm.');
 }
 export async function signOut() {
   const sb = await supabase();

@@ -239,8 +239,8 @@ export function CloudLink({ phone }: { phone?: boolean }) {
       <h2 className="display flex items-center gap-2 text-2xl"><Cloud aria-hidden /> {phone ? 'Gezin' : 'Koppelen met de gsm'}</h2>
       {!st.signedIn && !phone && (
         <>
-          <p>Maak op je gsm een gezin aan (Leeravontuur openen → “Ouder op gsm”). Daar krijg je een koppelcode van 8 tekens (letters én cijfers). Typ die hier, precies zoals op je gsm. Kleine letters mogen ook.</p>
-          <div className="flex flex-wrap gap-2"><input className={field} type="text" inputMode="text" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} value={pairCode} onChange={(e) => setPairCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} maxLength={8} placeholder="ABCD2345" aria-label="Koppelcode" /><button className="btn" onClick={run(() => pairDevice(pairCode, 'Tablet'))}><Link2 aria-hidden /> Koppel deze tablet</button></div>
+          <p>Maak op je gsm een gezin aan (Leeravontuur openen → “Ouder op gsm”). Daar krijg je een koppelcode van 8 cijfers. Typ die cijfers hier.</p>
+          <div className="flex flex-wrap gap-2"><input className={`${field} text-2xl tracking-widest`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCorrect="off" spellCheck={false} value={pairCode} onChange={(e) => setPairCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="12345678" aria-label="Koppelcode (8 cijfers)" /><button className="btn" onClick={run(() => pairDevice(pairCode, 'Tablet'))}><Link2 aria-hidden /> Koppel deze tablet</button></div>
         </>
       )}
       {!st.signedIn && phone && (
@@ -271,7 +271,7 @@ export function CloudLink({ phone }: { phone?: boolean }) {
         <>
           <p>Aangemeld als ouder.</p>
           <button className="btn btn-soft justify-self-start" onClick={run(async () => setPairCode(await createPairingCode()))}>Koppelcode voor de tablet maken</button>
-          {pairCode && <p className="text-3xl font-bold tracking-widest" aria-live="polite">{pairCode}</p>}
+          {pairCode && <p className="text-4xl font-bold tracking-widest" aria-live="polite" data-testid="koppelcode">{pairCode.length === 8 ? `${pairCode.slice(0, 4)} ${pairCode.slice(4)}` : pairCode}</p>}
           {pairCode && <p className="text-sm">Geldig voor 10 minuten, één keer bruikbaar.</p>}
           {fam && <FamilyCloudSettings fam={fam} onSaved={refresh} />}
           <div className="flex flex-wrap gap-2">

@@ -3,7 +3,13 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 
 /** Toont offline-status en een vriendelijke melding bij een nieuwe versie. */
 export function UpdatePrompt() {
-  const { needRefresh: [needRefresh, setNeedRefresh], offlineReady: [offlineReady, setOfflineReady], updateServiceWorker } = useRegisterSW();
+  const { needRefresh: [needRefresh, setNeedRefresh], offlineReady: [offlineReady, setOfflineReady], updateServiceWorker } = useRegisterSW({
+    // Kijk bij elke terugkeer naar de app of er een nieuwe versie is; die neemt dan meteen over.
+    onRegisteredSW(_url, reg) {
+      if (!reg) return;
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine) reg.update().catch(() => {}); });
+    }
+  });
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     const on = () => setOnline(true);
