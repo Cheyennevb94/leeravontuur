@@ -8,3 +8,20 @@ describe('whisper-opkuis', () => {
     expect(cleanTranscript('(gelach)')).toBe('');
   });
 });
+
+describe('Whisper crash-beveiliging', () => {
+  it('zet Whisper uit en onthoudt een crash als de bezig-vlag bleef staan', async () => {
+    const { checkWhisperCrash, whisperState, setWhisperEnabled } = await import('./whisper');
+    setWhisperEnabled(true);
+    localStorage.setItem('leeravontuur-whisper-bezig', '1');
+    expect(checkWhisperCrash()).toBe(true);
+    expect(whisperState()).toBe('crash');
+    expect(localStorage.getItem('leeravontuur-whisper-bezig')).toBeNull();
+    expect(checkWhisperCrash()).toBe(false);
+  });
+  it('kiest het kleine model op een zwakke tablet', async () => {
+    const { modelFor } = await import('./whisper');
+    expect(modelFor('zwak')).toBe('onnx-community/whisper-tiny');
+    expect(modelFor('sterk')).toBe('onnx-community/whisper-base');
+  });
+});
