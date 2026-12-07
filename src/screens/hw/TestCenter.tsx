@@ -5,7 +5,7 @@ import { InstallCard } from '../../pwa/InstallCard';
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, CircleDashed, XCircle } from 'lucide-react';
 import { WritingPad, type WritingPadHandle } from '../../dictation/WritingPad';
-import { aiServerCheck, cloudConfigured, cloudStatus } from '../../ai/cloud';
+import { aiServerCheck, askCoach, cloudConfigured, cloudStatus } from '../../ai/cloud';
 import { listenWhisper, whisperEnabled } from '../../speech/whisper';
 
 type Status = 'werkt' | 'werkt-niet' | 'te-testen';
@@ -27,6 +27,7 @@ const TESTS: { id: string; title: string; help: string }[] = [
   { id: 'handschrift', title: 'Handschriftherkenning', help: 'Schrijf "kat" op het bord en tik op "Lees". De tablet leest handschrift niet altijd goed; daarom keurt een ouder twijfelgevallen.' },
   { id: 'ocr', title: 'Tekstherkenning (OCR)', help: 'De app leest een voorbeeldzin. Lukt het niet? Open de app één keer met internet zodat de leesbestanden geladen worden.' },
   { id: 'ai', title: 'AI-verbinding (gratis controle)', help: 'Controleert de server zonder betaalde vraag. Lukt het niet? Koppel eerst de tablet (AI & privacy › Koppelen met de gsm).' },
+  { id: 'ai-mini', title: 'AI-coach: één kleine betaalde test', help: 'Stuurt één verzonnen rekenvraag (8 + 5) naar de online coach met het goedkoopste model. Kost minder dan € 0,01 en telt mee in het budget. Zet eerst de AI-coach aan.' },
   { id: 'supabase', title: 'Verbinding met de cloud', help: 'Lukt het niet? Controleer het internet of koppel de tablet opnieuw.' },
   { id: 'offline', title: 'Werkt zonder internet', help: 'Open de app één keer met internet. Daarna werkt ze ook offline.' },
   { id: 'sync', title: 'Synchronisatie', help: 'Koppel de tablet en tik op "Nu synchroniseren" in AI & privacy.' },
@@ -110,6 +111,12 @@ export function TestCenter() {
           const { recognize } = await import('../../ocr/ocr');
           const r = await recognize(c, { mode: 'regel' });
           set(id, /kat\s+slaapt/i.test(r.text) ? 'werkt' : 'werkt-niet', `Gelezen: "${r.text.trim()}"`);
+          break;
+        }
+        case 'ai-mini': {
+          const r = await askCoach({ mode: 'uitleg', grade: 2, subject: 'rekenen', exerciseText: 'Reken uit.\n8 + 5 =', childMessage: 'Ik snap het niet.', attempts: 0 });
+          if (r.ok) set(id, 'werkt', `Coach antwoordde (${r.usage.model}, ± € ${r.usage.costEur.toFixed(4).replace('.', ',')}): "${r.reply.say.slice(0, 120)}"`);
+          else set(id, 'werkt-niet', r.message);
           break;
         }
         case 'ai': { const r = await aiServerCheck(); set(id, r.ok ? 'werkt' : 'werkt-niet', r.message); break; }

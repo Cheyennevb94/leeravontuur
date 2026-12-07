@@ -5,7 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const env = (k: string) => Deno.env.get(k) ?? '';
 const ORIGINS = env('ALLOWED_ORIGINS').split(',').map((s) => s.trim()).filter(Boolean);
 const headers = (o: string | null) => ({
-  'Access-Control-Allow-Origin': o && ORIGINS.includes(o) ? o : ORIGINS[0] ?? '',
+  'Access-Control-Allow-Origin': o && (ORIGINS.length === 0 || ORIGINS.includes(o)) ? o : ORIGINS[0] ?? '',
   'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Content-Type': 'application/json'
