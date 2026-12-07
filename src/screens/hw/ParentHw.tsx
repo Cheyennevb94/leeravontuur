@@ -239,8 +239,8 @@ export function CloudLink({ phone }: { phone?: boolean }) {
       <h2 className="display flex items-center gap-2 text-2xl"><Cloud aria-hidden /> {phone ? 'Gezin' : 'Koppelen met de gsm'}</h2>
       {!st.signedIn && !phone && (
         <>
-          <p>Maak op je gsm een gezin aan (Leeravontuur openen → “Ouder op gsm”). Daar krijg je een koppelcode van 8 tekens. Typ die hier.</p>
-          <div className="flex flex-wrap gap-2"><input className={field} value={pairCode} onChange={(e) => setPairCode(e.target.value)} maxLength={8} placeholder="ABCD2345" aria-label="Koppelcode" /><button className="btn" onClick={run(() => pairDevice(pairCode, 'Tablet'))}><Link2 aria-hidden /> Koppel deze tablet</button></div>
+          <p>Maak op je gsm een gezin aan (Leeravontuur openen → “Ouder op gsm”). Daar krijg je een koppelcode van 8 tekens (letters én cijfers). Typ die hier, precies zoals op je gsm. Kleine letters mogen ook.</p>
+          <div className="flex flex-wrap gap-2"><input className={field} type="text" inputMode="text" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} value={pairCode} onChange={(e) => setPairCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} maxLength={8} placeholder="ABCD2345" aria-label="Koppelcode" /><button className="btn" onClick={run(() => pairDevice(pairCode, 'Tablet'))}><Link2 aria-hidden /> Koppel deze tablet</button></div>
         </>
       )}
       {!st.signedIn && phone && (
