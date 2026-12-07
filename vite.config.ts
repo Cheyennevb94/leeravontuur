@@ -11,7 +11,10 @@ const SUPABASE = (process.env.VITE_SUPABASE_URL ?? '').trim();
 if (SUPABASE && !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(SUPABASE) && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(SUPABASE)) {
   throw new Error('VITE_SUPABASE_URL moet https://<project>.supabase.co zijn');
 }
-const CONNECT = ["'self'", ...(SUPABASE ? [SUPABASE, SUPABASE.replace(/^http/, 'ws')] : [])].join(' ');
+// 4.1: Whisper-spraakmodel wordt één keer van Hugging Face gedownload (enkel het
+// model; de stem van het kind gaat nooit naar buiten). HF stuurt door naar *.hf.co.
+const HF = ['https://huggingface.co', 'https://*.huggingface.co', 'https://*.hf.co'];
+const CONNECT = ["'self'", ...(SUPABASE ? [SUPABASE, SUPABASE.replace(/^http/, 'ws')] : []), ...HF].join(' ');
 const CSP = `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; connect-src ${CONNECT}; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'`;
 
 export default defineConfig({

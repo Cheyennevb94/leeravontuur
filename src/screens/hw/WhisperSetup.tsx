@@ -14,8 +14,12 @@ export function WhisperSetup() {
       await loadWhisper(setPct);
       setWhisperEnabled(true); setOn(true);
       setMsg('Klaar. Je kind kan nu praten met de microfoonknop. De stem blijft op de tablet.');
-    } catch {
-      setMsg('Downloaden lukte niet. Controleer de wifi en probeer opnieuw.');
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      const hint = /fetch|network|Failed|Load failed|CSP|security/i.test(why) ? 'Het model kon niet opgehaald worden.'
+        : /memory|Memory|allocation|RangeError/i.test(why) ? 'De tablet heeft te weinig geheugen vrij. Sluit andere apps en probeer opnieuw.'
+        : 'Er ging iets mis bij het laden.';
+      setMsg(`Downloaden lukte niet. ${hint} (Technische melding: ${why.slice(0, 160)})`);
     } finally { setPct(null); }
   };
   return (
