@@ -25,6 +25,16 @@ test('kinderscherm: alle tegels van 4.1', async ({ page }) => {
   await expect(page.locator('body')).toContainText(/Rekenen|rekenen/);
 });
 
+test('islamitische inhoud staat standaard uit; enkel de ouder zet het aan', async ({ page }) => {
+  await page.goto('/');
+  await createProfile(page, 'Mila', 2, { firstTime: true, arabic: false });
+  const nav = page.getByRole('navigation', { name: 'Leren en spelen' });
+  await expect(nav.getByRole('button', { name: 'Rekenen' })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Arabisch en Koran' })).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Mijn spelletjes' }).click();
+  await expect(page.getByRole('button', { name: /Arabische/ })).toHaveCount(0);
+});
+
 test('AI-beheer: drie standen, gebalanceerd standaard, budgetknoppen, geen cloudverkeer', async ({ page }) => {
   const external: string[] = [];
   page.on('request', (r) => { const u = new URL(r.url()); if (u.hostname !== 'localhost') external.push(u.hostname); });

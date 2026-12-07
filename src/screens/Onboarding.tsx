@@ -31,13 +31,13 @@ export function Onboarding() {
   const [emoji, setEmoji] = useState('🦊');
   const [colors, setColors] = useState<string[]>([]);
   const [themes, setThemes] = useState<ThemeId[]>([]);
-  const [arabicEnabled, setArabicEnabled] = useState(true);
+  const [arabicEnabled, setArabicEnabled] = useState(false);
   const [arabicLevel, setArabicLevel] = useState(0);
   const [quiz, setQuiz] = useState<{ i: number; score: number } | null>(null);
 
   if (!gateOk) return <ParentGate title="Nieuw profiel: eerst de ouder" onBack={() => go({ name: 'pick' })} onOk={() => { setGateOk(true); setParentUnlocked(true); }} />;
 
-  const steps = ['Naam', 'Leeftijd en leerjaar', 'Avatar', 'Kleuren en werelden', 'Arabisch'];
+  const steps = ['Naam', 'Leeftijd en leerjaar', 'Avatar', 'Kleuren en werelden', 'Arabisch en islam'];
   const canNext = step === 0 ? name.trim().length >= 1 && name.trim().length <= 20 : step === 3 ? themes.length >= 1 : true;
 
   async function finish() {
@@ -142,11 +142,11 @@ export function Onboarding() {
           )}
           {step === 4 && (
             <div className="grid gap-4">
-              <h2 className="text-2xl font-bold">Arabisch</h2>
-              <p>Arabisch heeft een eigen niveau, los van het leerjaar.</p>
+              <h2 className="text-2xl font-bold">Arabisch en islamitische inhoud</h2>
+              <p>Niet elk gezin wil dit. Het staat daarom standaard <strong>uit</strong>. Zet het enkel aan als het bij jullie gezin past. Je kan dit later altijd wijzigen bij <strong>Voor ouders › Profiel</strong>.</p>
               <label className="flex items-center gap-3 text-lg">
                 <input type="checkbox" className="h-7 w-7" checked={arabicEnabled} onChange={(e) => setArabicEnabled(e.target.checked)} />
-                Arabisch en Koranvoorbereiding tonen
+                Arabisch en islamitische inhoud tonen (Arabische letters, Koranvoorbereiding, soera’s, verhalen en waarden)
               </label>
               {arabicEnabled && (
                 <>

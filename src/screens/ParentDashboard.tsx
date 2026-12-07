@@ -320,7 +320,8 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
           </select>
           <span className="text-sm">Het kind kan dit bij elke les zelf aanpassen.</span>
         </label>
-        <label className="flex items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={p.arabicEnabled} onChange={(e) => setP({ ...p, arabicEnabled: e.target.checked })} /> Arabisch tonen</label>
+        <label className="flex items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={p.arabicEnabled} onChange={(e) => setP({ ...p, arabicEnabled: e.target.checked })} /> Arabisch en islamitische inhoud tonen</label>
+        <p className="-mt-1 text-sm">Arabische letters, Koranvoorbereiding, soera’s, verhalen en waarden. Staat dit uit, dan ziet je kind er niets van (geen tegel, lessen, spelletjes of opdrachten). De voortgang blijft bewaard voor als je het later weer aanzet. Enkel ouders kunnen dit wijzigen.</p>
         <label className="grid gap-1"><span className="font-bold">Arabisch niveau</span>
           <select className="option" value={p.arabicLevel} onChange={(e) => setP({ ...p, arabicLevel: Number(e.target.value) })}>{ARABIC_LEVELS.map((l) => <option key={l.level} value={l.level}>Niveau {l.level + 1}: {l.title}</option>)}</select>
         </label>
