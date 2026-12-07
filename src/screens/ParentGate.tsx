@@ -67,6 +67,7 @@ export function ParentGate({ onOk, onBack, title = 'Voor ouders' }: { onOk: () =
       <Page>
         <form onSubmit={submit} className="card mx-auto grid max-w-md gap-4">
           <p className="text-lg">{hasPin ? 'Geef de ouderpincode in.' : 'Kies een ouderpincode van 4 tot 6 cijfers. Je hebt ze nodig voor profielen, beloningen en het ouderdashboard.'}</p>
+          {!hasPin && <p className="rounded-xl bg-amber-100 p-3 text-base text-amber-950" role="note"><strong>Let op:</strong> dit is <strong>niet</strong> de koppelcode van je gsm. Verzin hier zelf een nieuwe pincode (bijvoorbeeld 4 cijfers die je onthoudt). De koppelcode van je gsm typ je daarna in bij <strong>Ai &amp; privacy › Koppelen met de gsm</strong>.</p>}
           <label className="grid gap-1">
             <span className="font-bold">Pincode</span>
             <input className="option text-center tracking-[.5em]" type="password" inputMode="numeric" autoComplete={hasPin ? 'current-password' : 'new-password'} maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} required />
