@@ -265,10 +265,13 @@ export function DictationRun({ listId, mode, support, method, order }: { listId:
 
   const sayCurrent = (slow = false) => {
     if (!w) return;
-    const rate = slow ? Math.max(0.5, settings.speechRate - 0.25) : settings.speechRate;
+    // Dicteewoorden altijd rustig en met een korte stilte tussen woord en zin, zodat elk woord duidelijk klinkt.
+    const base = Math.min(settings.speechRate, 0.8);
+    const rate = slow ? Math.max(0.5, base - 0.2) : base;
+    const gapMs = slow ? 1200 : 800;
     if (mode === 'volledige-zinnen' && w.sentence) speaker.speak([w.sentence], { rate });
-    else if (mode === 'zinnen-met-woord' && w.sentence) speaker.speak([w.text + '.', w.sentence, w.text + '.'], { rate });
-    else speaker.speak([w.text + '.', w.text + '.'], { rate });
+    else if (mode === 'zinnen-met-woord' && w.sentence) speaker.speak([w.text + '.', w.sentence, w.text + '.'], { rate, gapMs });
+    else speaker.speak([w.text + '.', w.text + '.'], { rate, gapMs });
   };
   useEffect(() => { if (phase === 'bezig' && w) setTimeout(() => sayCurrent(), 300); }, [i, w?.id, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 

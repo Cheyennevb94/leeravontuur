@@ -11,3 +11,4 @@ public/pdf.worker.min.mjs
 .env.*
 supabase/.temp/
 tests/ocr/.cache/
+public/ort/

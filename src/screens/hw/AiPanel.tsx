@@ -7,7 +7,7 @@ import { AI_MODE_INFO, BUDGET_PRESETS, budgetStatus, eur, groupCost, KIND_LABEL,
 export interface AiValues { aiEnabled: boolean; photosToAi: boolean; onlineSpeech: boolean; aiMode: AiMode; monthlyBudgetEur: number; dailyAiLimit: number }
 const field = 'rounded-xl border-2 p-3 font-normal';
 
-export function AiControls({ v, onChange, readOnly }: { v: AiValues; onChange: (p: Partial<AiValues>) => void; readOnly?: boolean }) {
+export function AiControls({ v, onChange, readOnly, maxBudget }: { v: AiValues; onChange: (p: Partial<AiValues>) => void; readOnly?: boolean; maxBudget?: number | null }) {
   const custom = !BUDGET_PRESETS.includes(v.monthlyBudgetEur as (typeof BUDGET_PRESETS)[number]);
   const [own, setOwn] = useState(custom);
   return (
@@ -32,10 +32,11 @@ export function AiControls({ v, onChange, readOnly }: { v: AiValues; onChange: (
       <div className="grid gap-2">
         <p className="font-bold">Maandbudget</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Maandbudget kiezen">
-          {BUDGET_PRESETS.map((b) => <button type="button" key={b} className={`btn !min-h-11 ${!own && v.monthlyBudgetEur === b ? '' : 'btn-soft'}`} aria-pressed={!own && v.monthlyBudgetEur === b} onClick={() => { setOwn(false); onChange({ monthlyBudgetEur: b }); }}>€ {b}</button>)}
+          {BUDGET_PRESETS.map((b) => <button type="button" key={b} className={`btn !min-h-11 ${!own && v.monthlyBudgetEur === b ? '' : 'btn-soft'}`} disabled={maxBudget != null && b > maxBudget} aria-pressed={!own && v.monthlyBudgetEur === b} onClick={() => { setOwn(false); onChange({ monthlyBudgetEur: b }); }}>€ {b}</button>)}
           <button type="button" className={`btn !min-h-11 ${own ? '' : 'btn-soft'}`} aria-pressed={own} onClick={() => setOwn(true)}>Eigen bedrag</button>
         </div>
-        {own && <label className="grid gap-1 font-bold">Eigen bedrag (euro, max. 100)<input type="number" min={0} max={100} step={0.5} className={field} value={v.monthlyBudgetEur} onChange={(e) => onChange({ monthlyBudgetEur: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></label>}
+        {own && <label className="grid gap-1 font-bold">Eigen bedrag (euro, max. 100)<input type="number" min={0} max={100} step={0.5} className={field} value={v.monthlyBudgetEur} onChange={(e) => onChange({ monthlyBudgetEur: Math.max(0, Math.min(maxBudget ?? 100, Number(e.target.value) || 0)) })} /></label>}
+        {maxBudget != null && <p className="rounded-xl bg-soft p-2 text-sm">De server laat nooit meer toe dan <b>€ {maxBudget.toFixed(2).replace('.', ',')}</b> per maand, ook als hier meer staat.</p>}
         <label className="grid gap-1 font-bold">Maximum online vragen per dag<input type="number" min={0} max={200} className={field} value={v.dailyAiLimit} onChange={(e) => onChange({ dailyAiLimit: Math.max(0, Math.min(200, Math.round(Number(e.target.value) || 0))) })} /></label>
         <p className="text-sm">Voorstel: € 5 per maand en gebalanceerd. De server controleert het budget vóór elke vraag en houdt ook rekening met vragen die tegelijk binnenkomen. Je kind kan dit niet omzeilen.</p>
       </div>

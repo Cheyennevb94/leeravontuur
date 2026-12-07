@@ -22,4 +22,8 @@ for (const lang of ['nld', 'ara']) {
 }
 const pdf = dirname(require.resolve('pdfjs-dist/package.json'));
 cpSync(join(pdf, 'build', 'pdf.worker.min.mjs'), join(root, 'public', 'pdf.worker.min.mjs'));
-console.log('OCR- en PDF-bestanden klaar in public/');
+// Rekenkern voor lokale Whisper (spraakherkenning op de tablet), van de eigen website i.p.v. een CDN.
+const ort = join(root, 'node_modules', 'onnxruntime-web');
+mkdirSync(join(root, 'public', 'ort'), { recursive: true });
+for (const f of ['ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm']) cpSync(join(ort, 'dist', f), join(root, 'public', 'ort', f));
+console.log('OCR-, PDF- en Whisper-bestanden klaar in public/');

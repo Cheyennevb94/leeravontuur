@@ -54,10 +54,10 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,woff}'],
         // OCR (±16 MB) en PDF-lezer niet vooraf laden; wel bewaren na eerste gebruik,
         // zodat scannen en het dictee daarna ook offline werken.
-        globIgnores: ['ocr/**', 'pdf.worker.min.mjs'],
+        globIgnores: ['ocr/**', 'ort/**', 'pdf.worker.min.mjs'],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/ocr/') || url.pathname === '/pdf.worker.min.mjs',
+            urlPattern: ({ url }) => url.pathname.startsWith('/ocr/') || url.pathname.startsWith('/ort/') || url.pathname === '/pdf.worker.min.mjs',
             handler: 'CacheFirst',
             options: { cacheName: 'ocr-pdf', expiration: { maxEntries: 20 } }
           }

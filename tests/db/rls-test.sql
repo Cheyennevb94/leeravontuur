@@ -90,6 +90,23 @@ select public.reserve_ai_call(:'fam_a', null, 'uitleg', 'x', 0); -- moet 'geen-t
 reset role;
 do $$ begin if (select count(*) from public.ai_usage) <> 2 then raise exception 'FOUT: AI uit maar toch gereserveerd'; end if; end $$;
 
+-- 4.1: bovengrens eigenaar (5 euro) wint van een hoger gezinsbudget
+update public.families set ai_enabled = true, monthly_budget_eur = 20 where id = :'fam_a';
+set role service_role;
+\set ON_ERROR_STOP off
+select public.reserve_ai_call(:'fam_a', null, 'uitleg', 'x', 5.5); -- moet 'budget-op' geven
+\set ON_ERROR_STOP on
+reset role;
+do $$ begin if (select count(*) from public.ai_usage) <> 2 then raise exception 'FOUT: bovengrens 5 euro niet afgedwongen'; end if; end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+\set ON_ERROR_STOP off
+update public.app_limits set max_monthly_eur = 100;
+\set ON_ERROR_STOP on
+reset role;
+do $$ begin if (select max_monthly_eur from public.app_limits) <> 5 then raise exception 'FOUT: ouder wijzigde bovengrens'; end if; end $$;
+update public.families set ai_enabled = false where id = :'fam_a';
+
 -- 4.1: ledger idempotent en per gezin
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);

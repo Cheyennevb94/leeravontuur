@@ -80,6 +80,12 @@ export async function familySettings() {
   const { data } = await sb.from('families').select('*').maybeSingle();
   return data as null | FamilyCloud;
 }
+/** Bovengrens die de eigenaar server-side instelde (tabel app_limits). */
+export async function ownerBudgetCap(): Promise<number | null> {
+  const sb = await supabase();
+  const { data } = await sb.from('app_limits').select('max_monthly_eur').maybeSingle();
+  return data ? Number(data.max_monthly_eur) : null;
+}
 export interface FamilyCloud { id: string; ai_enabled: boolean; ai_consent_at: string | null; photos_to_ai: boolean; monthly_budget_eur: number; daily_ai_limit: number; ai_mode: AiMode; online_speech: boolean }
 export async function saveFamilySettings(id: string, s: Omit<FamilyCloud, 'id' | 'ai_consent_at'> & { ai_consent_at?: string | null }) {
   const sb = await supabase();

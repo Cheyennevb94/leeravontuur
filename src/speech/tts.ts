@@ -38,6 +38,8 @@ class Speaker {
   private listeners = new Set<Listener>();
   private opts = { lang: 'nl-BE', rate: 0.85, voiceURI: undefined as string | undefined };
   private token = 0;
+  /** Instellingen voor alleen de huidige beurt (bv. trager dicteewoord); blijven niet hangen. */
+  private once: { lang?: string; rate?: number; gapMs: number } = { gapMs: 0 };
 
   get supported() {
     return typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -65,17 +67,17 @@ class Speaker {
   }
 
   /** Begint opnieuw met deze tekst en onderbreekt wat er bezig was. */
-  speak(text: string | string[], o: Partial<{ lang: string; rate: number }> = {}): boolean {
+  speak(text: string | string[], o: Partial<{ lang: string; rate: number; gapMs: number }> = {}): boolean {
     if (!this.supported) return false;
-    if (o.lang || o.rate) this.configure(o);
     this.stop();
+    this.once = { lang: o.lang, rate: o.rate, gapMs: Math.max(0, Math.min(3000, o.gapMs ?? 0)) };
     this.sentences = Array.isArray(text) ? text : splitSentences(text);
     this.index = 0;
     this.playFrom(0);
     return true;
   }
   /** Spreekt één zin of woord, bv. een dicteewoord (ook bij gepauzeerde uitleg). */
-  say(text: string, o: Partial<{ lang: string; rate: number }> = {}) {
+  say(text: string, o: Partial<{ lang: string; rate: number; gapMs: number }> = {}) {
     return this.speak([text], o);
   }
   private playFrom(i: number) {
@@ -88,14 +90,16 @@ class Speaker {
       return;
     }
     const u = new SpeechSynthesisUtterance(this.sentences[i]);
-    const lang = /[؀-ۿ]/.test(this.sentences[i]) ? 'ar' : this.opts.lang;
+    const lang = /[؀-ۿ]/.test(this.sentences[i]) ? 'ar' : this.once.lang ?? this.opts.lang;
     u.lang = lang === 'ar' ? 'ar-SA' : lang;
-    u.rate = this.opts.rate;
+    u.rate = this.once.rate ?? this.opts.rate;
     const v = pickVoice(u.lang, synth.getVoices(), lang === 'ar' ? undefined : this.opts.voiceURI);
     if (v) u.voice = v;
     u.onend = () => {
       if (my !== this.token || this.state === 'gepauzeerd') return;
-      this.playFrom(i + 1);
+      const gap = this.once.gapMs;
+      if (gap && i + 1 < this.sentences.length) setTimeout(() => { if (my === this.token && this.state === 'spreekt') this.playFrom(i + 1); }, gap);
+      else this.playFrom(i + 1);
     };
     u.onerror = () => {
       if (my !== this.token) return;

@@ -128,3 +128,15 @@ test('persoonlijke herhaling: enkel bevestigde fouten van deze lijst; herinnerin
   await page.getByRole('button', { name: /Bewaar/ }).click();
   await expect(page.getByText(/Morgen is het dictee/)).toBeVisible();
 });
+
+test('Whisper: ouder ziet uitleg, mislukte download geeft duidelijke melding, staat standaard uit', async ({ page }) => {
+  await page.route(/huggingface\.co/, (r) => r.abort());
+  await page.goto('/');
+  await createProfile(page, 'Jonas', 2, { firstTime: true });
+  await toParent(page);
+  await page.getByRole('tab', { name: 'Ai & privacy' }).click();
+  await expect(page.getByText(/Spraakherkenning op de tablet zelf \(Whisper\)/)).toBeVisible();
+  await page.getByRole('button', { name: 'Downloaden en aanzetten' }).click();
+  await expect(page.getByText(/Downloaden lukte niet/)).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => localStorage.getItem('leeravontuur-whisper'))).toBeNull();
+});

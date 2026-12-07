@@ -12,11 +12,24 @@ alter table public.ai_usage
   add column status text not null default 'afgerond' check (status in ('gereserveerd', 'afgerond', 'mislukt')),
   add column estimated_eur numeric(10,5) not null default 0;
 
+-- Harde bovengrens van de eigenaar (server-side, niet aanpasbaar door ouder of toestel).
+-- Eigenaar koos op 7 december 2026: maximaal 5 euro per maand.
+create table public.app_limits (
+  id boolean primary key default true check (id),
+  max_monthly_eur numeric(6,2) not null default 5 check (max_monthly_eur >= 0 and max_monthly_eur <= 100)
+);
+insert into public.app_limits default values;
+alter table public.app_limits enable row level security;
+revoke all on public.app_limits from public, anon, authenticated;
+create policy al_select on public.app_limits for select to authenticated using (true);
+grant select on public.app_limits to authenticated;
+update public.families set monthly_budget_eur = least(monthly_budget_eur, 5);
+
 -- Reserveert budget atomisch (slot per gezin): gelijktijdige aanvragen kunnen
 -- het budget niet samen overschrijden. Enkel de server (service role) roept dit aan.
 create or replace function public.reserve_ai_call(fid uuid, child text, kind text, model text, est numeric)
 returns bigint language plpgsql security definer set search_path = '' as $$
-declare fam public.families%rowtype; spent numeric; today int; minute int; rid bigint;
+declare fam public.families%rowtype; spent numeric; today int; minute int; rid bigint; cap numeric;
 begin
   perform pg_advisory_xact_lock(hashtextextended(fid::text, 0));
   select * into fam from public.families where id = fid;
@@ -30,7 +43,8 @@ begin
   select count(*) into minute from public.ai_usage where family_id = fid and at >= now() - interval '1 minute';
   if minute >= 8 then raise exception 'limiet-minuut'; end if;
   if today >= fam.daily_ai_limit then raise exception 'limiet-dag'; end if;
-  if spent + est > fam.monthly_budget_eur then raise exception 'budget-op'; end if;
+  select coalesce((select max_monthly_eur from public.app_limits limit 1), 5) into cap;
+  if spent + est > least(fam.monthly_budget_eur, cap) then raise exception 'budget-op'; end if;
   insert into public.ai_usage(family_id, child_id, kind, model, input_tokens, output_tokens, cost_eur, estimated_eur, status)
     values (fid, left(child, 80), left(kind, 40), left(model, 60), 0, 0, 0, est, 'gereserveerd') returning id into rid;
   return rid;

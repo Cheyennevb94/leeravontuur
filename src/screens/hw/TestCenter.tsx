@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, CircleDashed, XCircle } from 'lucide-react';
 import { WritingPad, type WritingPadHandle } from '../../dictation/WritingPad';
 import { aiServerCheck, cloudConfigured, cloudStatus } from '../../ai/cloud';
+import { listenWhisper, whisperEnabled } from '../../speech/whisper';
 
 type Status = 'werkt' | 'werkt-niet' | 'te-testen';
 interface Result { status: Status; note?: string; at?: string }
@@ -20,6 +21,7 @@ const TESTS: { id: string; title: string; help: string }[] = [
   { id: 'stem-nl', title: 'Nederlandse stem', help: 'Niets gehoord of een Engelse stem? Instellingen › Algemeen beheer › Tekst-naar-spraak › Voorkeursengine (Google) › taal Nederlands (België) en download de stem.' },
   { id: 'stem-be', title: 'Vlaamse stem (nl-BE)', help: 'Geen Vlaamse stem? Installeer in Google Spraakservices de taal "Nederlands (België)". Een Nederlandse stem werkt ook.' },
   { id: 'stem-ar', title: 'Arabische stem (enkel letters)', help: 'Installeer in Google Spraakservices de taal Arabisch. Wordt nooit gebruikt voor Koranrecitatie.' },
+  { id: 'whisper', title: 'Spraakherkenning op de tablet (Whisper)', help: 'Zet eerst Whisper aan bij AI & privacy. Tik op "Test", zeg 5 seconden lang "Hoeveel is acht plus vijf" en kijk of de tekst klopt.' },
   { id: 'spen', title: 'S Pen', help: 'Schrijf met de S Pen op het bord. Wordt de pen niet herkend? Controleer of de S Pen aan staat (Instellingen › Geavanceerde functies › S Pen).' },
   { id: 'touch', title: 'Touchscreen', help: 'Schrijf met je vinger op het bord.' },
   { id: 'handschrift', title: 'Handschriftherkenning', help: 'Schrijf "kat" op het bord en tik op "Lees". De tablet leest handschrift niet altijd goed; daarom keurt een ouder twijfelgevallen.' },
@@ -52,6 +54,14 @@ export function TestCenter() {
       switch (id) {
         case 'camera': cam.current?.click(); break;
         case 'upload': gal.current?.click(); break;
+        case 'whisper': {
+          if (!whisperEnabled()) { set(id, 'te-testen', 'Whisper staat nog uit (AI & privacy).'); break; }
+          const l = listenWhisper({ maxMs: 5000 });
+          if (!l) { set(id, 'werkt-niet', 'Deze browser kan het niet.'); break; }
+          const r = await l.result;
+          set(id, 'te-testen', r ? `Herkend: "${r.text}". Klopt dit? Tik Ja of Nee.` : 'Niets herkend. Probeer opnieuw, wat luider.');
+          break;
+        }
         case 'microfoon': {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           const ctx = new AudioContext();
@@ -130,7 +140,7 @@ export function TestCenter() {
     }
   }
 
-  const needsConfirm = new Set(['luidspreker', 'stem-nl', 'stem-be', 'stem-ar', 'handschrift']);
+  const needsConfirm = new Set(['luidspreker', 'stem-nl', 'stem-be', 'stem-ar', 'handschrift', 'whisper']);
   const icon = (s?: Status) => (s === 'werkt' ? <CheckCircle2 aria-hidden className="text-green-700" /> : s === 'werkt-niet' ? <XCircle aria-hidden className="text-red-700" /> : <CircleDashed aria-hidden />);
   const label = (s?: Status) => (s === 'werkt' ? 'Werkt' : s === 'werkt-niet' ? 'Werkt niet' : 'Nog te testen');
   const done = TESTS.filter((t) => res[t.id]?.status === 'werkt').length;

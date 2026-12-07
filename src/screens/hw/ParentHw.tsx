@@ -10,9 +10,10 @@ import { useHwSettings } from '../../homework/useHwSettings';
 import type { DictationResult, HwSubject, PlannedTest, WordList } from '../../homework/types';
 import { DictationCheck } from './Dictation';
 import { isOpen } from '../../dictation/judge';
-import { cloudConfigured, cloudStatus, cloudUsageRows, createPairingCode, deleteCloudAccount, familySettings, pairDevice, parentSendCode, parentVerifyCode, saveFamilySettings, signOut, type CloudStatus, type FamilyCloud } from '../../ai/cloud';
+import { cloudConfigured, cloudStatus, cloudUsageRows, ownerBudgetCap, createPairingCode, deleteCloudAccount, familySettings, pairDevice, parentSendCode, parentVerifyCode, saveFamilySettings, signOut, type CloudStatus, type FamilyCloud } from '../../ai/cloud';
 import { syncTablet, remoteChildren } from '../../sync/sync';
 import { AiControls, CostOverview, type AiValues } from './AiPanel';
+import { WhisperSetup } from './WhisperSetup';
 import type { UsageRow } from '../../ai/budget';
 import { useApp } from '../../app/AppContext';
 import { uid } from '../../domain/rng';
@@ -201,6 +202,7 @@ export function AiPrivacyAdmin() {
         <label className="grid gap-1 font-bold">Voorleessnelheid ({Math.round(settings.speechRate * 100)}%)<input type="range" min={0.5} max={1.3} step={0.05} value={settings.speechRate} onChange={(e) => save({ speechRate: Number(e.target.value) })} /></label>
         <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 size-6" checked={settings.conversationMode} onChange={(e) => save({ conversationMode: e.target.checked })} />
           <span><b>Gespreksmodus.</b> Na het voorlezen gaat de microfoon één keer kort open (max. 15 seconden) zodat je kind kan antwoorden. Nooit continu. Standaard uit: je kind duwt zelf op de microfoonknop.</span></label>
+        <WhisperSetup />
         {msg && <p role="status">{msg}</p>}
       </section>
       <CloudLink />
@@ -284,7 +286,8 @@ function FamilyCloudSettings({ fam, onSaved }: { fam: FamilyCloud; onSaved: () =
   const [msg, setMsg] = useState('');
   const [rows, setRows] = useState<UsageRow[]>([]);
   const [kids, setKids] = useState<{ id: string; display_name: string }[]>([]);
-  useEffect(() => { cloudUsageRows().then(setRows).catch(() => undefined); remoteChildren().then(setKids).catch(() => undefined); }, []);
+  const [cap, setCap] = useState<number | null>(null);
+  useEffect(() => { cloudUsageRows().then(setRows).catch(() => undefined); remoteChildren().then(setKids).catch(() => undefined); ownerBudgetCap().then(setCap).catch(() => undefined); }, []);
   const v: AiValues = { aiEnabled: f.ai_enabled, photosToAi: f.photos_to_ai, onlineSpeech: f.online_speech, aiMode: f.ai_mode, monthlyBudgetEur: Number(f.monthly_budget_eur), dailyAiLimit: f.daily_ai_limit };
   const change = (p: Partial<AiValues>) => setF((x) => ({ ...x,
     ...(p.aiEnabled !== undefined ? { ai_enabled: p.aiEnabled } : {}), ...(p.photosToAi !== undefined ? { photos_to_ai: p.photosToAi } : {}),
@@ -294,11 +297,11 @@ function FamilyCloudSettings({ fam, onSaved }: { fam: FamilyCloud; onSaved: () =
     <div className="grid gap-3">
       <div className="grid gap-3 rounded-xl border-2 p-3">
         <h3 className="font-bold">AI-beheer voor het hele gezin (geldt op alle tablets)</h3>
-        <AiControls v={v} onChange={change} />
+        <AiControls v={v} onChange={change} maxBudget={cap} />
         <button className="btn justify-self-start" onClick={async () => { try { await saveFamilySettings(f.id, f); setMsg('Bewaard. De tablet neemt dit over bij de volgende synchronisatie.'); onSaved(); } catch (e) { setMsg((e as Error).message); } }}>Bewaren</button>
         {msg && <p role="status">{msg}</p>}
       </div>
-      <CostOverview rows={rows} budget={Number(f.monthly_budget_eur)} childName={(id) => kids.find((k) => k.id === id)?.display_name ?? 'Onbekend profiel'} />
+      <CostOverview rows={rows} budget={Math.min(Number(f.monthly_budget_eur), cap ?? Infinity)} childName={(id) => kids.find((k) => k.id === id)?.display_name ?? 'Onbekend profiel'} />
     </div>
   );
 }
