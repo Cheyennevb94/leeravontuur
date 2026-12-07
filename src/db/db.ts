@@ -10,6 +10,7 @@ import type {
   ReviewedContent,
   MediaItem
 } from '../domain/types';
+import type { AiUsage, CoachSession, DictationResult, Homework, PlannedTest, ReadingSession, ScanPage, SpellingItem, WordList } from '../homework/types';
 
 export interface Unlock {
   id: string; // `${childId}:${itemId}`
@@ -31,6 +32,16 @@ export interface LeerDB extends DBSchema {
   content: { key: string; value: ReviewedContent; indexes: { byStatus: string } };
   media: { key: string; value: MediaItem };
   meta: { key: string; value: { key: string; value: unknown } };
+  // v3 (4.0): huiswerk, dictee, spelling, lezen, toetsen, AI-gebruik
+  scans: { key: string; value: ScanPage; indexes: { byChild: string; byExpiry: string } };
+  homework: { key: string; value: Homework; indexes: { byChild: string } };
+  wordLists: { key: string; value: WordList; indexes: { byChild: string } };
+  dictations: { key: string; value: DictationResult; indexes: { byChild: string } };
+  spelling: { key: string; value: SpellingItem; indexes: { byChild: string } };
+  reading: { key: string; value: ReadingSession; indexes: { byChild: string } };
+  tests: { key: string; value: PlannedTest; indexes: { byChild: string } };
+  coach: { key: string; value: CoachSession; indexes: { byChild: string } };
+  aiUsage: { key: string; value: AiUsage; indexes: { byChild: string } };
 }
 
 export const DB_NAME = 'mijn-leeravontuur';
@@ -39,7 +50,7 @@ export const DB_NAME = 'mijn-leeravontuur';
  * `upgrade` hieronder; bestaande stappen worden nooit aangepast zodat
  * bestaande gebruikersgegevens behouden blijven.
  */
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 let dbPromise: Promise<IDBPDatabase<LeerDB>> | null = null;
 
@@ -63,7 +74,16 @@ export function getDB(): Promise<IDBPDatabase<LeerDB>> {
           c.createIndex('byStatus', 'status');
           db.createObjectStore('media', { keyPath: 'id' });
         }
-        // Volgende versies: `if (oldVersion < 3) { ... }`
+        // v2 -> v3 (4.0): huiswerkcoach, dictee, spellingtrainer, leescoach
+        if (oldVersion < 3) {
+          for (const name of HW_STORES) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const st = db.createObjectStore(name, { keyPath: 'id' }) as any;
+            st.createIndex('byChild', 'childId');
+            if (name === 'scans') st.createIndex('byExpiry', 'expiresAt');
+          }
+        }
+        // Volgende versies: `if (oldVersion < 4) { ... }`
       }
     });
   }
@@ -84,3 +104,9 @@ export async function resetDBForTests(): Promise<void> {
 
 export const CHILD_STORES = ['attempts', 'results', 'ledger', 'requests', 'review', 'unlocks'] as const;
 export type ChildStore = (typeof CHILD_STORES)[number];
+
+/** Stores van 4.0 met kindgegevens (per kind, index byChild). */
+export const HW_STORES = ['scans', 'homework', 'wordLists', 'dictations', 'spelling', 'reading', 'tests', 'coach', 'aiUsage'] as const;
+export type HwStore = (typeof HW_STORES)[number];
+/** Deze gaan mee in een back-up (foto's/scans nooit). */
+export const HW_BACKUP_STORES = ['homework', 'wordLists', 'dictations', 'spelling', 'reading', 'tests', 'coach', 'aiUsage'] as const;

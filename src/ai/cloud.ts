@@ -1,0 +1,122 @@
+// Verbinding met de eigen Supabase-backend (optioneel). Enkel actief als de
+// app gebouwd is met VITE_SUPABASE_URL en VITE_SUPABASE_ANON_KEY (publieke
+// sleutel; de geheime sleutels staan enkel op de server).
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { CoachError, CoachRequest, CoachResponse } from '../../supabase/functions/_shared/contract.ts';
+import { logAiUsage } from '../homework/hwRepo';
+
+const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
+const KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
+
+export const cloudConfigured = () => !!URL_ && !!KEY;
+
+let client: Promise<SupabaseClient> | null = null;
+export function supabase(): Promise<SupabaseClient> {
+  if (!cloudConfigured()) return Promise.reject(new Error('Geen cloud ingesteld'));
+  if (!client) client = import('@supabase/supabase-js').then(({ createClient }) => createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'leeravontuur-auth' } }));
+  return client;
+}
+
+export interface CloudStatus {
+  configured: boolean;
+  signedIn: boolean;
+  anonymous: boolean;
+  familyId: string | null;
+  role: 'ouder' | 'toestel' | null;
+}
+
+export async function cloudStatus(): Promise<CloudStatus> {
+  const base: CloudStatus = { configured: cloudConfigured(), signedIn: false, anonymous: false, familyId: null, role: null };
+  if (!base.configured) return base;
+  try {
+    const sb = await supabase();
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return base;
+    const { data: m } = await sb.from('family_members').select('family_id, role').eq('user_id', data.session.user.id).maybeSingle();
+    return { ...base, signedIn: true, anonymous: !!data.session.user.is_anonymous, familyId: (m?.family_id as string) ?? null, role: (m?.role as CloudStatus['role']) ?? null };
+  } catch {
+    return base;
+  }
+}
+
+/** Ouder: aanmelden met e-mail (eenmalige code of link, geen wachtwoord). */
+export async function parentSendCode(email: string) {
+  const sb = await supabase();
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) throw new Error('Kon de code niet sturen. Controleer het e-mailadres.');
+}
+export async function parentVerifyCode(email: string, token: string) {
+  const sb = await supabase();
+  const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) throw new Error('De code klopt niet of is verlopen.');
+  const { error: e2 } = await sb.rpc('create_family');
+  if (e2) throw new Error('Kon het gezin niet aanmaken.');
+}
+export async function createPairingCode(): Promise<string> {
+  const sb = await supabase();
+  const { data, error } = await sb.rpc('create_pairing_code');
+  if (error) throw new Error('Kon geen koppelcode maken.');
+  return data as string;
+}
+/** Tablet: anonieme login + koppelcode van de ouder. */
+export async function pairDevice(code: string, label: string) {
+  const sb = await supabase();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) {
+    const { error } = await sb.auth.signInAnonymously();
+    if (error) throw new Error('Aanmelden lukte niet. Is er internet?');
+  }
+  const { error } = await sb.rpc('redeem_pairing_code', { code: code.trim().toUpperCase(), label: label.slice(0, 40) });
+  if (error) throw new Error('Deze code is ongeldig of verlopen. Vraag een nieuwe code op de gsm.');
+}
+export async function signOut() {
+  const sb = await supabase();
+  await sb.auth.signOut();
+}
+
+export async function familySettings() {
+  const sb = await supabase();
+  const { data } = await sb.from('families').select('*').maybeSingle();
+  return data as null | { id: string; ai_enabled: boolean; ai_consent_at: string | null; photos_to_ai: boolean; monthly_budget_eur: number; daily_ai_limit: number };
+}
+export async function saveFamilySettings(id: string, s: { ai_enabled: boolean; photos_to_ai: boolean; monthly_budget_eur: number; daily_ai_limit: number }) {
+  const sb = await supabase();
+  const { error } = await sb.from('families').update({ ...s, ai_consent_at: s.ai_enabled ? new Date().toISOString() : null }).eq('id', id);
+  if (error) throw new Error('Opslaan lukte niet (enkel een ouder kan dit).');
+}
+export async function cloudUsageThisMonth(): Promise<{ calls: number; costEur: number }> {
+  const sb = await supabase();
+  const now = new Date();
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const { data } = await sb.from('ai_usage').select('cost_eur').gte('at', from);
+  const rows = (data ?? []) as { cost_eur: number }[];
+  return { calls: rows.length, costEur: rows.reduce((s, r) => s + Number(r.cost_eur), 0) };
+}
+export async function deleteCloudAccount() {
+  const sb = await supabase();
+  const { error } = await sb.functions.invoke('account', { body: {} });
+  if (error) throw new Error('Wissen in de cloud lukte niet.');
+  await sb.auth.signOut();
+}
+
+/** Roept de online coach aan. Logt kosten lokaal. Gooit nooit: geeft een fout terug. */
+export async function askCoach(req: CoachRequest, childId?: string): Promise<CoachResponse | CoachError> {
+  if (!cloudConfigured()) return { ok: false, code: 'niet-ingesteld', message: 'De online coach is niet ingesteld. De oefencoach op de tablet helpt je.' };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, code: 'dienst-fout', message: 'Geen internet. De oefencoach op de tablet helpt je.' };
+  try {
+    const sb = await supabase();
+    const { data, error } = await sb.functions.invoke('coach', { body: req });
+    if (error) {
+      // supabase-js geeft bij een foutstatus de body in error.context
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const body = await (error as any).context?.json?.().catch(() => null);
+      if (body && body.ok === false) return body as CoachError;
+      return { ok: false, code: 'dienst-fout', message: 'De online coach is even niet bereikbaar.' };
+    }
+    const res = data as CoachResponse | CoachError;
+    if (res.ok) await logAiUsage({ childId, kind: req.mode, model: res.usage.model, inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens, costEur: res.usage.costEur });
+    return res;
+  } catch {
+    return { ok: false, code: 'dienst-fout', message: 'De online coach is even niet bereikbaar.' };
+  }
+}

@@ -1,0 +1,18 @@
+# Supabase-configuratie voor Mijn Leeravontuur 4.0 (lokaal en bij deploy).
+project_id = "mijn-leeravontuur"
+
+[auth]
+enabled = true
+# Tablets koppelen met een anonieme login + koppelcode van de ouder.
+enable_anonymous_sign_ins = true
+site_url = "http://localhost:4173"
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[functions.coach]
+verify_jwt = true
+
+[functions.account]
+verify_jwt = true

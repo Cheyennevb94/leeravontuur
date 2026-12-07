@@ -72,3 +72,8 @@ Baghdadi-opbouw: letters (3 niveaus) → fatha → kasra → damma → samen →
 | Letteropnames | bestandstype en grootte | opname door leerkracht, goedkeuren in de app |
 
 Uniciteit (3.0-meting): leerjaar 2 had ±680 en leerjaar 3 ±800 verschillende vraagstellingen op 1.248 vragen; de rest zijn bewuste herhalingen (gespreide herhaling) met andere afleiders. Meer handgeschreven inhoud verhoogt dit.
+
+## 4.0: woordenlijsten en spellingregels
+- `src/spelling/builtinLists.ts`: 9 eigen oefenlijsten (2de lj.: korte/lange klanken, ei-ij, au-ou, verkleinwoorden; 3de lj.: dubbele medeklinkers, d/t, meervoud, hoofdletters), elk woord met voorbeeldzin. Status: **concept, leerkrachtcontrole nodig**.
+- `src/spelling/spelling.ts`: korte regels per categorie in kindertaal. Status: concept.
+- Rekencoach (`src/coach/localCoach.ts`): strategieën brug over het tiental, splitsen in T en E, terugtellen, maal via 5×, delen via de tafel.

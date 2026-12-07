@@ -1,0 +1,68 @@
+{
+  "gemeten": "2026-12-07T16:59:00.284Z",
+  "opmerking": "Nagemaakte bladen, geen echte foto's en geen echt handschrift.",
+  "resultaten": [
+    {
+      "id": "nl-gedrukt",
+      "lang": "nld",
+      "fotoVervorming": false,
+      "verwacht": "Lees de zin en schrijf het meervoud.\nDe kat slaapt op de bank.\n1. boek\n2. tafel\n3. trein\n4. ijsje",
+      "herkend": "Lees de zin en schrijf het meervoud.\nDe kat slaapt op de bank.\n\n1. boek\n\n2. tafel\n\n3. trein\n\n4. ijsje",
+      "woordenJuist": "21/21",
+      "nauwkeurigheid": 100,
+      "gemiddeldVertrouwen": 95
+    },
+    {
+      "id": "nl-foto",
+      "lang": "nld",
+      "fotoVervorming": true,
+      "verwacht": "Omcirkel het juiste woord.\nDe hond blaft naar de buren.\nIk eet een ei bij het ontbijt.",
+      "herkend": "Omcirkel het juiste woord.\nDe hond blaft naar de buren.\nIk eet een ei bij het ontbijt.",
+      "woordenJuist": "17/17",
+      "nauwkeurigheid": 100,
+      "gemiddeldVertrouwen": 94
+    },
+    {
+      "id": "rekenen",
+      "lang": "nld",
+      "fotoVervorming": false,
+      "verwacht": "Reken uit.\n23 + 45 =\n8 + 5 =\n63 - 21 =\n7 x 6 =\n42 : 6 =",
+      "herkend": "Reken uit.\n23+45=\n8+5=\n63-21=\n7Ix6=\n42:6=",
+      "woordenJuist": "2/22",
+      "sommenJuist": "4/5",
+      "nauwkeurigheid": 9,
+      "gemiddeldVertrouwen": 69
+    },
+    {
+      "id": "rekenen-foto",
+      "lang": "nld",
+      "fotoVervorming": true,
+      "verwacht": "Reken uit.\n34 + 25 =\n13 - 5 =\n9 x 8 =",
+      "herkend": "Reken uit.\n34 +25=\n13-5=\n9x8=",
+      "woordenJuist": "3/14",
+      "sommenJuist": "3/3",
+      "nauwkeurigheid": 21,
+      "gemiddeldVertrouwen": 69
+    },
+    {
+      "id": "arabisch-harakat",
+      "lang": "ara",
+      "fotoVervorming": false,
+      "verwacht": "بَابٌ\nكِتَابٌ\nقَلَمٌ",
+      "herkend": "0\n\nباب\nكَتَابٌ\nفلم",
+      "woordenJuist": "0/3",
+      "nauwkeurigheid": 0,
+      "gemiddeldVertrouwen": 22
+    },
+    {
+      "id": "arabisch-zonder",
+      "lang": "ara",
+      "fotoVervorming": false,
+      "verwacht": "باب\nكتاب\nقلم\nبيت",
+      "herkend": "باب\nكتاب",
+      "woordenJuist": "2/4",
+      "nauwkeurigheid": 50,
+      "gemiddeldVertrouwen": 93
+    }
+  ]
+}

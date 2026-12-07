@@ -4,7 +4,15 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
+// 4.0: 'wasm-unsafe-eval' is nodig voor de lokale tekstherkenning (Tesseract,
+// WebAssembly). connect-src krijgt enkel de eigen Supabase-URL als die bij het
+// bouwen ingesteld is (VITE_SUPABASE_URL). Geen andere externe adressen.
+const SUPABASE = (process.env.VITE_SUPABASE_URL ?? '').trim();
+if (SUPABASE && !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(SUPABASE) && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(SUPABASE)) {
+  throw new Error('VITE_SUPABASE_URL moet https://<project>.supabase.co zijn');
+}
+const CONNECT = ["'self'", ...(SUPABASE ? [SUPABASE, SUPABASE.replace(/^http/, 'ws')] : [])].join(' ');
+const CSP = `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; connect-src ${CONNECT}; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'`;
 
 export default defineConfig({
   plugins: [
@@ -37,6 +45,16 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2,woff}'],
+        // OCR (±16 MB) en PDF-lezer niet vooraf laden; wel bewaren na eerste gebruik,
+        // zodat scannen en het dictee daarna ook offline werken.
+        globIgnores: ['ocr/**', 'pdf.worker.min.mjs'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/ocr/') || url.pathname === '/pdf.worker.min.mjs',
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocr-pdf', expiration: { maxEntries: 20 } }
+          }
+        ],
         navigateFallback: '/index.html',
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024
       }
@@ -45,6 +63,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}']
+    include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/**/*.test.ts']
   }
 });

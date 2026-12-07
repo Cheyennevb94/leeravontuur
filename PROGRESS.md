@@ -1,4 +1,40 @@
-# Voortgang – Mijn Leeravontuur 3.1
+# Voortgang – Mijn Leeravontuur 4.0
+
+Laatste update: 7 december 2026 (4.0: huiswerkcoach, spraak en dictee).
+
+Legenda: ✅ klaar en getest · 🟡 klaar, maar menselijke controle of testen op het toestel nodig · ⬜ niet gedaan
+
+| Onderdeel | Status | Opmerking |
+|---|---|---|
+| Alle 3.1-functies behouden (profielen, jaarprogramma, XP, badges, spelletjes, Arabisch, ouderdashboard) | ✅ | DB v2 → v3 getest; 33 oude browsertests groen |
+| Zes grote knoppen op het kinderscherm | ✅ | e2e + screenshots tablet/gsm |
+| Huiswerkscanner: camera, galerij (meerdere bladen), PDF, draaien/bijsnijden/verbeteren/zwart-wit, naam verbergen | ✅/🟡 | e2e met echte lokale OCR; camera op Samsung nog niet getest |
+| OCR gedrukte tekst NL, sommen | ✅ | 100% op nagemaakte bladen, sommen 7/8 (`x` soms fout) |
+| OCR Arabisch | 🟡 | zonder harakat bruikbaar; met harakat onbruikbaar (0/3) |
+| OCR handschrift | 🟡 | niet betrouwbaar en niet met echt handschrift getest; app rekent twijfel nooit fout |
+| Tekst controleren vóór gebruik, vak raden, oefeningen kiezen, betere foto vragen | ✅ | |
+| Coach: stap voor stap, tip, "ik snap het niet", nooit meteen het antwoord, gelijkaardige oefening, visuele uitleg (MAB, splitsbeen, getallenlijn, groepjes) | ✅ | lokaal voor sommen; online AI voor andere vragen |
+| Online AI-coach (Anthropic via Supabase Edge Function) | 🟡 | code + 10 unit tests; nog niet live getest (geen sleutel) |
+| Voorlezen (zin per zin, pauze/stop/herhaal, snelheid) | ✅/🟡 | stemkeuze en klank enkel op het toestel te beoordelen |
+| Spraakherkenning push-to-talk, gespreksmodus (1 beurt) | 🟡 | niet testbaar in de cloud; kinderstemmen worden vaak slecht herkend |
+| Woordendictee: lijsten (foto/PDF/typen/gsm), week, datum, 4 modi, proef/oefen, typen/tablet/papier, volgorde | ✅ | e2e: proefdictee toont geen spelling; krabbel = twijfel, nooit fout |
+| Nakijken papier/schrijfbord + ouder beslist twijfel | ✅/🟡 | flow getest; herkenning echt handschrift niet |
+| Spellingtrainer (9 categorieën, regels, Leitner, gekend = 3× op verschillende dagen) | ✅ | ingebouwde lijsten: leerkrachtcontrole nodig |
+| Leescoach (foto, voorlezen per zin, moeilijke woorden, vragen, zelf voorlezen met "misschien"-markering) | ✅/🟡 | voorleesherkenning op het toestel testen |
+| Toetsvoorbereiding | ✅ | |
+| Ouderdashboard: tab Huiswerk (cijfers, na te kijken, lijsten, toetsen) en AI & privacy | ✅ | e2e + axe |
+| Gsm-scherm voor ouders, koppelcode, sync, RLS per gezin | ✅/🟡 | RLS getest op lokale Postgres; live Supabase: zie hieronder |
+| Supabase-project "leeravontuur" (gratis, Frankfurt) | 🟡 | aangemaakt 7/12 met toestemming; tabellen nog toe te passen (bevestiging nodig) |
+| Deploy op Vercel (gratis) | ⬜ | toestemming voor gratis gegeven; nog niet gedaan |
+| Arabisch & Koran: lettervormen/harakat uitleggen, geen AI-recitatie, enkel goedgekeurde inhoud | ✅/🟡 | bevoegde leerkracht moet nakijken |
+
+## Volgende stappen 4.0
+1. Op de Samsung-tablet testen: camera, echt handschrift, S Pen, stemmen, microfoon (zie TESTING.md › Toesteltest).
+2. Supabase-tabellen toepassen, Edge Functions uitrollen, `ANTHROPIC_API_KEY` als secret zetten (door de eigenaar), modelkeuze maken (Haiku 5.5 goedkoop, Opus 5.5 sterker).
+3. Leerkracht kijkt ingebouwde woordenlijsten en spellingregels na.
+
+
+## Stand 3.1 (archief)
 
 Laatste update: 5 december 2026 (3.1: audit, verbeteringen en afwerking).
 

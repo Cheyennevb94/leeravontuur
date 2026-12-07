@@ -1,4 +1,4 @@
-import { getDB, CHILD_STORES, DB_VERSION, type Unlock } from './db';
+import { getDB, CHILD_STORES, DB_VERSION, HW_STORES, HW_BACKUP_STORES, type Unlock } from './db';
 import type { Attempt, ChildProfile, LedgerEntry, LessonResult, ParentSettings, ReviewItem, RewardItem, RewardRequest } from '../domain/types';
 import { earnedBadges, lessonAwards, levelForXp, totals, TROPHIES, STICKERS, type Stats } from '../domain/gamification';
 import { updateReview } from '../domain/adaptive';
@@ -285,6 +285,8 @@ export interface Backup {
   profiles: ChildProfile[];
   data: Record<(typeof CHILD_STORES)[number], unknown[]>;
   parent: ParentSettings | null;
+  /** 4.0: huiswerk, dictee, spelling (optioneel; ontbreekt in oudere back-ups). Nooit foto's. */
+  homework?: Partial<Record<(typeof HW_BACKUP_STORES)[number], unknown[]>>;
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -294,7 +296,9 @@ export async function exportBackup(): Promise<Backup> {
   const p = (await db.get('parent', 'parent')) ?? null;
   // Pincode-gegevens gaan nooit mee in een back-up (kort pincode is offline te kraken).
   const parent = p ? { id: p.id, failedAttempts: 0, rewards: p.rewards } : null;
-  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent };
+  const homework: NonNullable<Backup['homework']> = {};
+  for (const s of HW_BACKUP_STORES) homework[s] = await db.getAll(s);
+  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework };
 }
 
 const isStr = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length < 300;
@@ -319,6 +323,17 @@ export function validateBackup(x: unknown): x is Backup {
     if (e.kind === 'xp' && e.amount < 0) return false;
   }
   if (b.parent && !Array.isArray((b.parent as ParentSettings).rewards)) return false;
+  if (b.homework !== undefined) {
+    if (!b.homework || typeof b.homework !== 'object') return false;
+    for (const [k, arr] of Object.entries(b.homework)) {
+      if (!(HW_BACKUP_STORES as readonly string[]).includes(k) || !Array.isArray(arr)) return false;
+      for (const rec of arr) {
+        const r = rec as Record<string, unknown>;
+        if (!r || !isStr(r.id) || !isStr(r.childId)) return false;
+        if (!ids.has(r.childId as string) && !(k === 'aiUsage' && r.childId === 'gezin')) return false;
+      }
+    }
+  }
   return true;
 }
 
@@ -326,13 +341,17 @@ export function validateBackup(x: unknown): x is Backup {
 export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'): Promise<void> {
   if (!validateBackup(b)) throw new Error('Dit bestand is geen geldige back-up van Mijn Leeravontuur.');
   const db = await getDB();
-  const stores = ['profiles', 'parent', ...CHILD_STORES] as const;
-  const tx = db.transaction([...stores], 'readwrite');
+  const stores = ['profiles', 'parent', ...CHILD_STORES, ...HW_BACKUP_STORES] as const;
+  const tx = db.transaction([...stores, 'scans' as const], 'readwrite');
   // Ouderinstellingen (pincode) eerst lezen: de parent-store wordt nooit gewist.
   const cur = await tx.objectStore('parent').get('parent');
-  if (mode === 'vervangen') for (const s of stores) if (s !== 'parent') await tx.objectStore(s).clear();
+  if (mode === 'vervangen') {
+    for (const s of stores) if (s !== 'parent') await tx.objectStore(s).clear();
+    await tx.objectStore('scans').clear();
+  }
   for (const p of b.profiles) await tx.objectStore('profiles').put(sanitizeProfile(migrateProfile(p)));
   for (const s of CHILD_STORES) for (const rec of b.data[s]) await tx.objectStore(s).put(rec as never);
+  for (const s of HW_BACKUP_STORES) for (const rec of b.homework?.[s] ?? []) await tx.objectStore(s).put(rec as never);
   // Pincode blijft altijd die van dit toestel; enkel de beloningenlijst wordt overgenomen.
   if (b.parent) {
     const rewards = mode === 'vervangen' || !cur ? b.parent.rewards : [...cur.rewards, ...b.parent.rewards.filter((r) => !cur.rewards.some((c) => c.id === r.id))];
@@ -343,8 +362,8 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
 
 export async function deleteChild(childId: string): Promise<void> {
   const db = await getDB();
-  const tx = db.transaction(['profiles', ...CHILD_STORES], 'readwrite');
-  for (const s of CHILD_STORES) {
+  const tx = db.transaction(['profiles', ...CHILD_STORES, ...HW_STORES], 'readwrite');
+  for (const s of [...CHILD_STORES, ...HW_STORES]) {
     const keys = await tx.objectStore(s).index('byChild').getAllKeys(childId);
     for (const k of keys) await tx.objectStore(s).delete(k);
   }
@@ -393,7 +412,7 @@ function sanitizeProfile(p: ChildProfile): ChildProfile {
 
 export async function deleteEverything(): Promise<void> {
   const db = await getDB();
-  const stores = ['profiles', 'parent', 'meta', ...CHILD_STORES] as const;
+  const stores = ['profiles', 'parent', 'meta', ...CHILD_STORES, ...HW_STORES] as const;
   const tx = db.transaction([...stores], 'readwrite');
   for (const s of stores) await tx.objectStore(s).clear();
   await tx.done;

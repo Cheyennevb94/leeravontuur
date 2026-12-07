@@ -1,0 +1,124 @@
+// Beveiligde synchronisatie tussen tablet en gsm via Supabase (RLS per gezin).
+// Wat gesynchroniseerd wordt: voornaam + leerjaar van het kind, woordenlijsten,
+// geplande toetsen, huiswerk dat de ouder op de gsm toevoegt, en een
+// samenvatting met cijfers. NIET: foto's, gesprekken, stem, XP-details.
+import { cloudStatus, supabase } from '../ai/cloud';
+import * as repo from '../db/repo';
+import { getHw, listHw, putHw, deleteHw } from '../homework/hwRepo';
+import { childSummary } from '../homework/hwStats';
+import { splitExercises } from '../homework/analyze';
+import type { Homework, PlannedTest, WordList } from '../homework/types';
+
+export interface SyncReport { pushed: number; pulled: number; at: string }
+
+type Row = Record<string, unknown> & { id: string; updated_at: string; deleted?: boolean };
+
+const toCloudList = (l: WordList, fid: string) => ({ id: l.id, family_id: fid, child_id: l.childId, title: l.title, week: l.week, test_date: l.testDate ?? null, words: l.words.map((w) => ({ id: w.id, text: w.text, sentence: w.sentence ?? null })), source: l.source, updated_at: l.updatedAt, deleted: false });
+const fromCloudList = (r: Row): WordList => ({
+  id: r.id, childId: r.child_id as string, title: r.title as string, week: r.week as string, testDate: (r.test_date as string) ?? undefined,
+  words: ((r.words as { id?: string; text: string; sentence?: string | null }[]) ?? []).filter((w) => typeof w?.text === 'string').map((w, i) => ({ id: w.id ?? `${r.id}-${i}`, text: w.text.slice(0, 60), sentence: w.sentence ?? undefined })),
+  source: 'gsm', createdAt: r.updated_at, updatedAt: r.updated_at
+});
+const toCloudTest = (t: PlannedTest, fid: string) => ({ id: t.id, family_id: fid, child_id: t.childId, title: t.title, subject: t.subject, test_date: t.date, word_list_id: t.wordListId ?? null, note: t.note ?? null, updated_at: t.updatedAt, deleted: false });
+const fromCloudTest = (r: Row): PlannedTest => ({ id: r.id, childId: r.child_id as string, title: r.title as string, subject: r.subject as PlannedTest['subject'], date: r.test_date as string, wordListId: (r.word_list_id as string) ?? undefined, note: (r.note as string) ?? undefined, updatedAt: r.updated_at });
+const fromCloudHw = (r: Row): Homework => ({ id: r.id, childId: r.child_id as string, title: r.title as string, subject: r.subject as Homework['subject'], subjectGuess: r.subject as Homework['subject'], text: r.body as string, exercises: splitExercises(String(r.body ?? '')), createdAt: r.updated_at, source: 'gsm', progress: {}, updatedAt: r.updated_at });
+
+/** Tablet: alles in twee richtingen synchroniseren. Nieuwste wijziging wint. */
+export async function syncTablet(): Promise<SyncReport | null> {
+  const st = await cloudStatus();
+  if (!st.familyId) return null;
+  const fid = st.familyId;
+  const sb = await supabase();
+  let pushed = 0, pulled = 0;
+  const profiles = await repo.listProfiles();
+  if (profiles.length) {
+    await sb.from('children').upsert(profiles.map((p) => ({ id: p.id, family_id: fid, display_name: p.name.slice(0, 20), grade: p.grade, updated_at: new Date().toISOString() })));
+  }
+  for (const p of profiles) {
+    // Woordenlijsten
+    const { data: remoteLists } = await sb.from('word_lists').select('*').eq('child_id', p.id);
+    const rmap = new Map(((remoteLists ?? []) as Row[]).map((r) => [r.id, r]));
+    for (const r of rmap.values()) {
+      const local = await getHw('wordLists', r.id);
+      if (r.deleted) { if (local) { await deleteHw('wordLists', r.id); pulled++; } continue; }
+      if (!local || local.updatedAt < r.updated_at) { await putHw('wordLists', fromCloudList(r)); pulled++; }
+    }
+    for (const l of await listHw('wordLists', p.id)) {
+      const r = rmap.get(l.id);
+      if (!r || r.updated_at < l.updatedAt) { await sb.from('word_lists').upsert(toCloudList(l, fid)); pushed++; }
+    }
+    // Toetsen
+    const { data: remoteTests } = await sb.from('planned_tests').select('*').eq('child_id', p.id);
+    const tmap = new Map(((remoteTests ?? []) as Row[]).map((r) => [r.id, r]));
+    for (const r of tmap.values()) {
+      const local = await getHw('tests', r.id);
+      if (r.deleted) { if (local) { await deleteHw('tests', r.id); pulled++; } continue; }
+      if (!local || local.updatedAt < r.updated_at) { await putHw('tests', fromCloudTest(r)); pulled++; }
+    }
+    for (const t of await listHw('tests', p.id)) {
+      const r = tmap.get(t.id);
+      if (!r || r.updated_at < t.updatedAt) { await sb.from('planned_tests').upsert(toCloudTest(t, fid)); pushed++; }
+    }
+    // Huiswerk van de ouder (enkel lezen op de tablet)
+    const { data: hw } = await sb.from('homework_items').select('*').eq('child_id', p.id);
+    for (const r of (hw ?? []) as Row[]) {
+      const local = await getHw('homework', r.id);
+      if (r.deleted) { if (local) await deleteHw('homework', r.id); continue; }
+      if (!local) { await putHw('homework', fromCloudHw(r)); pulled++; }
+    }
+    // Samenvatting voor de gsm
+    const summary = await childSummary(p.id);
+    await sb.from('progress_summaries').upsert({ child_id: p.id, family_id: fid, payload: summary, updated_at: new Date().toISOString() });
+    pushed++;
+  }
+  const at = new Date().toISOString();
+  localStorage.setItem('leeravontuur-last-sync', at);
+  return { pushed, pulled, at };
+}
+
+// ---------- Ouder op de gsm (rechtstreeks in de cloud) ----------
+export async function remoteChildren() {
+  const sb = await supabase();
+  const { data } = await sb.from('children').select('id, display_name, grade').order('display_name');
+  return (data ?? []) as { id: string; display_name: string; grade: number }[];
+}
+export async function remoteSummary(childId: string) {
+  const sb = await supabase();
+  const { data } = await sb.from('progress_summaries').select('payload, updated_at').eq('child_id', childId).maybeSingle();
+  return data as null | { payload: import('../homework/hwStats').HwSummary; updated_at: string };
+}
+export async function remoteLists(childId: string): Promise<WordList[]> {
+  const sb = await supabase();
+  const { data } = await sb.from('word_lists').select('*').eq('child_id', childId).eq('deleted', false).order('week', { ascending: false });
+  return ((data ?? []) as Row[]).map(fromCloudList);
+}
+export async function remoteSaveList(l: WordList) {
+  const st = await cloudStatus();
+  if (!st.familyId) throw new Error('Niet gekoppeld');
+  const sb = await supabase();
+  const { error } = await sb.from('word_lists').upsert(toCloudList({ ...l, updatedAt: new Date().toISOString() }, st.familyId));
+  if (error) throw new Error('Opslaan lukte niet.');
+}
+export async function remoteDeleteList(id: string) {
+  const sb = await supabase();
+  await sb.from('word_lists').update({ deleted: true, updated_at: new Date().toISOString() }).eq('id', id);
+}
+export async function remoteTests(childId: string): Promise<PlannedTest[]> {
+  const sb = await supabase();
+  const { data } = await sb.from('planned_tests').select('*').eq('child_id', childId).eq('deleted', false).order('test_date');
+  return ((data ?? []) as Row[]).map(fromCloudTest);
+}
+export async function remoteSaveTest(t: PlannedTest) {
+  const st = await cloudStatus();
+  if (!st.familyId) throw new Error('Niet gekoppeld');
+  const sb = await supabase();
+  const { error } = await sb.from('planned_tests').upsert(toCloudTest({ ...t, updatedAt: new Date().toISOString() }, st.familyId));
+  if (error) throw new Error('Opslaan lukte niet.');
+}
+export async function remoteAddHomework(childId: string, title: string, subject: Homework['subject'], body: string) {
+  const st = await cloudStatus();
+  if (!st.familyId) throw new Error('Niet gekoppeld');
+  const sb = await supabase();
+  const { error } = await sb.from('homework_items').insert({ id: crypto.randomUUID(), family_id: st.familyId, child_id: childId, title: title.slice(0, 80), subject, body: body.slice(0, 6000) });
+  if (error) throw new Error('Opslaan lukte niet.');
+}

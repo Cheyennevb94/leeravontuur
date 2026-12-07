@@ -1,4 +1,29 @@
-# Audit – Mijn Leeravontuur 3.1 (5 december 2026)
+# Audit – Mijn Leeravontuur 4.0 (7 december 2026)
+
+## Privacy en AVG voor kinderen
+- België: onder 13 jaar beslist de ouder over toestemming (art. 7 Wet 30 juli 2018). De app vraagt toestemming aan de ouder (ouderpincode of e-mailaccount op de gsm) en bewaart het tijdstip.
+- Dataminimalisatie: in de cloud enkel voornaam (max. 20 tekens), leerjaar, woordenlijsten, toetsen, door de ouder getypt huiswerk, een cijfersamenvatting en per AI-vraag enkel tokens en kosten. Geen foto's, geen stem, geen gesprekken.
+- Foto's lokaal, automatisch gewist (standaard 3 dagen, instelbaar 0–14). Stem nooit bewaard.
+- Alles wissen: lokaal (Gegevens › alles wissen, ook HW-stores) en in de cloud (`account`-functie: gezin + gebruikers).
+- Vóór de AI: maskering van namen, school, adres, e-mail, telefoon, rijksregisternummer, IBAN; kind kan namen zwart maken op de foto.
+- Aanbieder: Anthropic (Claude) — toegelaten voor minderjarigen mits waarborgen; publiceer een AI-melding (gebeurt in de app) en een privacyverklaring vóór publiek gebruik. Gemini API-voorwaarden sluiten apps voor -18 uit; OpenAI vereist zero data retention voor -13.
+- Verwerkersovereenkomst/DPA met Supabase en Anthropic nodig zodra de app buiten het eigen gezin gebruikt wordt. Supabase-regio: Frankfurt (eu-central-1).
+
+## Beveiliging
+- Geen geheime sleutels in de frontend (gecontroleerd: enkel `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`). CSP beperkt verbindingen tot de eigen Supabase.
+- RLS per gezin, toestel kan budget/toestemming niet wijzigen, `ai_usage` enkel door service role geschreven. Koppelcodes: 8 tekens, 10 min, eenmalig, enkel hash bewaard.
+- Prompt-injectie: blad-tekst als data, tags geneutraliseerd, JSON-schema, URL's verwijderd, waarschuwing aan het kind.
+- Budget server-side vóór elke oproep (worst-case), daglimiet.
+- Id-kolommen in de cloud zijn tekst (lokale ids zijn niet altijd UUID's); RLS voorkomt overschrijven van rijen van een ander gezin.
+
+## Wat menselijke controle nodig heeft
+- Handschrift- en spraakherkenning op het echte toestel; Arabisch met harakat (lokale OCR onbruikbaar).
+- Ingebouwde woordenlijsten en spellingregels (leerkracht).
+- Live AI-antwoorden (steekproef door een ouder/leerkracht vóór dagelijks gebruik).
+- Religieuze inhoud: blijft via leerkracht-goedkeuring.
+
+
+## 3.1 (archief)
 
 ## 1. Gevonden en opgelost
 | # | Bevinding | Ernst | Oplossing | Test |

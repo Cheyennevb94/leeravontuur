@@ -1,4 +1,37 @@
-# Testen – Mijn Leeravontuur 3.1
+# Testen – Mijn Leeravontuur 4.0
+
+## Resultaat 7 december 2026 (cloud, Linux, Chrome)
+- `tsc -b --noEmit`: geen fouten. `npx tsc -p supabase/functions`: geen fouten.
+- Vitest: 128 tests groen (o.a. analyse, spelling, coach, privacy-masker, spraak, beeld, dictee-beoordeling, lezen, server-logica coach-core, DB-migratie v1 → v3).
+- Playwright: 46 tests groen (33 uit 3.1 + 9 huiswerktests + 3 screenshotreeksen 4.0 op desktop/tablet/gsm + 1 extra).
+  - Scanner met echte lokale OCR op een nagemaakte foto, tekstcontrole, coach geeft niet meteen het antwoord.
+  - Verbeteren: juist / kijk nog eens / onleesbaar telt niet als fout, antwoord niet verklapt.
+  - Dictee typen met feedback; proefdictee toont de woorden nergens; ouder beslist twijfelgevallen.
+  - Schrijfbord: krabbel wordt nooit "fout".
+  - AI & privacy: alles standaard uit, geen enkele externe netwerkaanvraag.
+  - Offline na eerste bezoek; axe zonder ernstige fouten op scanner, coach, dictee, ouder-privacy.
+- Database: `bash scripts/test-db.sh` (Postgres 16 lokaal, auth-shim) → RLS-TEST GESLAAGD.
+- OCR-meting: `node scripts/ocr-benchmark.mjs` → `tests/ocr/report.json`.
+
+## Toesteltest (nog te doen op de Samsung-tablet en Android-gsm)
+| Test | Hoe | Verwacht |
+|---|---|---|
+| Camera | Help met mijn huiswerk › Maak een foto | achtercamera opent, foto verschijnt |
+| Handschrift | dictee in schrift, foto | duidelijke woorden "juist", rest twijfel, nooit fout |
+| S Pen | dictee op de tablet | lijnen volgen de pen, hand op scherm tekent niet |
+| Stemmen | Lees de opdracht voor | Nederlandse (bij voorkeur Vlaamse) stem; snelheid werkt |
+| Microfoon | Praat met mijn coach (AI aan) › microfoonknop | luistert enkel tijdens het indrukken |
+| Offline | vliegtuigmodus | scanner, coach-sommen, dictee werken |
+| Sync | koppelcode, lijst op gsm toevoegen | lijst verschijnt op tablet na sync |
+| Kostenlimiet | budget € 0 zetten | coach meldt dat het budget op is |
+
+## Niet automatisch getest (eerlijk)
+- Echt handschrift, echte foto's van de tablet, Android-stemmen, spraakherkenning van kinderen.
+- Online AI-coach (geen sleutel in de testomgeving); foute AI-antwoorden worden beperkt door de nabewerking, maar niet uitgesloten.
+- Firefox/WebKit (niet geïnstalleerd).
+
+
+## 3.1 (archief)
 
 ## Installatie
 - Node 22 (zie `.nvmrc`; minimaal 20.19 of 22.12). npm 10+.

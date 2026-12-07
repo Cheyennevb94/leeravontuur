@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.0.0 – 7 december 2026
+### Nieuw
+- Huiswerkscanner (camera, galerij, meerdere bladen, PDF), beeldbewerker, lokale tekstherkenning NL/AR (Tesseract.js), tekstcontrole, vak raden, oefeningen kiezen.
+- Huiswerkcoach Lumi: stap-voor-stap rekenhulp offline, tips, uitgewerkt voorbeeld met andere som, gelijkaardige oefeningen, visuele uitleg; optionele online AI-coach via eigen Supabase Edge Function.
+- Voorlezen met zin-markering en snelheid; push-to-talk spraakherkenning; optionele gespreksmodus.
+- Woordendictee met 4 modi, proef- en oefendictee, typen / schrijfbord / schrift + foto; nakijken waarbij twijfel nooit fout telt.
+- Spellingtrainer, leescoach, toetsvoorbereiding.
+- Ouderdashboard: tabs Huiswerk en AI & privacy; scherm "Ouder op gsm"; koppelcode en sync.
+- Supabase-schema met RLS per gezin, Edge Functions `coach` en `account`.
+### Verbeterd
+- Opdrachtzin ("Reken uit.") hoort bij de sommen in plaats van een aparte oefening.
+- Toegankelijkheid: tablist in ouderdashboard bevat enkel tabs.
+- Nieuwste woordenlijst staat meteen klaar in het dictee.
+
+
 ## 3.1.0 – 5 december 2026
 ### Opgelost
 - Herhaling met Arabische vragen werkte niet (lessen werden niet gevonden): centrale lesresolver `src/content/resolve.ts`.

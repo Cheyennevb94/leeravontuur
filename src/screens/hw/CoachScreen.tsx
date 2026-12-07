@@ -1,0 +1,318 @@
+// Huiswerkcoach: stap voor stap, hints, tekeningen, voorbeelden, vergelijkbare
+// oefeningen, vragen stellen (typen of praten) en nakijken zonder voorzeggen.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, HelpCircle, Lightbulb, Plus, Send, Shuffle, Volume2 } from 'lucide-react';
+import { useApp } from '../../app/AppContext';
+import { Page, TopBar } from '../../components/ui';
+import { Lumi } from '../../components/art/Lumi';
+import { Celebration } from '../../components/Celebration';
+import { CoachVisual } from '../../coach/Visuals';
+import { localIntro, planSum, praise, similarSum, tryAgain, explainInstructions, type MathPlan } from '../../coach/localCoach';
+import { findSums, solveSum, arabicInfo, type Sum } from '../../homework/analyze';
+import { getHw, putHw, rewardEffort } from '../../homework/hwRepo';
+import { useHwSettings } from '../../homework/useHwSettings';
+import { askCoach, cloudConfigured } from '../../ai/cloud';
+import { maskPII } from '../../ai/privacy';
+import { speaker } from '../../speech/tts';
+import { SpeechControls } from '../../speech/SpeechBar';
+import { TalkButton } from '../../speech/TalkButton';
+import type { Exercise, Homework } from '../../homework/types';
+import type { CoachTurn } from '../../../supabase/functions/_shared/contract.ts';
+import { uid } from '../../domain/rng';
+
+interface Msg { id: string; from: 'coach' | 'kind'; text: string; visual?: MathPlan['steps'][number]['visual']; steps?: string[] }
+
+export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?: boolean }) {
+  const { child, go, profiles } = useApp();
+  const { settings, save } = useHwSettings();
+  const [hw, setHw] = useState<Homework | null>(null);
+  const [exIdx, setExIdx] = useState(0);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [plan, setPlan] = useState<MathPlan | null>(null);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [answer, setAnswer] = useState('');
+  const [attempts, setAttempts] = useState(0);
+  const [hintsHere, setHintsHere] = useState(0);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [practice, setPractice] = useState<Sum | null>(null);
+  const stats = useRef({ start: Date.now(), hints: 0, solo: 0, help: 0, ai: 0, spoken: false, id: uid() });
+  const endRef = useRef<HTMLLIElement>(null);
+  const aiOn = cloudConfigured() && settings.aiConsent;
+
+  useEffect(() => {
+    if (homeworkId) getHw('homework', homeworkId).then((h) => setHw(h ?? null));
+  }, [homeworkId]);
+
+  const exercises: Exercise[] = useMemo(() => hw?.exercises.length ? hw.exercises : hw ? [{ id: 'oef-1', text: hw.text, kind: 'tekst' }] : [], [hw]);
+  const ex = exercises[exIdx];
+
+  // Start een oefening
+  useEffect(() => {
+    if (!child) return;
+    setAttempts(0); setHintsHere(0); setStepIdx(0); setAnswer(''); setPractice(null);
+    if (!hw) {
+      setPlan(null);
+      setMsgs([{ id: uid(), from: 'coach', text: aiOn ? 'Hoi! Ik ben Lumi, een computerprogramma dat helpt met huiswerk. Waar wil je hulp bij? Typ je vraag of houd de knop ingedrukt en praat.' : 'Hoi! Ik ben Lumi. Ik kan je helpen met sommen. Typ een som, bijvoorbeeld 8 + 5 =, of scan je huiswerk.' }]);
+      return;
+    }
+    if (!ex) return;
+    if (check) { setMsgs([{ id: uid(), from: 'coach', text: 'Ik kijk je antwoorden na. Ik zeg niet wat het juiste antwoord is, maar wel waar je nog eens moet kijken.' }]); return; }
+    const intro = localIntro(ex.text, child.grade);
+    setPlan(intro.plan);
+    const extra = ex.kind === 'arabisch' ? arabicNote(ex.text) : '';
+    setMsgs([{ id: uid(), from: 'coach', text: intro.say + extra }]);
+    if (intro.plan) setTimeout(() => pushCoach(intro.plan!.steps[0].say, intro.plan!.steps[0].visual), 50);
+  }, [hw?.id, exIdx, child?.id, check]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' }); }, [msgs]);
+
+  if (!child) return null;
+
+  function pushCoach(text: string, visual?: Msg['visual'], steps?: string[]) {
+    setMsgs((m) => [...m, { id: uid(), from: 'coach', text, visual, steps }]);
+    if (child!.a11y.readAloud) speaker.speak(text);
+  }
+  const pushKid = (text: string) => setMsgs((m) => [...m, { id: uid(), from: 'kind', text }]);
+
+  function checkStep() {
+    if (!plan) return;
+    const step = plan.steps[stepIdx];
+    const n = Number(answer.replace(',', '.').trim());
+    if (!answer.trim() || Number.isNaN(n)) return;
+    pushKid(answer);
+    setAnswer('');
+    if (!step.ask) return;
+    if (n === step.ask.answer) {
+      const next = stepIdx + 1;
+      if (next < plan.steps.length) {
+        setStepIdx(next);
+        pushCoach(`${praise(next)} ${plan.steps[next].say}`, plan.steps[next].visual);
+      } else finishExercise(true);
+    } else {
+      const a = attempts + 1;
+      setAttempts(a);
+      if (a >= 3) {
+        pushCoach(`Dat was moeilijk. Kijk mee hoe het gaat: ${plan.workedOut} Probeer straks een gelijkaardige som, die lukt vast.`);
+        stats.current.help++;
+        markDone(false);
+      } else pushCoach(`${tryAgain(a - 1)} Tip: ${step.ask.hint}`);
+    }
+  }
+
+  function finishExercise(solved: boolean) {
+    const solo = solved && hintsHere === 0 && attempts === 0;
+    if (solo) stats.current.solo++; else stats.current.help++;
+    pushCoach(solo ? 'Helemaal zelf opgelost! Wat knap.' : 'Gelukt! Door te blijven proberen, leer je het.');
+    markDone(solo);
+  }
+  async function markDone(solo: boolean) {
+    if (!hw || !ex) return;
+    const next = { ...hw, progress: { ...hw.progress, [ex.id]: { hints: hintsHere, solo, done: true, aiCalls: hw.progress[ex.id]?.aiCalls ?? 0 } }, updatedAt: new Date().toISOString() };
+    setHw(next);
+    await putHw('homework', next);
+  }
+
+  async function hint() {
+    stats.current.hints++;
+    setHintsHere((h) => h + 1);
+    if (plan) {
+      const step = plan.steps[stepIdx];
+      pushCoach(step.ask ? `Tip: ${step.ask.hint}` : 'Kijk goed naar de tekening.', hintsHere >= 1 ? plan.steps[stepIdx].visual ?? { kind: 'mab', numbers: [plan.sum.a, plan.sum.b].filter((x) => x < 1000) } : undefined);
+      return;
+    }
+    if (aiOn) return ai('hint');
+    const instr = explainInstructions(ex?.text ?? '');
+    pushCoach(instr.length ? instr.join(' ') : 'Lees de opdracht nog eens zin per zin. Wat is het belangrijkste woord? Vraag anders hulp aan mama, papa of de juf.');
+  }
+
+  async function notUnderstood() {
+    stats.current.hints++;
+    setHintsHere((h) => h + 1);
+    if (plan) {
+      const s = plan.sum;
+      const ex2 = similarSum(s, 7);
+      const p2 = planSum(ex2);
+      pushCoach(`Geen probleem, we doen het eerst samen met andere getallen. Kijk: ${p2?.workedOut ?? ''} Nu jij weer met de echte som.`, p2?.steps.find((x) => x.visual)?.visual);
+      return;
+    }
+    if (aiOn) return ai('gesprek', 'Ik snap het niet. Kun je het anders uitleggen?');
+    pushCoach('Zullen we het in kleine stukjes doen? Lees eerst alleen de eerste zin. Ik lees hem voor.');
+    speaker.speak(ex?.text.split(/\n/)[0] ?? '');
+  }
+
+  async function ai(mode: 'uitleg' | 'hint' | 'gesprek' | 'vergelijkbaar', childMessage?: string) {
+    if (busy) return;
+    setBusy(true);
+    const names = profiles.map((p) => p.name);
+    const history: CoachTurn[] = msgs.slice(-10).map((m) => ({ role: m.from, text: maskPII(m.text, names).text }));
+    const res = await askCoach({
+      mode, grade: child!.grade, subject: hw?.subject ?? 'onbekend',
+      exerciseText: maskPII(ex?.text ?? '', names).text,
+      childMessage: childMessage ? maskPII(childMessage, names).text : undefined,
+      history, attempts
+    }, child!.id);
+    setBusy(false);
+    stats.current.ai++;
+    if (!res.ok) { pushCoach(`${res.message}`); return; }
+    const r = res.reply;
+    if (r.safetyConcern) pushCoach('Dat is belangrijk. Vertel dit meteen aan een volwassene die je vertrouwt, zoals mama, papa of de juf.');
+    pushCoach(r.say, undefined, r.steps);
+    if (r.similar.length) pushCoach(`Probeer deze eens: ${r.similar.join('   ')}`);
+  }
+
+  async function sendTyped(text: string) {
+    const t = text.trim();
+    if (!t) return;
+    setTyped('');
+    pushKid(t);
+    // Een getypte som kan altijd offline begeleid worden.
+    const sums = findSums(t.includes('=') ? t : `${t} =`);
+    if (!hw && sums.length && planSum(sums[0])) {
+      const p = planSum(sums[0])!;
+      setPlan(p); setStepIdx(0); setAttempts(0);
+      pushCoach(p.intro);
+      pushCoach(p.steps[0].say, p.steps[0].visual);
+      return;
+    }
+    if (plan) {
+      const n = Number(t);
+      if (!Number.isNaN(n)) { setAnswer(t); return; }
+    }
+    if (aiOn) return ai(hw ? 'gesprek' : 'gesprek', t);
+    pushCoach('Zonder internet kan ik vooral helpen met sommen. Typ een som, of vraag het aan mama, papa of de juf.');
+  }
+
+  function newPractice() {
+    if (!plan) return;
+    const s = similarSum(practice ?? plan.sum, Date.now() % 1000);
+    setPractice(s);
+    const p = planSum(s)!;
+    setPlan(p); setStepIdx(0); setAttempts(0); setHintsHere(0);
+    pushCoach(`Nieuwe oefening: ${s.raw} ${p.steps[0].say}`, p.steps[0].visual);
+  }
+
+  async function leave() {
+    speaker.stop();
+    const st = stats.current;
+    const seconds = Math.round((Date.now() - st.start) / 1000);
+    if (seconds > 20) {
+      await putHw('coach', { id: st.id, childId: child!.id, homeworkId: hw?.id, subject: hw?.subject ?? 'rekenen', at: new Date().toISOString(), seconds, hints: st.hints, solvedSolo: st.solo, solvedWithHelp: st.help, aiCalls: st.ai, spoken: st.spoken });
+      if (st.solo + st.help > 0) await rewardEffort(child!.id, 'huiswerk', st.id);
+    }
+    go({ name: 'home' });
+  }
+
+  const allDone = hw && exercises.length > 0 && exercises.every((e) => hw.progress[e.id]?.done);
+
+  return (
+    <Page>
+      <TopBar title={check ? 'Verbeter mijn huiswerk' : hw ? 'Help met mijn huiswerk' : 'Praat met mijn coach'} onBack={leave} />
+      {done && <Celebration title="Goed gewerkt!">Je hebt doorgezet. Dat verdient een beloning: XP en munten.</Celebration>}
+      {hw && exercises.length > 1 && (
+        <nav className="mb-3 flex flex-wrap gap-2" aria-label="Oefeningen">
+          {exercises.map((e, i) => (
+            <button key={e.id} className={`btn !min-h-11 ${i === exIdx ? '' : 'btn-soft'}`} aria-current={i === exIdx} onClick={() => setExIdx(i)}>
+              {hw.progress[e.id]?.done ? <CheckCircle2 aria-hidden size={18} /> : null} Oefening {i + 1}
+            </button>
+          ))}
+        </nav>
+      )}
+      {check && hw ? (
+        <CheckAnswers hw={hw} onHelp={(i) => { setExIdx(i); go({ name: 'coach', homeworkId: hw.id }); }} aiOn={aiOn} />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
+          {ex && (
+            <section className="card grid content-start gap-3" aria-labelledby="opdracht">
+              <h2 id="opdracht" className="text-xl font-bold">De opdracht</h2>
+              {ex.instruction && !practice && <p className="text-lg">{ex.instruction}</p>}
+              <p className={`whitespace-pre-wrap text-2xl ${ex.kind === 'arabisch' ? 'ar' : ''}`} dir="auto">{practice ? practice.raw : ex.text}</p>
+              <SpeechControls text={practice ? practice.raw.replace('x', 'maal').replace(':', 'gedeeld door') : ex.text} rate={settings.speechRate} onRate={(r) => save({ speechRate: r })} label="Lees de opdracht voor" />
+            </section>
+          )}
+          <section className="card grid content-start gap-3" aria-label="Gesprek met Lumi">
+            <ol className="grid max-h-[55vh] gap-3 overflow-y-auto pr-1" aria-live="polite">
+              {msgs.map((m) => (
+                <li key={m.id} className={`flex items-end gap-2 ${m.from === 'kind' ? 'justify-end' : ''}`}>
+                  {m.from === 'coach' && <Lumi mood="blij" size={44} />}
+                  <div className={`max-w-[85%] rounded-3xl p-3 text-lg ${m.from === 'coach' ? 'bubble relative rounded-bl-md bg-surface' : 'rounded-br-md bg-primary text-primary-ink'}`}>
+                    <p>{m.text}</p>
+                    {m.steps && m.steps.length > 0 && <ol className="mt-2 list-decimal pl-6">{m.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>}
+                    {m.visual && <div className="mt-2 overflow-x-auto"><CoachVisual v={m.visual} /></div>}
+                    {m.from === 'coach' && <button className="mt-1 inline-flex items-center gap-1 text-sm underline" onClick={() => speaker.speak(m.text)}><Volume2 aria-hidden size={16} /> Lees voor</button>}
+                  </div>
+                </li>
+              ))}
+              {busy && <li className="italic">Lumi denkt na…</li>}
+              <li ref={endRef} aria-hidden className="h-0" />
+            </ol>
+            {plan && plan.steps[stepIdx]?.ask && !(hw && ex && hw.progress[ex.id]?.done && !practice) && (
+              <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); checkStep(); }}>
+                <label className="font-bold" htmlFor="antw">Jouw antwoord</label>
+                <input id="antw" inputMode="numeric" className="w-28 rounded-xl border-2 p-3 text-2xl" value={answer} onChange={(e) => setAnswer(e.target.value.replace(/[^\d,.-]/g, ''))} autoComplete="off" />
+                <button className="btn" type="submit">Controleer</button>
+              </form>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button className="btn btn-soft" onClick={hint}><Lightbulb aria-hidden /> Tip</button>
+              <button className="btn btn-soft" onClick={notUnderstood}><HelpCircle aria-hidden /> Ik snap het niet</button>
+              {plan && <button className="btn btn-soft" onClick={newPractice}><Shuffle aria-hidden /> Nog zo'n oefening</button>}
+              {!plan && aiOn && hw && <button className="btn btn-soft" onClick={() => ai('vergelijkbaar')}><Plus aria-hidden /> Oefen meer</button>}
+              {!plan && hw && ex && !hw.progress[ex.id]?.done && <button className="btn btn-soft" onClick={() => finishExercise(true)}><CheckCircle2 aria-hidden /> Ik ben klaar</button>}
+            </div>
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); sendTyped(typed); }}>
+              <label className="sr-only" htmlFor="vraag">Typ je vraag</label>
+              <input id="vraag" className="flex-1 rounded-xl border-2 p-3 text-lg" placeholder={aiOn ? 'Typ je vraag…' : 'Typ een som, bv. 8 + 5'} value={typed} maxLength={500} onChange={(e) => setTyped(e.target.value)} />
+              <button className="btn" type="submit" aria-label="Verstuur"><Send aria-hidden /></button>
+            </form>
+            {aiOn && <TalkButton allowOnline={settings.onlineSpeech} onResult={(r) => { stats.current.spoken = true; sendTyped(r.text); }} />}
+            <p className="text-xs">{aiOn ? 'Lumi is een computerprogramma (AI). Het kan fouten maken: vraag bij twijfel een volwassene.' : 'Lumi werkt nu zonder internet: hulp bij sommen en opdrachten.'}</p>
+          </section>
+        </div>
+      )}
+      {allDone && !done && (
+        <button className="btn mt-4 text-xl" onClick={async () => { setDone(true); await rewardEffort(child.id, 'huiswerk', stats.current.id); }}>Al mijn oefeningen zijn klaar!</button>
+      )}
+    </Page>
+  );
+}
+
+function arabicNote(text: string): string {
+  const i = arabicInfo(text);
+  const marks = Object.entries(i.harakat).map(([k, n]) => `${n}× ${k}`).join(', ');
+  return marks ? ` Ik zie Arabische letters met klinkertekens: ${marks}. Laat de uitspraak horen door je juf of de opname van de leerkracht.` : ' Ik zie Arabische letters. Voor de uitspraak luister je naar je juf of de opname van de leerkracht.';
+}
+
+/** Nakijken: enkel 'juist' of 'kijk nog eens', nooit het antwoord. Onleesbaar = niet fout. */
+function CheckAnswers({ hw, onHelp, aiOn }: { hw: Homework; onHelp: (i: number) => void; aiOn: boolean }) {
+  const sums = hw.exercises.flatMap((e, i) => findSums(e.text).map((s) => ({ s, i })));
+  if (!sums.length) {
+    return (
+      <div className="card grid gap-2">
+        <p>Ik kan hier geen sommen met antwoorden vinden.</p>
+        <p>{aiOn ? 'Vraag de coach om samen je antwoorden te bekijken.' : 'Laat dit huiswerk nakijken door mama, papa of de juf.'}</p>
+      </div>
+    );
+  }
+  return (
+    <section className="card" aria-labelledby="nk">
+      <h2 id="nk" className="text-xl font-bold">Zo ver ben je</h2>
+      <ul className="mt-3 grid gap-2">
+        {sums.map(({ s, i }, k) => {
+          const right = solveSum(s);
+          const status = s.given === undefined ? 'leeg' : s.given === right ? 'juist' : 'kijk';
+          return (
+            <li key={k} className="flex flex-wrap items-center gap-3 rounded-xl border-2 p-3 text-xl">
+              <span className="font-bold">{s.a} {s.op === 'x' ? '×' : s.op} {s.b} = {s.given ?? '…'}</span>
+              {status === 'juist' && <span className="font-bold text-green-700">✔ Juist!</span>}
+              {status === 'kijk' && <><span className="font-bold">🔍 Kijk nog eens</span><button className="btn btn-soft !min-h-10" onClick={() => onHelp(i)}>Help me</button></>}
+              {status === 'leeg' && <span className="text-base">Ik kan je antwoord niet lezen, of het is nog leeg. Dat telt niet als fout.</span>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-sm">De tablet leest geschreven cijfers niet altijd goed. Klopt iets niet? Laat het een volwassene nakijken.</p>
+    </section>
+  );
+}

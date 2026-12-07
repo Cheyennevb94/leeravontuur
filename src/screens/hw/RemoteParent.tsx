@@ -1,0 +1,83 @@
+// "Ouder op gsm": de ouder meldt zich aan met e-mail, ziet de samenvatting per
+// kind en voegt woordenlijsten, toetsen en huiswerk toe. Alles via Supabase
+// met RLS per gezin; niets van de tablet wordt hier lokaal bewaard.
+import { useEffect, useState } from 'react';
+import { useApp } from '../../app/AppContext';
+import { Page, TopBar } from '../../components/ui';
+import { cloudConfigured, cloudStatus, type CloudStatus } from '../../ai/cloud';
+import { remoteAddHomework, remoteChildren, remoteDeleteList, remoteLists, remoteSaveList, remoteSaveTest, remoteSummary, remoteTests } from '../../sync/sync';
+import type { HwSummary } from '../../homework/hwStats';
+import type { HwSubject, PlannedTest, WordList } from '../../homework/types';
+import { CloudLink, HwSummaryView, SUBJECT_NAMES, TestForm, WordListForm } from './ParentHw';
+
+export function RemoteParent() {
+  const { go } = useApp();
+  const [st, setSt] = useState<CloudStatus | null>(null);
+  const [kids, setKids] = useState<{ id: string; display_name: string; grade: number }[]>([]);
+  const [sel, setSel] = useState<string | null>(null);
+  const refresh = async () => {
+    const s = await cloudStatus();
+    setSt(s);
+    if (s.role === 'ouder') { const k = await remoteChildren(); setKids(k); setSel((x) => x ?? k[0]?.id ?? null); }
+  };
+  useEffect(() => { refresh(); const t = setInterval(refresh, 30000); return () => clearInterval(t); }, []);
+
+  return (
+    <Page>
+      <TopBar title="Ouder op gsm" onBack={() => go({ name: 'pick' })} />
+      <div className="grid gap-4">
+        {!cloudConfigured() && <p className="card">Deze versie draait zonder cloud. Koppelen met de gsm kan pas als de app met een eigen Supabase-project gebouwd is.</p>}
+        <CloudLink phone />
+        {st?.role === 'ouder' && kids.length === 0 && <p className="card">Nog geen kinderen zichtbaar. Koppel eerst de tablet met een koppelcode en druk daar op “Nu synchroniseren”.</p>}
+        {st?.role === 'ouder' && kids.length > 0 && (
+          <>
+            <div className="flex flex-wrap gap-2" aria-label="Kind kiezen">
+              {kids.map((k) => <button key={k.id} className="option !min-h-12" aria-pressed={sel === k.id} onClick={() => setSel(k.id)}>{k.display_name} ({k.grade}de lj.)</button>)}
+            </div>
+            {sel && <RemoteChild key={sel} childId={sel} />}
+          </>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+function RemoteChild({ childId }: { childId: string }) {
+  const [sum, setSum] = useState<{ payload: HwSummary; updated_at: string } | null>(null);
+  const [lists, setLists] = useState<WordList[]>([]);
+  const [tests, setTests] = useState<PlannedTest[]>([]);
+  const [hw, setHw] = useState({ title: '', subject: 'nederlands' as HwSubject, body: '' });
+  const [msg, setMsg] = useState('');
+  const load = async () => {
+    setSum(await remoteSummary(childId));
+    setLists(await remoteLists(childId));
+    setTests(await remoteTests(childId));
+  };
+  useEffect(() => { load(); }, [childId]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="grid gap-4">
+      {sum ? <><p className="text-sm">Laatste update van de tablet: {new Date(sum.updated_at).toLocaleString('nl-BE')}</p><HwSummaryView s={sum.payload} /></> : <p className="card">Nog geen samenvatting. Ze komt na de eerste synchronisatie van de tablet.</p>}
+      <section className="card grid gap-3">
+        <h2 className="display text-2xl">Woordenlijst toevoegen</h2>
+        <WordListForm childId={childId} onSave={async (l) => { await remoteSaveList({ ...l, source: 'gsm' }); load(); }} />
+        {lists.length > 0 && <ul className="grid gap-2">{lists.map((l) => (
+          <li key={l.id} className="flex items-center gap-2 rounded-xl border-2 p-2"><span className="flex-1">{l.title} · {l.week} · {l.words.length} woorden</span><button className="btn btn-ghost !min-h-10" onClick={async () => { await remoteDeleteList(l.id); load(); }}>Verwijder</button></li>
+        ))}</ul>}
+      </section>
+      <section className="card grid gap-3">
+        <h2 className="display text-2xl">Toets plannen</h2>
+        <TestForm childId={childId} lists={lists} onSave={async (t) => { await remoteSaveTest(t); load(); }} />
+        {tests.length > 0 && <ul className="list-disc pl-5">{tests.map((t) => <li key={t.id}>{t.title} · {SUBJECT_NAMES[t.subject]} · {new Date(t.date).toLocaleDateString('nl-BE')}</li>)}</ul>}
+      </section>
+      <section className="card grid gap-3">
+        <h2 className="display text-2xl">Huiswerk doorsturen</h2>
+        <p className="text-sm">Typ of plak de opdracht. Gebruik geen namen of schoolgegevens. Op de tablet verschijnt het onder “Praat met mijn coach”.</p>
+        <input className="rounded-xl border-2 p-3" placeholder="Titel, bv. Rekenen blz. 34" value={hw.title} onChange={(e) => setHw({ ...hw, title: e.target.value })} />
+        <select className="rounded-xl border-2 p-3" value={hw.subject} onChange={(e) => setHw({ ...hw, subject: e.target.value as HwSubject })}>{Object.entries(SUBJECT_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <textarea className="rounded-xl border-2 p-3" rows={5} value={hw.body} onChange={(e) => setHw({ ...hw, body: e.target.value })} placeholder={'12 + 9 =\n35 - 8 ='} />
+        <button className="btn" onClick={async () => { try { if (!hw.title.trim() || !hw.body.trim()) throw new Error('Vul een titel en de opdracht in.'); await remoteAddHomework(childId, hw.title, hw.subject, hw.body); setHw({ ...hw, title: '', body: '' }); setMsg('Doorgestuurd. De tablet haalt het op bij de volgende synchronisatie.'); } catch (e) { setMsg((e as Error).message); } }}>Doorsturen naar de tablet</button>
+        {msg && <p role="status">{msg}</p>}
+      </section>
+    </div>
+  );
+}

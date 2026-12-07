@@ -1,4 +1,25 @@
-# Skills, plugins, MCP-servers en agents – 3.1
+# Skills, plugins, MCP-servers en agents – 4.0
+
+Bouwsessie 7 december 2026.
+
+## Echt gebruikt
+| Wat | Soort | Waarvoor |
+|---|---|---|
+| `claude-api` | skill | Juiste SDK-aanroep, model-id's en prijzen (Opus 5.5 / Haiku 5.5), gestructureerde uitvoer, prompt caching voor de Edge Function |
+| WebSearch / WebFetch | ingebouwd | Voorwaarden en prijzen van Anthropic, OpenAI, Gemini; Tesseract.js; Web Speech API; AVG-leeftijd België |
+| Supabase (MCP) | MCP | Organisatie en plan nakijken (gratis), project "leeravontuur" aanmaken na toestemming, migratie |
+| Vercel (MCP) | MCP | Team nakijken; nog niets aangemaakt |
+| memory, hearthbot | MCP | Projectgeheugen, voortgang en vragen aan de ouder |
+| `leeravontuur-qa`, `-security`, `-design`, `-pedagogiek`, `-arabisch` | projectskills | Testvolgorde, veiligheidschecklist, ontwerp en didactiek |
+
+## Nieuw gemaakt in 4.0
+`leeravontuur-huiswerkcoach`, `leeravontuur-dictee`, `leeravontuur-spraak`, `leeravontuur-ai-veiligheid` in `.claude/skills/`.
+
+## Niet gebruikt
+Figma/Canva (eigen SVG volstaat), claude-in-chrome en de pc van de gebruiker (tests in de cloud; toesteltest volgt op de tablet), subagents (niet gevraagd).
+
+
+## 3.1 (archief)
 
 Inventaris zoals beschikbaar in de bouwsessie van 5 december 2026. Niets verzonnen: alleen wat in de sessie echt te zien was.
 

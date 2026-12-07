@@ -28,12 +28,12 @@ async function makeV1Database() {
   db.close();
 }
 
-describe('databasemigratie v1 → v2', () => {
+describe('databasemigratie v1 → v3', () => {
   it('behoudt profielen, XP, munten, resultaten en pincode', async () => {
     await makeV1Database();
     const db = await getDB();
-    expect(db.version).toBe(2);
-    expect([...db.objectStoreNames]).toEqual(expect.arrayContaining(['content', 'media', 'profiles', 'ledger']));
+    expect(db.version).toBe(3);
+    expect([...db.objectStoreNames]).toEqual(expect.arrayContaining(['content', 'media', 'profiles', 'ledger', 'scans', 'wordLists', 'dictations', 'spelling', 'aiUsage']));
     const [p] = await repo.listProfiles();
     expect(p.name).toBe('Lina');
     expect(p.practiceMode).toBe('normaal');

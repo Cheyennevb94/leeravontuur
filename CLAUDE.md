@@ -1,4 +1,4 @@
-# Mijn Leeravontuur 3.1 – werkafspraken voor Claude
+# Mijn Leeravontuur 4.0 – werkafspraken voor Claude
 
 Educatieve PWA voor kinderen van 7–9 jaar (2de en 3de leerjaar, Vlaanderen). Alles is Nederlandstalig (Vlaamse varianten: juf, meester, boterham, leerjaar).
 
@@ -28,8 +28,11 @@ Educatieve PWA voor kinderen van 7–9 jaar (2de en 3de leerjaar, Vlaanderen). A
 - 3.1: `src/content/resolve.ts` (centrale lesresolver, ook Arabisch en herhaling), `guides.ts` en `coach.ts` (leercoach Lumi), `domain/planning.ts` (weekplanning), `domain/report.ts` (dashboardcijfers), `db/contentRepo.ts` (leerkracht-controle voor religieuze inhoud, stores `content` en `media`, DB v2), `print/WorkbookDocument.tsx` + `scripts/make-pdfs.mjs` (werkboeken), `components/art/*` (Lumi, avatars, werelden).
 - Statistiek: één categorie per vraag via `attemptCategory` (eerste / poging / hulp / fout). "Hulp" = door het kind gekozen hulp.
 
+- 4.0: `src/homework/` (types, hwRepo, analyze, hwStats; DB v3 met stores scans, homework, wordLists, dictations, spelling, reading, tests, coach, aiUsage), `src/ocr/` (Tesseract.js lokaal, beeldbewerking, PDF), `src/coach/` (lokale rekencoach), `src/speech/` (TTS/STT), `src/dictation/`, `src/spelling/`, `src/reading/`, `src/ai/` (privacy-masker, Supabase-client), `src/sync/`, `src/screens/hw/*`, `supabase/` (migratie, Edge Functions coach en account; gedeelde logica in `_shared/` met unit tests).
+
 ## Harde regels
-- Geen netwerkverkeer met kindgegevens. Geen analytics, advertenties, ranglijsten, sociale functies, lootboxes, aankopen of verplichte timers.
+- Geen netwerkverkeer met kindgegevens, behalve (4.0) na uitdrukkelijke toestemming van de ouder: gemaskeerde tekst naar de eigen Edge Function, en sync van woordenlijsten/toetsen/samenvatting met RLS per gezin. Geen geheime sleutels in de frontend; geen betaalde resources zonder toestemming van de eigenaar.
+- Handschrift en spraak nooit automatisch fout rekenen; twijfel → ouder. Geen analytics, advertenties, ranglijsten, sociale functies, lootboxes, aankopen of verplichte timers.
 - Elke boeking in de ledger heeft een deterministische id (idempotent). XP mag nooit dalen; munten uitgeven raakt XP niet.
 - Toon geen verzonnen leerresultaten in echte profielen.
 - Arabisch/Koran: **geen Koranttekst genereren of overtypen**, geen uitspraakbeoordeling, geen computerstem als recitatie. Religieuze inhoud enkel via `contentRepo` (status concept → goedgekeurd door een bevoegde leerkracht); kinderen zien enkel `approvedContent()`. Alle Arabische vragen hebben `needsReview: true` tot een bevoegde leerkracht ze nakijkt. Koranttekst enkel uit een gecontroleerde bron met bronvermelding en na goedkeuring.
@@ -38,4 +41,4 @@ Educatieve PWA voor kinderen van 7–9 jaar (2de en 3de leerjaar, Vlaanderen). A
 - Kindvriendelijke taal: kort, positief, nooit bestraffend.
 
 ## Projectskills (`.claude/skills/`)
-leeravontuur-inhoud, -qa, -design, -pedagogiek, -arabisch, -gamification, -security, -pdf. Gebruik de passende skill vóór je aan dat onderdeel werkt.
+leeravontuur-inhoud, -qa, -design, -pedagogiek, -arabisch, -gamification, -security, -pdf, en sinds 4.0 -huiswerkcoach, -dictee, -spraak, -ai-veiligheid. Gebruik de passende skill vóór je aan dat onderdeel werkt.

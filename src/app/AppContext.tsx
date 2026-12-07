@@ -17,7 +17,17 @@ export type Route =
   | { name: 'settings' }
   | { name: 'parentGate'; next: 'parent' }
   | { name: 'parent' }
-  | { name: 'print' };
+  | { name: 'print' }
+  // 4.0
+  | { name: 'scan'; purpose: 'help' | 'verbeter' | 'woordenlijst' | 'lezen' }
+  | { name: 'coach'; homeworkId?: string; check?: boolean }
+  | { name: 'dictee'; editList?: string }
+  | { name: 'dicteeRun'; listId: string; mode: import('../homework/types').DictationMode; support: 'proef' | 'oefen'; method: import('../homework/types').AnswerMethod; order: 'origineel' | 'willekeurig' }
+  | { name: 'dicteeCheck'; resultId: string }
+  | { name: 'spelling' }
+  | { name: 'lezen'; homeworkId?: string }
+  | { name: 'toets' }
+  | { name: 'gsmOuder' };
 
 interface Ctx {
   route: Route;
@@ -51,6 +61,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     reloadProfiles().then(() => setReady(true));
     // Vraag persistente opslag aan zodat de browser de gegevens niet zomaar wist.
     navigator.storage?.persist?.().catch(() => undefined);
+    // Tijdelijke foto's van huiswerk automatisch wissen na de bewaartermijn.
+    import('../homework/hwRepo').then((m) => m.purgeExpiredScans()).catch(() => undefined);
+    // Gekoppelde tablet: stil synchroniseren bij het opstarten (enkel als cloud ingesteld is).
+    if (import.meta.env.VITE_SUPABASE_URL) import('../sync/sync').then((m) => m.syncTablet()).catch(() => undefined);
   }, [reloadProfiles]);
 
   const child = profiles.find((p) => p.id === childId) ?? null;

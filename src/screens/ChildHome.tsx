@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Coins, Gamepad2, Gift, Moon, Play, Repeat, Settings, Shirt, Sparkles, Star, Users } from 'lucide-react';
-import { useApp } from '../app/AppContext';
+import { useApp, type Route } from '../app/AppContext';
 import * as repo from '../db/repo';
 import { currentWeek, getProgram, monthGoals } from '../content/program';
 import { resolveQuestion } from '../content/resolve';
@@ -17,6 +17,15 @@ import { AdventureMap } from '../components/AdventureMap';
 const SUBJECT_LABEL = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' } as const;
 const SUBJECT_ICON = { rekenen: '🔢', nederlands: '📖', wo: '🌍', arabisch: '🌙' } as const;
 const EXTRA_LABEL = { arabisch: '🌙 Arabisch', herhaling: '🔁 Herhalen', spel: '🎲 Een spelletje', vrij: '🌳 Vrije dag' } as const;
+
+const HW_TILES = [
+  { label: 'Help met mijn huiswerk', icon: '📸', route: { name: 'scan', purpose: 'help' } },
+  { label: 'Praat met mijn coach', icon: '💬', route: { name: 'coach' } },
+  { label: 'Mijn woordendictee', icon: '✏️', route: { name: 'dictee' } },
+  { label: 'Verbeter mijn huiswerk', icon: '✅', route: { name: 'scan', purpose: 'verbeter' } },
+  { label: 'Mijn leescoach', icon: '📚', route: { name: 'lezen' } },
+  { label: 'Oefen voor mijn toets', icon: '🎯', route: { name: 'toets' } },
+] satisfies { label: string; icon: string; route: Route }[];
 
 function greeting(h: number) {
   if (h < 12) return 'Goeiemorgen';
@@ -96,6 +105,15 @@ export function ChildHome() {
           )}
         </div>
       </section>
+
+      {/* Huiswerkhulp: zes grote knoppen */}
+      <nav className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3" aria-label="Huiswerkhulp">
+        {HW_TILES.map((t) => (
+          <button key={t.label} className="tile hw-tile !min-h-28 text-xl" onClick={() => go(t.route)}>
+            <span className="text-4xl" aria-hidden>{t.icon}</span> {t.label}
+          </button>
+        ))}
+      </nav>
 
       {/* Weekplanning */}
       <section className="card mt-6" aria-labelledby="weektitle">

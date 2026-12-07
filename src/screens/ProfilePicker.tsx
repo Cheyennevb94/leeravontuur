@@ -1,4 +1,4 @@
-import { Lock, Plus } from 'lucide-react';
+import { Lock, Smartphone, Plus } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { Avatar, Page } from '../components/ui';
 import { getTheme } from '../themes/themes';
@@ -39,6 +39,9 @@ export function ProfilePicker() {
       <div className="mt-10 text-center">
         <button className="btn btn-ghost" onClick={() => go({ name: 'parentGate', next: 'parent' })}>
           <Lock aria-hidden size={20} /> Voor ouders
+        </button>
+        <button className="btn btn-ghost" onClick={() => go({ name: 'gsmOuder' })}>
+          <Smartphone aria-hidden size={20} /> Ouder op gsm
         </button>
       </div>
     </Page>

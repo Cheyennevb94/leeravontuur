@@ -1,0 +1,204 @@
+// Types voor versie 4.0: huiswerkscanner, coach, dictee, spellingtrainer,
+// leescoach en AI-gebruik. Opgeslagen in IndexedDB v3 (zie src/db/db.ts).
+import type { Grade } from '../domain/types';
+
+export type HwSubject = 'rekenen' | 'nederlands' | 'wo' | 'arabisch' | 'onbekend';
+
+/** Eén herkend woord met vertrouwen (0-100) en positie op de pagina. */
+export interface OcrWord {
+  text: string;
+  conf: number;
+  bbox?: { x0: number; y0: number; x1: number; y1: number };
+}
+export interface OcrResult {
+  text: string;
+  confidence: number; // gemiddelde 0-100
+  words: OcrWord[];
+  lang: string;
+  engine: 'tesseract' | 'pdf-tekst' | 'ai' | 'manueel';
+}
+
+/** Een gescande pagina. Foto's zijn tijdelijk en worden automatisch gewist. */
+export interface ScanPage {
+  id: string;
+  childId: string;
+  scanId: string;
+  index: number;
+  image?: Blob; // bewerkte afbeelding; verdwijnt na expiresAt
+  ocr?: OcrResult;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface Exercise {
+  id: string;
+  text: string; // gecontroleerde tekst van één oefening
+  /** Opdrachtzin die bij deze som hoort (bv. "Reken uit."). */
+  instruction?: string;
+  kind: 'som' | 'tekst' | 'arabisch' | 'woordenlijst';
+}
+
+/** Een huiswerkopdracht na controle door het kind of de ouder. */
+export interface Homework {
+  id: string;
+  childId: string;
+  title: string;
+  subject: HwSubject;
+  subjectGuess: HwSubject;
+  text: string; // gecontroleerde tekst (geen foto)
+  exercises: Exercise[];
+  createdAt: string;
+  source: 'scan' | 'pdf' | 'manueel' | 'gsm';
+  /** Statistiek per oefening: hints, zelfstandig, juist. */
+  progress: Record<string, { hints: number; solo: boolean; done: boolean; aiCalls: number }>;
+  updatedAt: string;
+}
+
+export interface WordItem {
+  id: string;
+  text: string;
+  sentence?: string; // voorbeeldzin (van ouder of school)
+}
+export interface WordList {
+  id: string;
+  childId: string;
+  title: string;
+  week: string; // ISO-week, bv. 2026-W50
+  testDate?: string; // datum van het schooldictee
+  words: WordItem[];
+  source: 'foto' | 'pdf' | 'manueel' | 'gsm' | 'ingebouwd';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DictationMode = 'woorden' | 'zinnen-met-woord' | 'volledige-zinnen' | 'moeilijke-woorden' | 'proef' | 'oefen';
+export type AnswerMethod = 'typen' | 'tablet' | 'papier';
+export type WordVerdict = 'juist' | 'fout' | 'twijfel' | 'niet-gemaakt';
+
+export interface DictationWordResult {
+  wordId: string;
+  expected: string;
+  written?: string; // wat het kind (volgens typen of herkenning) schreef
+  verdict: WordVerdict;
+  /** Hoe zeker de herkenning is (enkel bij tablet/papier). */
+  ocrConf?: number;
+  checkedBy?: 'automatisch' | 'kind' | 'ouder';
+  /** Verwijzing naar een tijdelijke uitsnede van het handschrift (store 'scans'). */
+  cropId?: string;
+  /** Mogelijke spellingcategorie volgens de herkenning (nog niet bevestigd). */
+  suggestion?: string;
+  hints: number;
+  categories: string[]; // spellingcategorieën van de fout
+}
+export interface DictationResult {
+  id: string;
+  childId: string;
+  listId: string;
+  mode: DictationMode;
+  /** proef = zonder hulp en zonder spelling te tonen; oefen = met hulp en meteen feedback */
+  support: 'proef' | 'oefen';
+  method: AnswerMethod;
+  at: string;
+  seconds: number;
+  words: DictationWordResult[];
+  /** true zolang een ouder twijfelgevallen nog moet nakijken. */
+  needsParentCheck: boolean;
+}
+
+/** Persoonlijke spellingtrainer: één item per woord dat moeilijk was. */
+export interface SpellingItem {
+  id: string; // `${childId}:${woord}`
+  childId: string;
+  word: string;
+  categories: string[];
+  box: number; // Leitner 0..4
+  due: string;
+  lapses: number;
+  correctStreak: number;
+  lastWrong?: string;
+  history: { at: string; ok: boolean }[];
+}
+
+export interface ReadingSession {
+  id: string;
+  childId: string;
+  title: string;
+  at: string;
+  sentences: number;
+  readAloud: number; // zinnen zelf hardop gelezen
+  flaggedWords: string[]; // mogelijke leesfouten (nooit automatisch fout)
+  practicedWords: string[];
+  questionsAnswered: number;
+  seconds: number;
+}
+
+export interface PlannedTest {
+  id: string;
+  childId: string;
+  title: string;
+  subject: HwSubject;
+  date: string;
+  wordListId?: string;
+  homeworkId?: string;
+  note?: string;
+  updatedAt: string;
+}
+
+/** Lokaal logboek van AI-oproepen (kosten zoals de server ze meldt). */
+export interface AiUsage {
+  id: string;
+  childId?: string;
+  at: string;
+  kind: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costEur: number;
+}
+
+/** Coachsessie: wat er gebeurde, zonder volledige gesprekken permanent te bewaren. */
+export interface CoachSession {
+  id: string;
+  childId: string;
+  homeworkId?: string;
+  subject: HwSubject;
+  at: string;
+  seconds: number;
+  hints: number;
+  solvedSolo: number;
+  solvedWithHelp: number;
+  aiCalls: number;
+  spoken: boolean;
+}
+
+export interface HwSettings {
+  key: 'hw-settings';
+  /** Ouder gaf toestemming voor de online AI-coach (AVG art. 8: ouder beslist onder 13 jaar). */
+  aiConsent: boolean;
+  aiConsentAt?: string;
+  /** Foto's mogen naar de AI-dienst (anders enkel gemaskeerde tekst). */
+  photosToAi: boolean;
+  /** Online spraakherkenning toestaan (Chrome kan audio naar Google sturen). */
+  onlineSpeech: boolean;
+  /** Dagen dat een huiswerkfoto lokaal blijft (0 = meteen na herkenning wissen). */
+  photoRetentionDays: number;
+  monthlyBudgetEur: number;
+  dailyAiLimit: number;
+  speechRate: number; // 0.5 .. 1.3
+  voiceURI?: string;
+  conversationMode: boolean;
+}
+
+export const DEFAULT_HW_SETTINGS: HwSettings = {
+  key: 'hw-settings',
+  aiConsent: false,
+  photosToAi: false,
+  onlineSpeech: false,
+  photoRetentionDays: 3,
+  monthlyBudgetEur: 5,
+  dailyAiLimit: 40,
+  speechRate: 0.85,
+  conversationMode: false
+};
+
+export type { Grade };
