@@ -19,6 +19,7 @@ export function RemoteParent() {
   const refresh = async () => {
     const s = await cloudStatus();
     setSt(s);
+    if (s.signedIn && (location.search || location.hash)) history.replaceState(null, '', '/'); // aanmeldgegevens uit de adresbalk
     if (s.role === 'ouder') { const k = await remoteChildren(); setKids(k); setSel((x) => x ?? k[0]?.id ?? null); }
   };
   useEffect(() => { refresh(); const t = setInterval(refresh, 30000); return () => clearInterval(t); }, []);

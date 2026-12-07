@@ -33,7 +33,12 @@ export async function cloudStatus(): Promise<CloudStatus> {
     const sb = await supabase();
     const { data } = await sb.auth.getSession();
     if (!data.session) return base;
-    const { data: m } = await sb.from('family_members').select('family_id, role').eq('user_id', data.session.user.id).maybeSingle();
+    let { data: m } = await sb.from('family_members').select('family_id, role').eq('user_id', data.session.user.id).maybeSingle();
+    // Ouder kwam binnen via de aanmeldlink: maak (eenmalig) het gezin aan.
+    if (!m && !data.session.user.is_anonymous) {
+      const { error } = await sb.rpc('create_family');
+      if (!error) ({ data: m } = await sb.from('family_members').select('family_id, role').eq('user_id', data.session.user.id).maybeSingle());
+    }
     return { ...base, signedIn: true, anonymous: !!data.session.user.is_anonymous, familyId: (m?.family_id as string) ?? null, role: (m?.role as CloudStatus['role']) ?? null };
   } catch {
     return base;
@@ -43,7 +48,8 @@ export async function cloudStatus(): Promise<CloudStatus> {
 /** Ouder: aanmelden met e-mail (eenmalige code of link, geen wachtwoord). */
 export async function parentSendCode(email: string) {
   const sb = await supabase();
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  // De standaardmail van Supabase bevat een aanmeldlink (een code vraagt eigen SMTP). De link brengt de ouder terug naar 'Ouder op gsm'.
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: `${location.origin}/?ouder=1` } });
   if (error) throw new Error('Kon de code niet sturen. Controleer het e-mailadres.');
 }
 export async function parentVerifyCode(email: string, token: string) {

@@ -46,7 +46,8 @@ interface Ctx {
 const AppCtx = createContext<Ctx | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [route, setRoute] = useState<Route>({ name: 'pick' });
+  // Terug van de aanmeldlink in de e-mail: meteen naar 'Ouder op gsm'.
+  const [route, setRoute] = useState<Route>(() => (typeof location !== 'undefined' && (/[?&]ouder=1/.test(location.search) || /access_token=|error_description=/.test(location.hash)) ? { name: 'gsmOuder' } : { name: 'pick' }) as Route);
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
   const [childId, setChildId] = useState<string | null>(() => sessionStorage.getItem('childId'));
   const [balance, setBalance] = useState({ xp: 0, coins: 0 });

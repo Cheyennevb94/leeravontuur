@@ -245,10 +245,15 @@ export function CloudLink({ phone }: { phone?: boolean }) {
       )}
       {!st.signedIn && phone && (
         <>
-          <p>Meld je aan met je e-mailadres. Je krijgt een code van 6 cijfers. Er is geen wachtwoord nodig.</p>
+          <p>Meld je aan met je e-mailadres. Je krijgt een e-mail met een aanmeldlink. Er is geen wachtwoord nodig.</p>
           <input type="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jij@voorbeeld.be" aria-label="E-mailadres" autoComplete="email" />
-          {!sent ? <button className="btn" onClick={run(async () => { await parentSendCode(email); setSent(true); })}>Stuur mij een code</button> : (
-            <div className="flex flex-wrap gap-2"><input className={field} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" aria-label="Code uit de e-mail" /><button className="btn" onClick={run(() => parentVerifyCode(email, code))}>Aanmelden</button></div>
+          {!sent ? <button className="btn" onClick={run(async () => { await parentSendCode(email); setSent(true); })}>Stuur mij een aanmeldlink</button> : (
+            <div className="grid gap-2">
+              <p className="rounded-xl bg-soft p-2" role="status">Kijk in je mailbox (ook bij spam). Open de link <b>op deze gsm</b>. Je komt dan vanzelf hier terug, aangemeld.</p>
+              <details><summary className="text-sm">Staat er een code van 6 cijfers in de e-mail?</summary>
+                <div className="mt-2 flex flex-wrap gap-2"><input className={field} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" aria-label="Code uit de e-mail" /><button className="btn" onClick={run(() => parentVerifyCode(email, code))}>Aanmelden</button></div>
+              </details>
+            </div>
           )}
           <p className="text-sm">Door je aan te melden geef je als ouder toestemming om de gegevens van je kind te verwerken zoals beschreven in de privacyuitleg. Je kan alles op elk moment wissen.</p>
         </>
