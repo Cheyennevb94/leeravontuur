@@ -1,4 +1,20 @@
-# Testen – Mijn Leeravontuur 4.0
+# Testen – Mijn Leeravontuur 4.1
+
+## Resultaat 7 december 2026 (cloud, Linux, Chrome)
+- `tsc -b --noEmit`: geen fouten. Geen aparte ESLint ingesteld; strikte TypeScript is de lint-stap.
+- Vitest: 153 tests groen (nieuw: budget, intenties, persoonlijke herhaling/herinneringen, handschrift-statussen, auto-uitsnijden, modelkeuze en woordcontrole server-side).
+- Playwright: 50 tests groen, plus de screenshotreeks 4.1 op desktop/tablet/gsm. Nieuw: kindtegels, AI-beheer (+axe, geen extern verkeer), testcentrum (+axe), schrijfbord pen/gum/ongedaan/opnieuw, persoonlijke herhaling + herinnering.
+- Database: `bash scripts/test-db.sh` → RLS-TEST GESLAAGD (toestel kan niet reserveren, reservering telt mee in budget, AI uit blokkeert, grootboek zonder dubbels en onveranderbaar).
+- `npm audit --omit=dev`: 0 kwetsbaarheden.
+
+## Niet getest (eerlijk)
+- Echte Anthropic-oproepen (betaald, wacht op toestemming), echte Supabase-cloud (migraties nog niet toegepast), Vercel.
+- Camera, microfoon, S Pen, stemmen, installatie op de Samsung-tablet: via het Testcentrum op het toestel zelf.
+- Firefox/Safari: niet geïnstalleerd (toestemming nodig).
+
+---
+
+## Archief 4.0
 
 ## Resultaat 7 december 2026 (cloud, Linux, Chrome)
 - `tsc -b --noEmit`: geen fouten. `npx tsc -p supabase/functions`: geen fouten.

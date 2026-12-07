@@ -1,4 +1,4 @@
-# Mijn Leeravontuur 4.0
+# Mijn Leeravontuur 4.1
 
 Rustige leerapp voor het 2de en 3de leerjaar (Vlaanderen): rekenen, Nederlands, wereldoriëntatie en een apart traject Arabisch en Koranvoorbereiding. Met leercoach Lumi, een avonturenkaart, spelletjes, beloningen zonder druk, een ouderdashboard en 8 afdrukbare werkboeken. Nieuw in 4.0: huiswerkscanner, huiswerkcoach met voorlezen en spraak, woordendictee, spellingtrainer, leescoach, toetsvoorbereiding en koppeling met de gsm van de ouder. Zonder cloud werkt alles offline en blijft alles op het toestel; de online AI-coach en de gsm-koppeling zijn optioneel en staan standaard uit.
 

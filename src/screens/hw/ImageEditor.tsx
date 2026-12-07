@@ -1,7 +1,7 @@
 // Foto bewerken: draaien, bijsnijden, verbeteren en namen verbergen.
 import { useEffect, useRef, useState } from 'react';
 import { Check, Contrast, Crop, EyeOff, RotateCcw, RotateCw, Undo2 } from 'lucide-react';
-import { crop, enhance, photoQuality, rotate, type PhotoQuality } from '../../ocr/image';
+import { autoCrop, crop, enhance, photoQuality, rotate, type PhotoQuality } from '../../ocr/image';
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Tool = 'geen' | 'snijden' | 'verbergen';
@@ -78,6 +78,7 @@ export function ImageEditor({ source, onDone, onCancel }: { source: HTMLCanvasEl
         <button className="btn btn-soft" onClick={() => push(rotate(cur, -1))}><RotateCcw aria-hidden /> Draai links</button>
         <button className="btn btn-soft" onClick={() => push(rotate(cur, 1))}><RotateCw aria-hidden /> Draai rechts</button>
         <button className="btn btn-soft" aria-pressed={tool === 'snijden'} onClick={() => { setRect({ x: 0.05, y: 0.05, w: 0.9, h: 0.9 }); setTool(tool === 'snijden' ? 'geen' : 'snijden'); }}><Crop aria-hidden /> Bijsnijden</button>
+        <button className="btn btn-soft" onClick={() => push(autoCrop(cur))}>Blad uitsnijden</button>
         <button className="btn btn-soft" onClick={() => push(enhance(cur))}><Contrast aria-hidden /> Verbeteren</button>
         <button className="btn btn-soft" onClick={() => push(enhance(cur, { binarize: true }))}>Zwart-wit</button>
         <button className="btn btn-soft" aria-pressed={tool === 'verbergen'} onClick={() => { setRect({ x: 0.05, y: 0.02, w: 0.5, h: 0.08 }); setTool(tool === 'verbergen' ? 'geen' : 'verbergen'); }}><EyeOff aria-hidden /> Naam verbergen</button>

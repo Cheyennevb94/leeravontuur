@@ -10,7 +10,7 @@ for (const g of GAMES) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/');
     await createProfile(page, 'Speler', 2, { firstTime: true });
-    await page.getByRole('button', { name: 'Spelletjes' }).click();
+    await page.getByRole('button', { name: 'Mijn spelletjes' }).click();
     await page.getByRole('button', { name: new RegExp(g.title) }).click();
     await expect(page.getByRole('heading', { level: 1, name: new RegExp(g.title) })).toBeVisible();
 

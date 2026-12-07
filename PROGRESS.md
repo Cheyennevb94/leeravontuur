@@ -1,4 +1,28 @@
-# Voortgang – Mijn Leeravontuur 4.0
+# Voortgang – Mijn Leeravontuur 4.1
+
+Laatste update: 7 december 2026 (4.1). Legenda: ✅ klaar en getest · 🟡 klaar, test op het toestel of in de cloud nodig · ⬜ niet gedaan
+
+| Onderdeel 4.1 | Status | Opmerking |
+|---|---|---|
+| Alle 4.0-functies behouden | ✅ | 153 unit + 50 browsertests groen |
+| AI-beheer: standen, budget, kosten per model/onderdeel/kind | ✅ | e2e + unit; echte kosten pas na live gebruik |
+| Server-side budget, gelijktijdigheid, rate limit, ledger | ✅ | lokale Postgres-test "RLS-TEST GESLAAGD" |
+| Supabase-project leeravontuur: tabellen + Edge Functions | 🟡 | migraties wachten op bevestiging in Supabase |
+| Anthropic live | 🟡 | sleutel staat volgens de eigenaar als secret; betaalde test enkel met toestemming |
+| Handschrift drie statussen, ouder corrigeert | ✅/🟡 | logica getest; echt handschrift op de tablet nog testen |
+| Arabisch met harakat via AI | 🟡 | niet live getest (betaald) |
+| Scanner uitsnijden, wazig-check | ✅ | unit-tests op beeldfuncties |
+| Pratende coach, intenties, pauze | ✅/🟡 | logica getest; kinderspraak op toestel testen |
+| Dictee persoonlijke herhaling, herinneringen, gum/ongedaan | ✅ | e2e |
+| Testcentrum, installatiekaart | ✅ | hardware zelf enkel op het toestel |
+| PWA-iconen, manifest | ✅ | build + screenshots |
+| APK (Capacitor) | ⬜ | Android SDK niet geïnstalleerd (toestemming nodig); PWA volstaat |
+| GitHub privé-repo | ⬜ | geen repo zichtbaar; koppeling nodig |
+| Vercel HTTPS-link | ⬜ | account nog aan te maken |
+
+---
+
+## Archief 4.0
 
 Laatste update: 7 december 2026 (4.0: huiswerkcoach, spraak en dictee).
 

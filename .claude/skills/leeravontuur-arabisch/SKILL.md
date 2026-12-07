@@ -11,6 +11,7 @@ description: Arabisch-, Koran- of islamgerelateerde inhoud van Mijn Leeravontuur
 3. Alle religieuze inhoud (soeratekst, recitatie, verhaal, letteropname) start als `concept` en is onzichtbaar voor kinderen tot een bevoegde leerkracht goedkeurt (`src/db/contentRepo.ts`). Een wijziging zet de status terug.
 4. Arabische oefeningen dragen `needsReview: true` tot een leerkracht ze nakeek.
 5. Geen uitspraakbeoordeling door de app.
+6. Herkenning (OCR/AI) van Arabisch: letterlijk lezen, nooit harakat of letters toevoegen, `[?]` bij twijfel, foto altijd naast de tekst tonen, RTL. Lokale OCR leest harakat (fatha, kasra, damma, sukūn, shadda, tanwīn) niet betrouwbaar; AI-modus `arabisch-lezen` met onzekerheid zichtbaar. Nooit een Koranvers aanvullen.
 
 ## Techniek
 - Lettervormen via de tatweel (`arabicForms.ts`), nooit handmatig ingevulde presentatievormen.

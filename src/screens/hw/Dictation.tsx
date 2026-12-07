@@ -7,7 +7,8 @@ import { Page, TopBar } from '../../components/ui';
 import { LumiSays } from '../../components/art/Lumi';
 import { Celebration } from '../../components/Celebration';
 import { WritingPad, type WritingPadHandle } from '../../dictation/WritingPad';
-import { alignWords, judgeHandwriting, judgeTyped } from '../../dictation/judge';
+import { alignWords, isOpen, judgeHandwriting, judgeTyped, mergeAiCheck } from '../../dictation/judge';
+import { blobToBase64 } from './ScanFlow';
 import { builtinFor } from '../../spelling/builtinLists';
 import { CATEGORIES, classifyError, dueSpelling, updateSpelling, type SpellingCategory } from '../../spelling/spelling';
 import { cleanWords, deleteHw, expiryFor, getHw, isoWeek, listHw, newWordList, putHw, rewardEffort } from '../../homework/hwRepo';
@@ -17,14 +18,16 @@ import { recognize } from '../../ocr/ocr';
 import { blobToCanvas, canvasToBlob, crop } from '../../ocr/image';
 import { askCoach, cloudConfigured } from '../../ai/cloud';
 import { localDay } from '../../domain/dates';
+import { personalWords, reminderText, upcomingDictations } from '../../dictation/personal';
 import { shuffle, rng, uid } from '../../domain/rng';
-import type { AnswerMethod, DictationMode, DictationResult, DictationWordResult, WordItem, WordList } from '../../homework/types';
+import type { AnswerMethod, DictationMode, DictationResult, DictationWordResult, SpellingItem, WordItem, WordList } from '../../homework/types';
 
 const MODES: { id: DictationMode; label: string; uitleg: string }[] = [
   { id: 'woorden', label: 'Losse woorden', uitleg: 'Je hoort elk woord twee keer.' },
   { id: 'zinnen-met-woord', label: 'Woord in een zin', uitleg: 'Je hoort het woord, een zin met het woord, en nog eens het woord.' },
   { id: 'volledige-zinnen', label: 'Hele zinnen', uitleg: 'Je schrijft de hele zin.' },
-  { id: 'moeilijke-woorden', label: 'Moeilijke woorden', uitleg: 'Woorden die eerder lastig waren.' }
+  { id: 'moeilijke-woorden', label: 'Moeilijke woorden', uitleg: 'Woorden die eerder lastig waren.' },
+  { id: 'persoonlijke-herhaling', label: 'Persoonlijke herhaling', uitleg: 'Enkel de woorden van deze lijst die vorige keer nog moeilijk waren. Twijfelwoorden tellen niet mee.' }
 ];
 const METHODS: { id: AnswerMethod; label: string; icon: typeof Keyboard }[] = [
   { id: 'papier', label: 'In mijn schrift', icon: BookOpen },
@@ -44,13 +47,16 @@ export function DictationHub({ editList }: { editList?: string }) {
   const [method, setMethod] = useState<AnswerMethod>('papier');
   const [order, setOrder] = useState<'origineel' | 'willekeurig'>('willekeurig');
   const [hardCount, setHardCount] = useState(0);
+  const [spelling, setSpelling] = useState<SpellingItem[]>([]);
   const load = async () => {
     if (!child) return;
-    const own = (await listHw('wordLists', child.id)).sort((a, b) => b.week.localeCompare(a.week) || b.updatedAt.localeCompare(a.updatedAt));
+    const own = (await listHw('wordLists', child.id)).filter((l) => !l.id.startsWith('herhaling-')).sort((a, b) => b.week.localeCompare(a.week) || b.updatedAt.localeCompare(a.updatedAt));
     setLists(own);
     setChosen((c) => c ?? own[0]?.id ?? null); // nieuwste lijst staat klaar
     setResults((await listHw('dictations', child.id)).sort((a, b) => b.at.localeCompare(a.at)));
-    setHardCount(dueSpelling(await listHw('spelling', child.id), localDay(), 999).length + (await listHw('spelling', child.id)).filter((s) => s.lapses > 0 && s.correctStreak < 3).length);
+    const sp = await listHw('spelling', child.id);
+    setSpelling(sp);
+    setHardCount(dueSpelling(sp, localDay(), 999).length + sp.filter((s) => s.lapses > 0 && s.correctStreak < 3).length);
     if (editList) { const l = own.find((x) => x.id === editList); if (l) setEditing(l); }
   };
   useEffect(() => { load(); }, [child?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,6 +73,9 @@ export function DictationHub({ editList }: { editList?: string }) {
     load();
   }
   const pending = results.filter((r) => r.needsParentCheck);
+  const selectedForPersonal = lists.find((l) => l.id === chosen);
+  const personal = selectedForPersonal ? personalWords(selectedForPersonal, results, spelling) : [];
+  const reminders = upcomingDictations(lists, localDay());
   const selectedList = lists.find((l) => l.id === chosen);
 
   return (
@@ -74,6 +83,7 @@ export function DictationHub({ editList }: { editList?: string }) {
       <TopBar title="Mijn woordendictee" onBack={() => go({ name: 'home' })} />
       <div className="grid gap-4">
         <LumiSays mood="blij">Kies een woordenlijst. Ik lees de woorden voor en jij schrijft. Jij beslist wanneer je klaar bent voor het volgende woord.</LumiSays>
+        {reminders.map((r) => <p key={r.list.id} className="card" role="status">📅 {reminderText(r.inDays, r.list.title)}</p>)}
         {pending.length > 0 && <p className="card">⏳ {pending.length} {pending.length === 1 ? 'dictee wacht' : 'dictees wachten'} op een ouder om twijfelgevallen na te kijken.</p>}
         <section className="card" aria-labelledby="lijsten">
           <h2 id="lijsten" className="text-xl font-bold">Mijn woordenlijsten</h2>
@@ -107,7 +117,7 @@ export function DictationHub({ editList }: { editList?: string }) {
           <h2 id="hoe" className="text-xl font-bold">Hoe wil je oefenen?</h2>
           <fieldset className="grid gap-2"><legend className="font-bold">Wat hoor je?</legend>
             <div className="flex flex-wrap gap-2">{MODES.map((m) => <button key={m.id} className={`btn !min-h-11 ${mode === m.id ? '' : 'btn-soft'}`} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>)}</div>
-            <p className="text-sm">{MODES.find((m) => m.id === mode)?.uitleg}{mode === 'moeilijke-woorden' ? ` (${hardCount} woorden)` : ''}</p>
+            <p className="text-sm">{MODES.find((m) => m.id === mode)?.uitleg}{mode === 'moeilijke-woorden' ? ` (${hardCount} woorden)` : ''}{mode === 'persoonlijke-herhaling' ? (personal.length ? ` (${personal.length} woorden: ${personal.join(', ')})` : ' Nog niets te herhalen bij deze lijst.') : ''}</p>
           </fieldset>
           <fieldset className="grid gap-2"><legend className="font-bold">Met of zonder hulp?</legend>
             <div className="flex flex-wrap gap-2">
@@ -123,7 +133,7 @@ export function DictationHub({ editList }: { editList?: string }) {
             <button className={`btn !min-h-11 ${order === 'willekeurig' ? '' : 'btn-soft'}`} aria-pressed={order === 'willekeurig'} onClick={() => setOrder('willekeurig')}>Door elkaar</button>
             <button className={`btn !min-h-11 ${order === 'origineel' ? '' : 'btn-soft'}`} aria-pressed={order === 'origineel'} onClick={() => setOrder('origineel')}>Zoals op de lijst</button>
           </fieldset>
-          <button className="btn text-xl" disabled={mode === 'moeilijke-woorden' ? hardCount === 0 : !selectedList || selectedList.words.length === 0}
+          <button className="btn text-xl" disabled={mode === 'moeilijke-woorden' ? hardCount === 0 : mode === 'persoonlijke-herhaling' ? personal.length === 0 : !selectedList || selectedList.words.length === 0}
             onClick={async () => {
               let listId = chosen!;
               if (mode === 'moeilijke-woorden') {
@@ -133,7 +143,17 @@ export function DictationHub({ editList }: { editList?: string }) {
                 await putHw('wordLists', l);
                 listId = l.id;
               }
-              go({ name: 'dicteeRun', listId, mode, support, method, order });
+              let runMode = mode;
+              if (mode === 'persoonlijke-herhaling' && selectedForPersonal) {
+                const keep = new Set(personal);
+                const l = newWordList(child.id, `Herhaling: ${selectedForPersonal.title}`, personal, 'manueel');
+                l.id = `herhaling-${selectedForPersonal.id}`.slice(0, 80);
+                l.words = selectedForPersonal.words.filter((w) => keep.has(w.text)).map((w) => ({ ...w }));
+                await putHw('wordLists', l);
+                listId = l.id;
+                runMode = 'zinnen-met-woord'; // de coach zegt woord, voorbeeldzin, woord
+              }
+              go({ name: 'dicteeRun', listId, mode: runMode, support, method, order });
             }}>
             Start het dictee <ChevronRight aria-hidden />
           </button>
@@ -285,6 +305,30 @@ export function DictationRun({ listId, mode, support, method, order }: { listId:
     next({ wordId: w.id, expected: target(w), verdict: 'twijfel', hints, categories: [] });
   }
 
+  const aiAllowed = cloudConfigured() && settings.aiConsent && settings.photosToAi && navigator.onLine !== false;
+  /** Laat de AI (multimodaal) het handschrift nakijken. Geeft per woord een status of niets. */
+  async function aiCheck(img: HTMLCanvasElement, expected: string[]) {
+    if (!aiAllowed) return null;
+    setProgress('De online coach kijkt je handschrift na…');
+    const data = await blobToBase64(await canvasToBlob(img, 'image/jpeg', 0.85));
+    const res = await askCoach({ mode: 'handschrift', grade: child!.grade, subject: 'nederlands', exerciseText: '', words: expected, image: { mime: 'image/jpeg', data } }, child!.id);
+    return res.ok ? res.reply.wordChecks : null;
+  }
+  /** Zet de schrijfbordjes onder elkaar, met nummers, in één beeld voor de AI. */
+  function stackPads(cs: (HTMLCanvasElement | null)[]): HTMLCanvasElement | null {
+    const list = cs.map((c, k) => ({ c, k })).filter((x): x is { c: HTMLCanvasElement; k: number } => !!x.c);
+    if (!list.length) return null;
+    const w = Math.min(1200, Math.max(...list.map((x) => x.c.width)));
+    const rowH = (c: HTMLCanvasElement) => Math.round(c.height * (w / c.width));
+    const out = document.createElement('canvas');
+    out.width = w + 80; out.height = list.reduce((s, x) => s + rowH(x.c) + 10, 0);
+    const g = out.getContext('2d')!;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height); g.fillStyle = '#000'; g.font = 'bold 36px sans-serif';
+    let y = 0;
+    for (const { c, k } of list) { const h = rowH(c); g.fillText(`${k + 1}.`, 8, y + h / 2 + 12); g.drawImage(c, 80, y, w, h); y += h + 10; }
+    return out;
+  }
+
   async function recognizePads(all: DictationWordResult[]) {
     setPhase('verwerken');
     const out: DictationWordResult[] = [];
@@ -297,7 +341,9 @@ export function DictationRun({ listId, mode, support, method, order }: { listId:
       await putHw('scans', { id: cropId, childId: child!.id, scanId: id.current, index: k, image: await canvasToBlob(c, 'image/png'), createdAt: new Date().toISOString(), expiresAt: expiryFor(Math.max(1, settings.photoRetentionDays, 7)) });
       out.push({ ...all[k], ...judgeHandwriting(all[k].expected, r?.text ?? '', r?.confidence ?? 0), cropId });
     }
-    finish(out);
+    const stacked = stackPads(pads.current.slice(0, all.length));
+    const checks = stacked ? await aiCheck(stacked, all.map((x) => x.expected)).catch(() => null) : null;
+    finish(checks ? out.map((o, k) => (o.verdict === 'niet-gemaakt' ? o : { ...o, ...mergeAiCheck(o, checks[k]) })) : out);
   }
 
   async function onPhoto(f: File | undefined) {
@@ -319,14 +365,15 @@ export function DictationRun({ listId, mode, support, method, order }: { listId:
       }
       out.push({ ...res, ...(m ? judgeHandwriting(res.expected, m.text, m.conf) : { verdict: 'twijfel' as const, suggestion: 'Ik vond dit woord niet op de foto.' }), cropId });
     }
-    finish(out);
+    const checks = await aiCheck(canvas, results.map((x) => x.expected)).catch(() => null);
+    finish(checks ? out.map((o, k) => ({ ...o, ...mergeAiCheck(o, checks[k]) })) : out);
   }
 
   async function finish(all: DictationWordResult[]) {
     const r: DictationResult = {
       id: id.current, childId: child!.id, listId, mode, support, method, at: new Date().toISOString(),
       seconds: Math.round((Date.now() - start.current) / 1000), words: all,
-      needsParentCheck: support === 'proef' && all.some((x) => x.verdict === 'twijfel')
+      needsParentCheck: support === 'proef' && all.some((x) => isOpen(x.verdict))
     };
     await putHw('dictations', r);
     await applySpelling(child!.id, all);
@@ -336,7 +383,7 @@ export function DictationRun({ listId, mode, support, method, order }: { listId:
   }
 
   if (phase === 'klaar' && doneResult) {
-    const twijfel = doneResult.words.filter((x) => x.verdict === 'twijfel').length;
+    const twijfel = doneResult.words.filter((x) => isOpen(x.verdict)).length;
     return (
       <Page>
         <TopBar title="Dictee klaar" onBack={() => go({ name: 'dictee' })} />
@@ -447,11 +494,15 @@ export function DictationCheck({ resultId, embedded, onClose }: { resultId: stri
   useEffect(() => () => Object.values(crops).forEach((u) => URL.revokeObjectURL(u)), [crops]);
   if (!r) return embedded ? <p>Even laden…</p> : <Page><p>Even laden…</p></Page>;
   const asParent = parentUnlocked || !!embedded;
-  const canDecide = (w: DictationWordResult) => w.verdict === 'twijfel' && (asParent || r.support === 'oefen');
+  const canDecide = (w: DictationWordResult) => isOpen(w.verdict) && (asParent || r.support === 'oefen');
 
-  async function decide(k: number, ok: boolean) {
-    const words = r!.words.map((w, j) => (j === k ? { ...w, verdict: ok ? ('juist' as const) : ('fout' as const), categories: ok ? [] : w.written ? classifyError(w.expected, w.written) : ['andere'], checkedBy: asParent ? ('ouder' as const) : ('kind' as const) } : w));
-    const next = { ...r!, words, needsParentCheck: r!.support === 'proef' && words.some((w) => w.verdict === 'twijfel') };
+  async function decide(k: number, ok: boolean, corrected?: string) {
+    const words = r!.words.map((w, j) => {
+      if (j !== k) return w;
+      const written = corrected !== undefined ? corrected.trim() : w.written;
+      return { ...w, written, verdict: ok ? ('juist' as const) : ('fout' as const), categories: ok ? [] : written ? classifyError(w.expected, written) : ['andere'], checkedBy: asParent ? ('ouder' as const) : ('kind' as const) };
+    });
+    const next = { ...r!, words, needsParentCheck: r!.support === 'proef' && words.some((w) => isOpen(w.verdict)) };
     await putHw('dictations', next);
     await applySpelling(r!.childId, [words[k]]);
     setR(next);
@@ -460,23 +511,27 @@ export function DictationCheck({ resultId, embedded, onClose }: { resultId: stri
   const body = (
       <div className="card grid gap-3">
         {embedded && <div className="flex items-center gap-2"><h3 className="flex-1 text-xl font-bold">Dictee van {new Date(r.at).toLocaleDateString('nl-BE')}</h3>{onClose && <button className="btn btn-ghost" onClick={onClose}>Sluiten</button>}</div>}
-        <p className="text-xl font-bold">{ok} van {r.words.length} woorden juist{r.words.some((w) => w.verdict === 'twijfel') ? `, ${r.words.filter((w) => w.verdict === 'twijfel').length} nog na te kijken` : ''}.</p>
+        <p className="text-xl font-bold">{ok} van {r.words.length} woorden juist{r.words.some((w) => isOpen(w.verdict)) ? `, ${r.words.filter((w) => isOpen(w.verdict)).length} nog na te kijken` : ''}.</p>
         <ul className="grid gap-2">
           {r.words.map((w, k) => (
             <li key={k} className="grid gap-2 rounded-xl border-2 p-3 sm:grid-cols-[1fr_auto]">
               <div className="grid gap-1">
                 <p className="text-2xl font-bold">{w.expected} <button className="align-middle" onClick={() => speaker.say(w.expected)} aria-label={`Luister naar ${w.expected}`}><Volume2 aria-hidden size={20} /></button></p>
                 {w.cropId && crops[w.cropId] && <img src={crops[w.cropId]} alt={`Zo schreef je: ${w.expected}`} className="max-h-24 w-fit rounded border bg-white" />}
-                {w.written !== undefined && w.written !== '' && <p className="text-sm">{r.method === 'typen' ? 'Je typte' : 'De tablet las'}: “{w.written}”{w.ocrConf !== undefined ? ` (zekerheid ${w.ocrConf}%)` : ''}</p>}
+                {w.written !== undefined && w.written !== '' && <p className="text-sm">{r.method === 'typen' ? 'Je typte' : w.checkedBy === 'ai' ? 'De online coach las' : w.checkedBy === 'ouder' ? 'Een ouder las' : 'De tablet las'}: “{w.written}”{w.ocrConf !== undefined ? ` (zekerheid ${w.ocrConf}%)` : ''}</p>}
                 {w.verdict === 'juist' && <p className="font-bold text-green-700">✔ Juist</p>}
                 {w.verdict === 'fout' && <p><b>Nog oefenen.</b> {w.categories.map((c) => CATEGORIES[c as SpellingCategory]?.rule).filter(Boolean)[0]}</p>}
-                {w.verdict === 'twijfel' && <p>🔍 {w.suggestion ?? 'Twijfel.'} {r.support === 'proef' && !asParent ? 'Een ouder kijkt dit na.' : 'Kijk goed: heb je het zo geschreven?'}</p>}
+                {w.verdict === 'mogelijk-fout' && <p>✏️ <b>Mogelijk fout.</b> {(!asParent && r.support === 'proef') ? 'Een ouder kijkt dit na.' : <>Zo schrijf je het: <b>{w.expected}</b>. {w.categories.map((c) => CATEGORIES[c as SpellingCategory]?.rule).filter(Boolean)[0]} Telt pas als fout als het echt zo geschreven is.</>}</p>}
+                {w.verdict === 'twijfel' && <p>🔍 <b>Onzeker.</b> {w.suggestion && w.suggestion !== 'Onzeker: een ouder kijkt dit na.' ? w.suggestion : ''} {r.support === 'proef' && !asParent ? 'Een ouder kijkt dit na.' : 'Kijk goed: heb je het zo geschreven?'}</p>}
                 {w.verdict === 'niet-gemaakt' && <p>Niet ingevuld.</p>}
               </div>
               {canDecide(w) && (
-                <div className="flex flex-wrap gap-2 self-center">
-                  <button className="btn !min-h-11" onClick={() => decide(k, true)}>Juist geschreven</button>
-                  <button className="btn btn-soft !min-h-11" onClick={() => decide(k, false)}>Anders geschreven</button>
+                <div className="grid gap-2 self-center">
+                  <div className="flex flex-wrap gap-2">
+                    <button className="btn !min-h-11" onClick={() => decide(k, true)}>Juist geschreven</button>
+                    <button className="btn btn-soft !min-h-11" onClick={() => decide(k, false)}>Anders geschreven</button>
+                  </div>
+                  {asParent && <ParentFix expected={w.expected} initial={w.written ?? ''} onSave={(t) => decide(k, judgeTyped(w.expected, t).verdict === 'juist', t)} />}
                 </div>
               )}
             </li>
@@ -491,5 +546,17 @@ export function DictationCheck({ resultId, embedded, onClose }: { resultId: stri
       <TopBar title="Mijn dictee" onBack={() => go({ name: 'dictee' })} />
       {body}
     </Page>
+  );
+}
+
+/** Ouder typt wat er echt staat; de app vergelijkt het met het woord. */
+function ParentFix({ expected, initial, onSave }: { expected: string; initial: string; onSave: (t: string) => void }) {
+  const [t, setT] = useState(initial);
+  return (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (t.trim()) onSave(t); }}>
+      <label className="text-sm font-bold" htmlFor={`fix-${expected}`}>Wat staat er?</label>
+      <input id={`fix-${expected}`} className="w-40 rounded-lg border-2 p-2" value={t} onChange={(e) => setT(e.target.value)} autoComplete="off" spellCheck={false} />
+      <button className="btn btn-soft !min-h-10" type="submit">Bewaar</button>
+    </form>
   );
 }

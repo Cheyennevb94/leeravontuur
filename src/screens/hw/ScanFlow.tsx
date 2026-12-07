@@ -6,7 +6,7 @@ import { useApp } from '../../app/AppContext';
 import { Page, TopBar } from '../../components/ui';
 import { LumiSays } from '../../components/art/Lumi';
 import { ImageEditor } from './ImageEditor';
-import { blobToCanvas, canvasToBlob } from '../../ocr/image';
+import { autoCrop, blobToCanvas, canvasToBlob, photoQuality } from '../../ocr/image';
 import { recognize } from '../../ocr/ocr';
 import { readPdf } from '../../ocr/pdf';
 import { checkOcrQuality, guessSubject, splitExercises, type QualityCheck } from '../../homework/analyze';
@@ -62,7 +62,9 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
           const ps = await readPdf(f, 10);
           setPages((cur) => [...cur, ...ps.map((p) => ({ id: uid(), canvas: p.canvas, thumb: p.canvas.toDataURL('image/jpeg', 0.5), pdfText: p.text }))]);
         } else if (f.type.startsWith('image/')) {
-          const c = await blobToCanvas(f);
+          const c = autoCrop(await blobToCanvas(f)); // blad automatisch uitsnijden (aanpasbaar via Bewerk)
+          const q = photoQuality(c);
+          if (!q.ok) setErr(`Blad toegevoegd, maar: ${q.problems.join(' ')} Je kan een nieuwe foto nemen of toch verdergaan.`);
           setPages((cur) => [...cur, { id: uid(), canvas: c, thumb: c.toDataURL('image/jpeg', 0.5) }]);
         } else setErr('Kies een foto of een PDF.');
       } catch {
@@ -119,7 +121,7 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
     setProgress('De online coach leest het blad…');
     const blob = await canvasToBlob(shrink(pages[0].canvas, 1600), 'image/jpeg', 0.8);
     const data = await blobToBase64(blob);
-    const res = await askCoach({ mode: 'foto-lezen', grade: child!.grade, subject: 'onbekend', exerciseText: '', image: { mime: 'image/jpeg', data } }, child!.id);
+    const res = await askCoach({ mode: lang === 'nld' ? 'foto-lezen' : 'arabisch-lezen', grade: child!.grade, subject: lang === 'nld' ? 'onbekend' : 'arabisch', exerciseText: '', image: { mime: 'image/jpeg', data } }, child!.id);
     setProgress('');
     if (!res.ok) { setAiNote(res.message); return; }
     if (res.reply.needsBetterPhoto || res.reply.unreadableParts.length) setAiNote(`Niet alles was leesbaar: ${res.reply.unreadableParts.join(', ') || 'neem een betere foto'}.`);
@@ -233,6 +235,13 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
               Titel
               <input className="rounded-xl border-2 p-3 font-normal" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
             </label>
+            {pages[0] && (
+              <details open={lang !== 'nld'}>
+                <summary className="cursor-pointer font-bold">Toon de foto naast de tekst</summary>
+                <img src={pages[0].thumb} alt="Je foto van het blad" className="mt-2 max-h-80 w-auto rounded-xl border-2" />
+              </details>
+            )}
+            {lang !== 'nld' && <p className="rounded-xl bg-soft p-2 text-sm">Arabisch: de tablet leest letters zonder klinkertekens redelijk, maar klinkertekens (fatha, kasra, damma, sukūn, shadda, tanwīn) vaak niet. [?] betekent: niet zeker. Vergelijk altijd met de foto.{canAiRead ? ' De online coach leest klinkertekens beter.' : ''}</p>}
             <label className="grid gap-1 font-bold">
               {purpose === 'woordenlijst' ? 'Woorden (één per regel)' : 'Tekst'}
               <textarea className={`min-h-48 rounded-xl border-2 p-3 font-normal ${lang !== 'nld' ? 'ar' : ''}`} dir="auto" value={text} onChange={(e) => setText(e.target.value)} />

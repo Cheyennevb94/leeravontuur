@@ -11,6 +11,9 @@ description: Lesinhoud, leerlijnen, uitleg of de leercoach van Mijn Leeravontuur
 - Statistiek eerlijk: in één keer juist, na nieuwe poging (zonder hulp), met hulp, nog niet juist (`attemptCategory`).
 - Geen diagnoses, geen labels zoals "zwak" of "traag". Spreek over oefeningen, niet over het kind.
 - Fouten zijn normaal; nooit strafpunten.
+- Onzekere herkenning (handschrift, spraak) telt nooit als fout: status `onzeker` of `mogelijk-fout` tot een ouder bevestigt.
+- Pauze voorstellen als het kind zegt dat het moe is; niets medisch of psychologisch concluderen.
+- De coach geeft geen kant-en-klare antwoorden van huiswerk, wel tips en tussenstappen.
 
 ## Officieel tegenover eigen keuze
 Vlaamse minimumdoelen gelden op ankerpunten (einde 4de leerjaar). De verdeling over het 2de en 3de leerjaar is onze keuze en staat zo in CURRICULUM.md. Noem geen minimumdoelcode zonder bron.

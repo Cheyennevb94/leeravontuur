@@ -1,5 +1,6 @@
 // Huiswerkcoach: stap voor stap, hints, tekeningen, voorbeelden, vergelijkbare
 // oefeningen, vragen stellen (typen of praten) en nakijken zonder voorzeggen.
+import { BREAK_TEXT, detectIntent } from '../../coach/intents';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, HelpCircle, Lightbulb, Plus, Send, Shuffle, Volume2 } from 'lucide-react';
 import { useApp } from '../../app/AppContext';
@@ -28,6 +29,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
   const [hw, setHw] = useState<Homework | null>(null);
   const [exIdx, setExIdx] = useState(0);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [heardCheck, setHeardCheck] = useState(false);
   const [plan, setPlan] = useState<MathPlan | null>(null);
   const [stepIdx, setStepIdx] = useState(0);
   const [answer, setAnswer] = useState('');
@@ -70,9 +72,14 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
 
   if (!child) return null;
 
+  const voiceTurn = useRef(false); // het kind sprak: de coach antwoordt ook mondeling
+  const [listenAgain, setListenAgain] = useState(0);
   function pushCoach(text: string, visual?: Msg['visual'], steps?: string[]) {
     setMsgs((m) => [...m, { id: uid(), from: 'coach', text, visual, steps }]);
-    if (child!.a11y.readAloud) speaker.speak(text);
+    if (child!.a11y.readAloud || voiceTurn.current) {
+      speaker.speak(steps?.length ? [text, ...steps] : text);
+      if (voiceTurn.current && settings.conversationMode) setListenAgain((n) => n + 1);
+    }
   }
   const pushKid = (text: string) => setMsgs((m) => [...m, { id: uid(), from: 'kind', text }]);
 
@@ -167,6 +174,20 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if (!t) return;
     setTyped('');
     pushKid(t);
+    // Eenvoudige vragen lokaal afhandelen (gratis en snel).
+    const intent = detectIntent(t);
+    if (intent === 'stop') { speaker.stop(); return; }
+    if (intent === 'moe') { pushCoach(BREAK_TEXT); return; }
+    if (intent === 'trager' || intent === 'sneller') {
+      const r = Math.max(0.5, Math.min(1.3, settings.speechRate + (intent === 'trager' ? -0.15 : 0.15)));
+      await save({ speechRate: r });
+      pushCoach(intent === 'trager' ? 'Oké, ik praat nu trager.' : 'Oké, ik praat nu iets sneller.');
+      return;
+    }
+    if (intent === 'herhaal') { const last = [...msgs].reverse().find((m) => m.from === 'coach'); if (last) { speaker.speak(last.text); pushCoach(last.text, last.visual, last.steps); return; } }
+    if (intent === 'tip') return hint();
+    if ((intent === 'voorbeeld' || intent === 'snap-niet') && (plan || !aiOn)) return notUnderstood();
+    if (intent === 'is-juist' && plan) { pushCoach('Typ of zeg je antwoord in het vakje "Jouw antwoord" en druk op Controleer. Dan kijk ik het na.'); return; }
     // Een getypte som kan altijd offline begeleid worden.
     const sums = findSums(t.includes('=') ? t : `${t} =`);
     if (!hw && sums.length && planSum(sums[0])) {
@@ -261,12 +282,18 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
               {!plan && aiOn && hw && <button className="btn btn-soft" onClick={() => ai('vergelijkbaar')}><Plus aria-hidden /> Oefen meer</button>}
               {!plan && hw && ex && !hw.progress[ex.id]?.done && <button className="btn btn-soft" onClick={() => finishExercise(true)}><CheckCircle2 aria-hidden /> Ik ben klaar</button>}
             </div>
-            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); sendTyped(typed); }}>
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); voiceTurn.current = heardCheck; setHeardCheck(false); sendTyped(typed); }}>
               <label className="sr-only" htmlFor="vraag">Typ je vraag</label>
               <input id="vraag" className="flex-1 rounded-xl border-2 p-3 text-lg" placeholder={aiOn ? 'Typ je vraag…' : 'Typ een som, bv. 8 + 5'} value={typed} maxLength={500} onChange={(e) => setTyped(e.target.value)} />
               <button className="btn" type="submit" aria-label="Verstuur"><Send aria-hidden /></button>
             </form>
-            {aiOn && <TalkButton allowOnline={settings.onlineSpeech} onResult={(r) => { stats.current.spoken = true; sendTyped(r.text); }} />}
+            <TalkButton allowOnline={settings.onlineSpeech} autoListen={listenAgain} onResult={(r) => {
+              stats.current.spoken = true;
+              // Bij twijfel over wat er gehoord werd: tekst in het vak zetten zodat het kind kan verbeteren.
+              if (r.confidence > 0 && r.confidence < 0.6) { setTyped(r.text); setHeardCheck(true); return; }
+              voiceTurn.current = true; sendTyped(r.text);
+            }} />
+            {heardCheck && <p className="rounded-xl bg-soft p-2 text-sm" role="status">Ik weet niet zeker of ik je goed hoorde. Klopt de tekst in het vak? Verbeter hem gerust en druk dan op de pijl.</p>}
             <p className="text-xs">{aiOn ? 'Lumi is een computerprogramma (AI). Het kan fouten maken: vraag bij twijfel een volwassene.' : 'Lumi werkt nu zonder internet: hulp bij sommen en opdrachten.'}</p>
           </section>
         </div>

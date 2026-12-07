@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { Page, TopBar } from '../../components/ui';
 import { cloudConfigured, cloudStatus, type CloudStatus } from '../../ai/cloud';
+import type { LearningSummary } from '../../sync/sync';
 import { remoteAddHomework, remoteChildren, remoteDeleteList, remoteLists, remoteSaveList, remoteSaveTest, remoteSummary, remoteTests } from '../../sync/sync';
 import type { HwSummary } from '../../homework/hwStats';
 import type { HwSubject, PlannedTest, WordList } from '../../homework/types';
@@ -43,7 +44,7 @@ export function RemoteParent() {
 }
 
 function RemoteChild({ childId }: { childId: string }) {
-  const [sum, setSum] = useState<{ payload: HwSummary; updated_at: string } | null>(null);
+  const [sum, setSum] = useState<{ payload: HwSummary & { learning?: LearningSummary }; updated_at: string } | null>(null);
   const [lists, setLists] = useState<WordList[]>([]);
   const [tests, setTests] = useState<PlannedTest[]>([]);
   const [hw, setHw] = useState({ title: '', subject: 'nederlands' as HwSubject, body: '' });
@@ -56,7 +57,7 @@ function RemoteChild({ childId }: { childId: string }) {
   useEffect(() => { load(); }, [childId]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="grid gap-4">
-      {sum ? <><p className="text-sm">Laatste update van de tablet: {new Date(sum.updated_at).toLocaleString('nl-BE')}</p><HwSummaryView s={sum.payload} /></> : <p className="card">Nog geen samenvatting. Ze komt na de eerste synchronisatie van de tablet.</p>}
+      {sum ? <><p className="text-sm">Laatste update van de tablet: {new Date(sum.updated_at).toLocaleString('nl-BE')}</p>{sum.payload.learning && <LearningView l={sum.payload.learning} />}<HwSummaryView s={sum.payload} /></> : <p className="card">Nog geen samenvatting. Ze komt na de eerste synchronisatie van de tablet.</p>}
       <section className="card grid gap-3">
         <h2 className="display text-2xl">Woordenlijst toevoegen</h2>
         <WordListForm childId={childId} onSave={async (l) => { await remoteSaveList({ ...l, source: 'gsm' }); load(); }} />
@@ -79,5 +80,18 @@ function RemoteChild({ childId }: { childId: string }) {
         {msg && <p role="status">{msg}</p>}
       </section>
     </div>
+  );
+}
+
+const SUBJ_NL: Record<string, string> = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' };
+function LearningView({ l }: { l: LearningSummary }) {
+  return (
+    <section className="card grid gap-1">
+      <h3 className="text-xl font-bold">Lessen en beloningen</h3>
+      <p>{l.xp} XP · {l.coins} munten · {l.lessonsTotal} lessen in totaal.</p>
+      <p>Laatste 7 dagen: {l.lessons7} lessen, {l.minutes7} minuten. Laatste 30 dagen: {l.lessons30} lessen, {l.minutes30} minuten{l.firstTryPct30 !== null ? `, ${l.firstTryPct30}% in één keer juist` : ''}.</p>
+      <p>Per vak (30 dagen): {Object.entries(l.perSubject30).map(([k, v]) => `${SUBJ_NL[k] ?? k} ${v}`).join(' · ')}</p>
+      <p className="text-sm">Twijfelgevallen van dictees kijk je na op de tablet (Voor ouders › Huiswerk), omdat de foto's van het handschrift op de tablet blijven.</p>
+    </section>
   );
 }

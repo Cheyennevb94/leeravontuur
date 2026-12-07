@@ -4,11 +4,12 @@
 // samenvatting met cijfers. NIET: foto's, gesprekken, stem, XP-details.
 import { cloudStatus, supabase } from '../ai/cloud';
 import * as repo from '../db/repo';
-import { getHw, listHw, putHw, deleteHw } from '../homework/hwRepo';
+import { getHw, listHw, putHw, deleteHw, getHwSettings, saveHwSettings } from '../homework/hwRepo';
 import { childSummary } from '../homework/hwStats';
 import { splitExercises } from '../homework/analyze';
 import type { Homework, PlannedTest, WordList } from '../homework/types';
 
+export interface LearningSummary { xp: number; coins: number; lessonsTotal: number; lessons7: number; minutes7: number; lessons30: number; minutes30: number; perSubject30: Record<string, number>; perSubjectTotal: Record<string, number>; firstTryPct30: number | null }
 export interface SyncReport { pushed: number; pulled: number; at: string }
 
 type Row = Record<string, unknown> & { id: string; updated_at: string; deleted?: boolean };
@@ -34,7 +35,19 @@ export async function syncTablet(): Promise<SyncReport | null> {
   if (profiles.length) {
     await sb.from('children').upsert(profiles.map((p) => ({ id: p.id, family_id: fid, display_name: p.name.slice(0, 20), grade: p.grade, updated_at: new Date().toISOString() })));
   }
+  // Ouderinstellingen uit de cloud gelden op de tablet (enkel een ouder kan ze wijzigen).
+  const { data: fam } = await sb.from('families').select('ai_enabled, ai_consent_at, photos_to_ai, monthly_budget_eur, daily_ai_limit, ai_mode, online_speech').maybeSingle();
+  if (fam) {
+    const cur = await getHwSettings();
+    await saveHwSettings({ ...cur, aiConsent: fam.ai_enabled === true, aiConsentAt: (fam.ai_consent_at as string) ?? undefined, photosToAi: fam.photos_to_ai === true, onlineSpeech: fam.online_speech === true, monthlyBudgetEur: Number(fam.monthly_budget_eur), dailyAiLimit: Number(fam.daily_ai_limit), aiMode: fam.ai_mode as 'zuinig' | 'gebalanceerd' | 'extra', cloudManaged: true });
+  }
   for (const p of profiles) {
+    // XP en munten: vaste ids, dus nooit dubbel (ignoreDuplicates).
+    const ledger = await repo.byChild('ledger', p.id);
+    for (let i = 0; i < ledger.length; i += 500) {
+      const chunk = ledger.slice(i, i + 500).map((e) => ({ id: e.id.slice(0, 200), family_id: fid, child_id: p.id, kind: e.kind, amount: Math.round(e.amount), reason: e.reason?.slice(0, 120) ?? null, at: e.at }));
+      await sb.from('ledger_entries').upsert(chunk, { onConflict: 'id', ignoreDuplicates: true });
+    }
     // Woordenlijsten
     const { data: remoteLists } = await sb.from('word_lists').select('*').eq('child_id', p.id);
     const rmap = new Map(((remoteLists ?? []) as Row[]).map((r) => [r.id, r]));
@@ -68,7 +81,18 @@ export async function syncTablet(): Promise<SyncReport | null> {
     }
     // Samenvatting voor de gsm
     const summary = await childSummary(p.id);
-    await sb.from('progress_summaries').upsert({ child_id: p.id, family_id: fid, payload: summary, updated_at: new Date().toISOString() });
+    const results = await repo.byChild('results', p.id);
+    const bal = await repo.balances(p.id);
+    const since = (d: number) => results.filter((r) => Date.now() - Date.parse(r.at) < d * 86400000);
+    const subj = (rs: typeof results) => Object.fromEntries(['rekenen', 'nederlands', 'wo', 'arabisch'].map((s) => [s, rs.filter((r) => r.subject === s).length]));
+    const learning = {
+      xp: bal.xp, coins: bal.coins, lessonsTotal: results.length,
+      lessons7: since(7).length, minutes7: Math.round(since(7).reduce((s, r) => s + r.seconds, 0) / 60),
+      lessons30: since(30).length, minutes30: Math.round(since(30).reduce((s, r) => s + r.seconds, 0) / 60),
+      perSubject30: subj(since(30)), perSubjectTotal: subj(results),
+      firstTryPct30: (() => { const r = since(30); const t = r.reduce((s, x) => s + x.total, 0); return t ? Math.round((r.reduce((s, x) => s + x.correctFirstTry, 0) / t) * 100) : null; })()
+    };
+    await sb.from('progress_summaries').upsert({ child_id: p.id, family_id: fid, payload: { ...summary, learning }, updated_at: new Date().toISOString() });
     pushed++;
   }
   const at = new Date().toISOString();
@@ -82,10 +106,16 @@ export async function remoteChildren() {
   const { data } = await sb.from('children').select('id, display_name, grade').order('display_name');
   return (data ?? []) as { id: string; display_name: string; grade: number }[];
 }
+export async function remoteBalance(childId: string): Promise<{ xp: number; coins: number }> {
+  const sb = await supabase();
+  const { data } = await sb.from('ledger_entries').select('kind, amount').eq('child_id', childId).limit(20000);
+  const rows = (data ?? []) as { kind: string; amount: number }[];
+  return { xp: rows.filter((r) => r.kind === 'xp').reduce((s, r) => s + r.amount, 0), coins: rows.filter((r) => r.kind === 'coins').reduce((s, r) => s + r.amount, 0) };
+}
 export async function remoteSummary(childId: string) {
   const sb = await supabase();
   const { data } = await sb.from('progress_summaries').select('payload, updated_at').eq('child_id', childId).maybeSingle();
-  return data as null | { payload: import('../homework/hwStats').HwSummary; updated_at: string };
+  return data as null | { payload: import('../homework/hwStats').HwSummary & { learning?: LearningSummary }; updated_at: string };
 }
 export async function remoteLists(childId: string): Promise<WordList[]> {
   const sb = await supabase();

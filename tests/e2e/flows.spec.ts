@@ -53,7 +53,7 @@ test('ouderbeveiliging, beloning aanvragen en goedkeuren, back-up', async ({ pag
   await createProfile(page, 'Sara', 2, { firstTime: true });
   for (const id of ['g2-w01-l1', 'g2-w01-l2', 'g2-w01-l3']) { await playLesson(page, id); await page.getByRole('button', { name: 'Verder' }).click(); }
 
-  await page.getByRole('button', { name: 'Beloningen' }).click();
+  await page.getByRole('button', { name: 'Mijn beloningen' }).click();
   await page.getByRole('button', { name: /Extra sticker voor je album aanvragen/ }).click();
   await expect(page.getByText('Gevraagd! Een ouder kijkt je aanvraag na.')).toBeVisible();
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
@@ -114,7 +114,7 @@ test('Arabisch toont RTL en controle-markering', async ({ page }) => {
 test('spelletjes: sorteren met tikken in plaats van slepen', async ({ page }) => {
   await page.goto('/');
   await createProfile(page, 'Finn', 2, { firstTime: true });
-  await page.getByRole('button', { name: 'Spelletjes' }).click();
+  await page.getByRole('button', { name: 'Mijn spelletjes' }).click();
   await page.getByRole('button', { name: /Sorteren/ }).click();
   const pool = page.locator('button[draggable=true]');
   while (await pool.count()) {

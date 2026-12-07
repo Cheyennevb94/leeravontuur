@@ -4,6 +4,9 @@ import './styles/index.css';
 import App from './App';
 import { AppProvider } from './app/AppContext';
 import { WORKBOOKS, WorkbookDocument } from './print/WorkbookDocument';
+import { initInstallCapture } from './pwa/install';
+
+initInstallCapture();
 
 // Losse werkboekweergave voor PDF-export (scripts/make-pdfs.mjs): ?werkboek=rek2&van=1&tot=52
 // Bevat geen kindgegevens en opent de database niet.

@@ -6,6 +6,9 @@ export interface ProviderCall {
   system: string;
   messages: BuiltMessage[];
   maxTokens: number;
+  /** Model voor deze oproep (gekozen door chooseModel). */
+  model: string;
+  effort: 'low' | 'medium';
 }
 export interface ProviderResult {
   refused: boolean;
@@ -16,7 +19,6 @@ export interface ProviderResult {
 }
 export interface AiProvider {
   name: string;
-  model: string;
   call(p: ProviderCall): Promise<ProviderResult>;
 }
 
@@ -24,7 +26,6 @@ export interface AiProvider {
 export function mockProvider(): AiProvider {
   return {
     name: 'mock',
-    model: 'mock',
     async call(p) {
       const last = p.messages[p.messages.length - 1];
       const asked = last.content.map((c) => ('text' in c ? c.text : '')).join(' ');
@@ -34,7 +35,7 @@ export function mockProvider(): AiProvider {
           say: asked.includes('foto') ? 'Dit is een testantwoord. Ik lees een rekenblad.' : 'Dit is een testantwoord van de oefencoach. Wat moet je eerst doen?',
           steps: ['Lees de opdracht.', 'Zoek wat er gevraagd wordt.'],
           needsBetterPhoto: false, unreadableParts: [], offTopic: false, safetyConcern: false,
-          similar: ['6 + 7 =', '9 + 4 =', '8 + 6 ='], recognizedText: '', questions: ['Wie is de hoofdpersoon?', 'Waar speelt het verhaal?', 'Waarom is hij blij?'], sentences: []
+          similar: ['6 + 7 =', '9 + 4 =', '8 + 6 ='], recognizedText: '', questions: ['Wie is de hoofdpersoon?', 'Waar speelt het verhaal?', 'Waarom is hij blij?'], sentences: [], wordChecks: []
         },
         inputTokens: 0,
         outputTokens: 0,

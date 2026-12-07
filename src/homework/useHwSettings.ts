@@ -14,6 +14,7 @@ export function useHwSettings() {
     });
   }, []);
   const save = useCallback(async (patch: Partial<HwSettings>) => {
+    setS((prev) => ({ ...prev, ...patch })); // meteen tonen; daarna de bewaarde (gecontroleerde) waarde
     const next = { ...(await getHwSettings()), ...patch };
     await saveHwSettings(next);
     const stored = await getHwSettings();

@@ -1,0 +1,31 @@
+# AI instellen – Mijn Leeravontuur 4.1
+
+## Hoe het werkt
+Tablet → Supabase Edge Function `coach` (met de geheime sleutel) → Anthropic. De sleutel komt nooit op de tablet.
+
+## Modellen en prijzen (gecontroleerd 7 december 2026)
+| Model | Gebruik | Prijs per miljoen tokens (in / uit) |
+|---|---|---|
+| Claude Haiku 5.5 (`claude-haiku-5-5`) | eenvoudige uitleg, gesprek | $0,10 / $0,50 |
+| Claude Opus 5.5 (`claude-opus-5-5`) | foto's, handschrift, Arabisch, als je kind vastzit | $4 / $20 |
+Omrekening naar euro met `USD_TO_EUR` (standaard 0,95). Dit is een schatting; de echte factuur staat op console.anthropic.com › Billing.
+
+## Drie modi (Ouder › AI & privacy)
+- **Zuinig**: altijd Haiku. Goedkoopst.
+- **Gebalanceerd** (standaard): Haiku, en Opus enkel waar het echt nodig is.
+- **Extra ondersteuning**: altijd Opus. Duurder.
+
+## Budget
+- Kies €0, €5 (aanbevolen), €10, €15, €20 of een eigen bedrag per maand, plus een daglimiet.
+- Waarschuwing bij 50, 75 en 90 procent. Bij 100 procent stopt de AI tot de volgende maand. De server controleert dit, niet de tablet.
+- Kosten zichtbaar per model, per onderdeel en per kind.
+- Gewoon dictee (voorlezen en nakijken van getypte woorden) gebruikt nooit betaalde AI.
+
+## Controle zonder kosten
+Testcentrum › "AI-coach" vraagt enkel of de sleutel ingesteld is. Er wordt niets naar Anthropic gestuurd.
+
+## Andere aanbieders
+De code heeft één `AiProvider`. Een andere aanbieder (OpenAI, Gemini, lokaal model) kan erbij, maar wordt niet geactiveerd zonder toestemming van de ouder. Zie PRIVACY.md voor de leeftijdsvoorwaarden.
+
+## Spraak
+Gratis spraak van het toestel (Web Speech). Betaalde diensten zoals Whisper of Google Cloud Speech zijn onderzocht maar niet actief.

@@ -5,13 +5,24 @@ import { Mic, MicOff } from 'lucide-react';
 import { listen, sttAvailability, type Listening, type SttAvailability, type SttResult } from './stt';
 import { speaker } from './tts';
 
-export function TalkButton({ onResult, allowOnline, lang = 'nl-BE', label = 'Houd ingedrukt en praat' }: { onResult: (r: SttResult) => void; allowOnline: boolean; lang?: string; label?: string }) {
+/**
+ * autoListen: in gespreksmodus verhoogt de coach dit getal na een antwoord;
+ * de microfoon gaat dan één keer open (max. 15 s) nadat het voorlezen klaar is.
+ */
+export function TalkButton({ onResult, allowOnline, lang = 'nl-BE', label = 'Houd ingedrukt en praat', autoListen = 0 }: { onResult: (r: SttResult) => void; allowOnline: boolean; lang?: string; label?: string; autoListen?: number }) {
   const [avail, setAvail] = useState<SttAvailability | null>(null);
   const [active, setActive] = useState(false);
   const [interim, setInterim] = useState('');
   const cur = useRef<Listening | null>(null);
   useEffect(() => { sttAvailability(lang, allowOnline).then(setAvail); }, [lang, allowOnline]);
   useEffect(() => () => cur.current?.abort(), []);
+  const startRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!autoListen) return;
+    let cancelled = false;
+    speaker.whenDone().then(() => { if (!cancelled) startRef.current(); });
+    return () => { cancelled = true; };
+  }, [autoListen]);
 
   if (avail === null) return null;
   if (avail === 'niet-beschikbaar') return <p className="text-sm"><MicOff aria-hidden className="inline" size={16} /> Praten werkt niet in deze browser. Typ je vraag maar.</p>;
@@ -32,6 +43,7 @@ export function TalkButton({ onResult, allowOnline, lang = 'nl-BE', label = 'Hou
       if (r && r.text) onResult(r);
     });
   };
+  startRef.current = start;
   const stop = () => cur.current?.stop();
   return (
     <div className="grid gap-1">
@@ -46,6 +58,7 @@ export function TalkButton({ onResult, allowOnline, lang = 'nl-BE', label = 'Hou
       >
         <Mic aria-hidden /> {active ? 'Ik luister…' : label}
       </button>
+      {active && <button className="btn btn-ghost !min-h-10 justify-self-start" onClick={() => cur.current?.abort()}>Stop met luisteren</button>}
       {active && interim && <p className="text-sm italic">“{interim}”</p>}
       <p className="text-xs">{avail === 'lokaal' ? 'Spraak wordt op dit toestel herkend.' : 'Spraak wordt herkend door de spraakdienst van de browser (online). Niets wordt bewaard.'}</p>
     </div>

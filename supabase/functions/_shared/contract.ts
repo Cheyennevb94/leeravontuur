@@ -1,7 +1,9 @@
 // Contract tussen de app en de Edge Function `coach`. Pure TypeScript zonder
 // afhankelijkheden: wordt gebruikt door de app (Vite) én de server (Deno).
 
-export const COACH_MODES = ['uitleg', 'hint', 'gesprek', 'vergelijkbaar', 'foto-lezen', 'leesvragen', 'woord-uitleg', 'voorbeeldzinnen'] as const;
+export const COACH_MODES = ['uitleg', 'hint', 'gesprek', 'vergelijkbaar', 'foto-lezen', 'leesvragen', 'woord-uitleg', 'voorbeeldzinnen', 'handschrift', 'arabisch-lezen'] as const;
+export type AiMode = 'zuinig' | 'gebalanceerd' | 'extra';
+export const AI_MODES: AiMode[] = ['zuinig', 'gebalanceerd', 'extra'];
 export type CoachMode = (typeof COACH_MODES)[number];
 
 export interface CoachTurn {
@@ -23,8 +25,10 @@ export interface CoachRequest {
   attempts?: number;
   /** Enkel als de ouder 'foto's naar AI' toestond: base64 JPEG/PNG. */
   image?: { mime: 'image/jpeg' | 'image/png'; data: string };
-  /** Woorden voor 'voorbeeldzinnen' of 'woord-uitleg'. */
+  /** Woorden voor 'voorbeeldzinnen', 'woord-uitleg' of 'handschrift' (verwachte woorden). */
   words?: string[];
+  /** Lokale id van het kinderprofiel (enkel voor kosten per kind). */
+  childId?: string;
 }
 
 export interface CoachReply {
@@ -47,16 +51,18 @@ export interface CoachReply {
   questions: string[];
   /** Voor 'voorbeeldzinnen': per woord een zin. */
   sentences: { word: string; sentence: string }[];
+  /** Voor 'handschrift': per verwacht woord wat er staat en hoe zeker. */
+  wordChecks: { expected: string; read: string; status: 'correct' | 'mogelijk-fout' | 'onzeker' }[];
 }
 
 export interface CoachResponse {
   ok: true;
   reply: CoachReply;
-  usage: { model: string; inputTokens: number; outputTokens: number; costEur: number; monthCostEur: number; monthBudgetEur: number };
+  usage: { model: string; inputTokens: number; outputTokens: number; costEur: number; monthCostEur: number; monthBudgetEur: number; estimated: true };
 }
 export interface CoachError {
   ok: false;
-  code: 'geen-toestemming' | 'budget-op' | 'limiet' | 'ongeldig' | 'niet-aangemeld' | 'dienst-fout' | 'geweigerd' | 'niet-ingesteld';
+  code: 'geen-toestemming' | 'budget-op' | 'limiet' | 'ongeldig' | 'niet-aangemeld' | 'dienst-fout' | 'geweigerd' | 'niet-ingesteld' | 'sleutel-fout' | 'tegoed-op';
   message: string;
 }
 
@@ -73,7 +79,7 @@ export const LIMITS = {
 export const REPLY_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['say', 'steps', 'needsBetterPhoto', 'unreadableParts', 'offTopic', 'safetyConcern', 'similar', 'recognizedText', 'questions', 'sentences'],
+  required: ['say', 'steps', 'needsBetterPhoto', 'unreadableParts', 'offTopic', 'safetyConcern', 'similar', 'recognizedText', 'questions', 'sentences', 'wordChecks'],
   properties: {
     say: { type: 'string' },
     steps: { type: 'array', items: { type: 'string' } },
@@ -87,6 +93,10 @@ export const REPLY_SCHEMA = {
     sentences: {
       type: 'array',
       items: { type: 'object', additionalProperties: false, required: ['word', 'sentence'], properties: { word: { type: 'string' }, sentence: { type: 'string' } } }
+    },
+    wordChecks: {
+      type: 'array',
+      items: { type: 'object', additionalProperties: false, required: ['expected', 'read', 'status'], properties: { expected: { type: 'string' }, read: { type: 'string' }, status: { type: 'string', enum: ['correct', 'mogelijk-fout', 'onzeker'] } } }
     }
   }
 } as const;

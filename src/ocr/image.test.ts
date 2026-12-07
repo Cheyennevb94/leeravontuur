@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enhancePixels, qualityFromPixels } from './image';
+import { enhancePixels, paperBoxFromPixels, qualityFromPixels } from './image';
 
 function img(w: number, h: number, f: (x: number, y: number) => number) {
   const d = new Uint8ClampedArray(w * h * 4);
@@ -21,5 +21,18 @@ describe('beeldbewerking', () => {
     const sharp = qualityFromPixels(img(50, 50, (x, y) => ((x + y) % 4 < 2 ? 20 : 235)), 50, 50, 1000);
     expect(sharp.ok).toBe(true);
     expect(qualityFromPixels(img(50, 50, (x, y) => ((x + y) % 4 < 2 ? 20 : 235)), 50, 50, 300).problems.join()).toMatch(/klein/);
+  });
+});
+
+describe('automatisch bijsnijden', () => {
+  it('vindt het lichte blad op een donkere tafel', () => {
+    const d = img(100, 100, (x, y) => (x >= 20 && x < 80 && y >= 10 && y < 90 ? (x % 7 === 0 ? 30 : 235) : 60));
+    const b = paperBoxFromPixels(d, 100, 100)!;
+    expect(b.x).toBeCloseTo(0.2, 1);
+    expect(b.w).toBeCloseTo(0.6, 1);
+    expect(b.y).toBeCloseTo(0.1, 1);
+  });
+  it('snijdt niets als het blad al de hele foto vult', () => {
+    expect(paperBoxFromPixels(img(50, 50, () => 230), 50, 50)).toBeNull();
   });
 });

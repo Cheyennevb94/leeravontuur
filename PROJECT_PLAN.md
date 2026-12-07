@@ -1,4 +1,4 @@
-# Projectplan – Mijn Leeravontuur 3.0
+# Projectplan – Mijn Leeravontuur 4.1
 
 ## Doel
 Een rustige, positieve en veilige leerapp voor kinderen van 7–9 jaar (2de en 3de leerjaar, Vlaanderen), met een volledig jaarprogramma, spelletjes, beloningen zonder druk, een ouderomgeving en een apart Arabisch-traject. Alles werkt lokaal en offline.
@@ -35,3 +35,7 @@ Navigatie gebeurt via een eenvoudige route-state in `AppContext` (geen router no
 - Meer handgeschreven leesteksten en WO-feiten om herhaling te verminderen.
 - Eigen illustraties (nu emoji) en audio-opnames i.p.v. spraaksynthese.
 - Optioneel: versleutelde back-up met wachtwoord.
+
+
+## 4.1 – fasen
+1. Inventaris skills/API/prijzen ✅ · 2. Supabase (tabellen, functies) 🟡 · 3. AI-beheer en kosten ✅ · 4. Scanner en Arabisch ✅ · 5. Pratende coach ✅ · 6. Dictee en handschrift ✅ · 7. Testcentrum en gsm ✅ · 8. PWA/Android ✅ · 9. QA en documentatie ✅ · 10. GitHub, Vercel, HTTPS ⬜

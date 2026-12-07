@@ -1,4 +1,18 @@
-# Audit – Mijn Leeravontuur 4.0 (7 december 2026)
+# Audit – Mijn Leeravontuur 4.1 (7 december 2026)
+
+## Nieuw in 4.1
+- Budget wordt server-side gereserveerd onder een slot per gezin: twee tablets tegelijk kunnen het budget niet overschrijden. Reserveringen ouder dan 5 minuten vervallen.
+- `reserve_ai_call`/`finish_ai_call` zijn niet oproepbaar door toestellen (enkel service_role); getest.
+- Grootboek voor XP/munten: enkel toevoegen, vaste id → geen dubbele beloningen bij herhaald synchroniseren.
+- Onzekere herkenning (handschrift, spraak) telt nooit als fout; server corrigeert een AI-antwoord dat "correct" zegt bij een verschil.
+- Microfoon: enkel na tik, gespreksmodus start pas na het voorlezen en toont "Stop met luisteren".
+- Leeftijdsvoorwaarden: Anthropic laat minderjarigen toe met waarborgen; Gemini API niet onder 18; OpenAI vraagt zero data retention onder 13. Daarom geen extra aanbieder geactiveerd.
+- Sleutels: geen geheime waarden in code, docs of screenshots (gecontroleerd met grep).
+- Open punten: Supabase-advisors draaien na het toepassen van de migraties; live AI-test na toestemming.
+
+---
+
+## Archief 4.0
 
 ## Privacy en AVG voor kinderen
 - België: onder 13 jaar beslist de ouder over toestemming (art. 7 Wet 30 juli 2018). De app vraagt toestemming aan de ouder (ouderpincode of e-mailaccount op de gsm) en bewaart het tijdstip.

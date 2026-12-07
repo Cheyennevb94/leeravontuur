@@ -35,7 +35,8 @@ export async function saveHwSettings(s: HwSettings): Promise<void> {
     photoRetentionDays: clampInt(s.photoRetentionDays, 0, 30),
     monthlyBudgetEur: Math.max(0, Math.min(100, Number(s.monthlyBudgetEur) || 0)),
     dailyAiLimit: clampInt(s.dailyAiLimit, 0, 200),
-    speechRate: Math.max(0.5, Math.min(1.3, Number(s.speechRate) || 0.85))
+    speechRate: Math.max(0.5, Math.min(1.3, Number(s.speechRate) || 0.85)),
+    aiMode: s.aiMode === 'zuinig' || s.aiMode === 'extra' ? s.aiMode : 'gebalanceerd'
   };
   await (await getDB()).put('meta', { key: 'hw-settings', value: clean });
 }
@@ -131,6 +132,12 @@ export async function aiUsageThisMonth(now = new Date()): Promise<{ calls: numbe
   const day = localDay(now);
   const m = all.filter((u) => u.at.slice(0, 7) === month);
   return { calls: m.length, costEur: m.reduce((s, u) => s + u.costEur, 0), today: all.filter((u) => localDay(new Date(u.at)) === day).length };
+}
+
+/** Lokale AI-kosten als rijen voor het kostenoverzicht. */
+export async function localUsageRows(): Promise<import('../ai/budget').UsageRow[]> {
+  const all = (await (await getDB()).getAll('aiUsage')) as AiUsage[];
+  return all.map((u) => ({ at: u.at, kind: u.kind, model: u.model, childId: u.childId, costEur: u.costEur }));
 }
 
 // ---------- Beloningen voor inzet (niet voor score) ----------

@@ -4,14 +4,14 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { REPLY_SCHEMA } from '../_shared/contract.ts';
 import type { AiProvider, ProviderCall } from '../_shared/provider.ts';
 
-export function anthropicProvider(apiKey: string, model: string): AiProvider {
-  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 60_000 });
+export function anthropicProvider(apiKey: string): AiProvider {
+  // Time-out ruim onder de limiet van Edge Functions; één nieuwe poging bij netwerkfouten.
+  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 45_000 });
   return {
     name: 'anthropic',
-    model,
     async call(p: ProviderCall) {
       const res = await client.beta.messages.create({
-        model,
+        model: p.model,
         max_tokens: p.maxTokens,
         // Bij een weigering door een veiligheidsfilter probeert de API zelf een ander model.
         betas: ['server-side-fallback-2026-07-01'],
@@ -20,7 +20,7 @@ export function anthropicProvider(apiKey: string, model: string): AiProvider {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         messages: p.messages as any,
         // Korte, snelle antwoorden voor kinderen; vast JSON-formaat.
-        output_config: { effort: 'low', format: { type: 'json_schema', schema: REPLY_SCHEMA as unknown as Record<string, unknown> } }
+        output_config: { effort: p.effort, format: { type: 'json_schema', schema: REPLY_SCHEMA as unknown as Record<string, unknown> } }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any);
       if (res.stop_reason === 'refusal') return { refused: true, json: null, inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens, model: res.model };

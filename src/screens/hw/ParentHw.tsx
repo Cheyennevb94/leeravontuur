@@ -1,16 +1,20 @@
 // Ouderdelen voor 4.0: huiswerkoverzicht, woordenlijsten, toetsen, AI & privacy
 // en koppelen met de gsm. Gedeeld tussen de tablet (ouderdashboard) en de gsm.
 import { useEffect, useState } from 'react';
-import { Camera, Cloud, Euro, Link2, ShieldCheck, Trash2 } from 'lucide-react';
+import { Camera, Cloud, Link2, ShieldCheck, Trash2 } from 'lucide-react';
 import type { ChildProfile } from '../../domain/types';
 import { CATEGORIES, type SpellingCategory } from '../../spelling/spelling';
 import { childSummary, type HwSummary } from '../../homework/hwStats';
-import { aiUsageThisMonth, deleteAllPhotos, deleteHw, isoWeek, listHw, newWordList, putHw, cleanWords } from '../../homework/hwRepo';
+import { localUsageRows, deleteAllPhotos, deleteHw, isoWeek, listHw, newWordList, putHw, cleanWords } from '../../homework/hwRepo';
 import { useHwSettings } from '../../homework/useHwSettings';
 import type { DictationResult, HwSubject, PlannedTest, WordList } from '../../homework/types';
 import { DictationCheck } from './Dictation';
-import { cloudConfigured, cloudStatus, cloudUsageThisMonth, createPairingCode, deleteCloudAccount, familySettings, pairDevice, parentSendCode, parentVerifyCode, saveFamilySettings, signOut, type CloudStatus } from '../../ai/cloud';
-import { syncTablet } from '../../sync/sync';
+import { isOpen } from '../../dictation/judge';
+import { cloudConfigured, cloudStatus, cloudUsageRows, createPairingCode, deleteCloudAccount, familySettings, pairDevice, parentSendCode, parentVerifyCode, saveFamilySettings, signOut, type CloudStatus, type FamilyCloud } from '../../ai/cloud';
+import { syncTablet, remoteChildren } from '../../sync/sync';
+import { AiControls, CostOverview, type AiValues } from './AiPanel';
+import type { UsageRow } from '../../ai/budget';
+import { useApp } from '../../app/AppContext';
 import { uid } from '../../domain/rng';
 
 export const SUBJECT_NAMES: Record<HwSubject, string> = { rekenen: 'Wiskunde', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch', onbekend: 'Ander vak' };
@@ -121,7 +125,7 @@ export function HomeworkAdmin({ child }: { child: ChildProfile }) {
     setTests((await listHw('tests', child.id)).sort((a, b) => a.date.localeCompare(b.date)));
   }
   useEffect(() => { load(); }, [child.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pending = dicts.filter((d) => d.needsParentCheck || d.words.some((w) => w.verdict === 'twijfel'));
+  const pending = dicts.filter((d) => d.needsParentCheck || d.words.some((w) => isOpen(w.verdict)));
   return (
     <div className="grid gap-4">
       {pending.length > 0 && (
@@ -130,7 +134,7 @@ export function HomeworkAdmin({ child }: { child: ChildProfile }) {
           <p>De tablet rekent een woord nooit fout als het handschrift onduidelijk is. Kijk hier zelf naar de foto en beslis.</p>
           {pending.map((d) => open === d.id
             ? <DictationCheck key={d.id} resultId={d.id} embedded onClose={() => { setOpen(null); load(); }} />
-            : <button key={d.id} className="btn btn-soft justify-self-start" onClick={() => setOpen(d.id)}>Dictee van {new Date(d.at).toLocaleDateString('nl-BE')}: {d.words.filter((w) => w.verdict === 'twijfel').length} twijfelgevallen</button>)}
+            : <button key={d.id} className="btn btn-soft justify-self-start" onClick={() => setOpen(d.id)}>Dictee van {new Date(d.at).toLocaleDateString('nl-BE')}: {d.words.filter((w) => isOpen(w.verdict)).length} twijfelgevallen</button>)}
         </section>
       )}
       {sum && <HwSummaryView s={sum} />}
@@ -162,32 +166,29 @@ export function HomeworkAdmin({ child }: { child: ChildProfile }) {
 /** Ouderdashboard op de tablet: tab "AI & privacy". */
 export function AiPrivacyAdmin() {
   const { settings, save } = useHwSettings();
-  const [local, setLocal] = useState<{ calls: number; costEur: number; today: number } | null>(null);
+  const { profiles } = useApp();
+  const [rows, setRows] = useState<UsageRow[]>([]);
   const [msg, setMsg] = useState('');
-  useEffect(() => { aiUsageThisMonth().then(setLocal); }, []);
-  const pct = local ? Math.min(100, Math.round((local.costEur / Math.max(0.01, settings.monthlyBudgetEur)) * 100)) : 0;
+  useEffect(() => { localUsageRows().then(setRows); }, []);
+  const v: AiValues = { aiEnabled: settings.aiConsent, photosToAi: settings.photosToAi, onlineSpeech: settings.onlineSpeech, aiMode: settings.aiMode, monthlyBudgetEur: settings.monthlyBudgetEur, dailyAiLimit: settings.dailyAiLimit };
+  const change = (p: Partial<AiValues>) => save({
+    ...(p.aiEnabled !== undefined ? { aiConsent: p.aiEnabled, aiConsentAt: p.aiEnabled ? new Date().toISOString() : undefined } : {}),
+    ...(p.photosToAi !== undefined ? { photosToAi: p.photosToAi } : {}),
+    ...(p.onlineSpeech !== undefined ? { onlineSpeech: p.onlineSpeech } : {}),
+    ...(p.aiMode ? { aiMode: p.aiMode } : {}),
+    ...(p.monthlyBudgetEur !== undefined ? { monthlyBudgetEur: p.monthlyBudgetEur } : {}),
+    ...(p.dailyAiLimit !== undefined ? { dailyAiLimit: p.dailyAiLimit } : {})
+  });
   return (
     <div className="grid gap-4">
       <section className="card grid gap-3" aria-labelledby="aititel">
-        <h2 id="aititel" className="display flex items-center gap-2 text-2xl"><ShieldCheck aria-hidden /> Toestemming</h2>
-        <p>Zonder jouw toestemming werkt alles op de tablet zelf: tekstherkenning, voorlezen, de rekencoach, dictee en spelling. De online AI-coach helpt bij vragen die de tablet niet kan beantwoorden. Je kind krijgt altijd te zien dat het met een computerprogramma praat.</p>
-        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 size-6" checked={settings.aiConsent} onChange={(e) => save({ aiConsent: e.target.checked, aiConsentAt: e.target.checked ? new Date().toISOString() : undefined, photosToAi: e.target.checked ? settings.photosToAi : false })} />
-          <span><b>Online AI-coach toestaan.</b> Enkel tekst gaat naar de server, na het weghalen van namen, school, adres, e-mail en telefoonnummers. Aanbieder: Anthropic (Claude), via onze eigen server. Gesprekken worden daar niet bewaard; enkel het aantal woorden en de kosten.</span></label>
-        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 size-6" disabled={!settings.aiConsent} checked={settings.photosToAi} onChange={(e) => save({ photosToAi: e.target.checked })} />
-          <span><b>Foto's mogen naar de AI</b> als de tablet de tekst zelf niet goed kan lezen (bijvoorbeeld handschrift). Je kind kan namen eerst zwart maken. Standaard uit.</span></label>
-        <label className="flex items-start gap-3"><input type="checkbox" className="mt-1 size-6" checked={settings.onlineSpeech} onChange={(e) => save({ onlineSpeech: e.target.checked })} />
-          <span><b>Online spraakherkenning toestaan.</b> Als de tablet geen spraakherkenning op het toestel zelf heeft, stuurt Chrome de opname naar Google om ze om te zetten in tekst. Standaard uit; typen werkt altijd.</span></label>
+        <h2 id="aititel" className="display flex items-center gap-2 text-2xl"><ShieldCheck aria-hidden /> AI-beheer</h2>
+        <p>Zonder jouw toestemming werkt alles op de tablet zelf: tekstherkenning, voorlezen, de rekencoach, dictee en spelling. Je kind ziet altijd dat het met een computerprogramma praat.</p>
+        {settings.cloudManaged && <p className="rounded-xl bg-soft p-2">Deze tablet is gekoppeld aan je gezin. Deze instellingen beheer je op je gsm (Ouder op gsm). Hieronder zie je wat nu geldt.</p>}
+        <AiControls v={v} onChange={change} readOnly={settings.cloudManaged} />
         {settings.aiConsentAt && <p className="text-sm">Toestemming gegeven op {new Date(settings.aiConsentAt).toLocaleString('nl-BE')}.</p>}
       </section>
-      <section className="card grid gap-3">
-        <h2 className="display flex items-center gap-2 text-2xl"><Euro aria-hidden /> Budget en kosten</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className="grid gap-1 font-bold">Maandbudget (euro)<input type="number" min={0} max={50} step={0.5} className={field} value={settings.monthlyBudgetEur} onChange={(e) => save({ monthlyBudgetEur: Number(e.target.value) })} /></label>
-          <label className="grid gap-1 font-bold">Maximum AI-vragen per dag<input type="number" min={0} max={200} className={field} value={settings.dailyAiLimit} onChange={(e) => save({ dailyAiLimit: Number(e.target.value) })} /></label>
-        </div>
-        {local && <p>Deze maand op deze tablet: <b>{local.calls} vragen, {eur(local.costEur)}</b> ({pct}% van het budget). Vandaag: {local.today} vragen.</p>}
-        <p className="text-sm">De server controleert het budget opnieuw vóór elke vraag en weigert als het op is. Een ouder zet het budget in de cloud vast via de gsm of hieronder; de tablet kan het daar niet verhogen.</p>
-      </section>
+      <CostOverview rows={rows} budget={settings.monthlyBudgetEur} childName={(id) => profiles.find((p) => p.id === id)?.name ?? 'Onbekend profiel'} />
       <section className="card grid gap-3">
         <h2 className="display flex items-center gap-2 text-2xl"><Camera aria-hidden /> Foto's en spraak</h2>
         <label className="grid gap-1 font-bold">Huiswerkfoto's bewaren
@@ -216,11 +217,10 @@ export function CloudLink({ phone }: { phone?: boolean }) {
   const [pairCode, setPairCode] = useState('');
   const [msg, setMsg] = useState('');
   const [fam, setFam] = useState<Awaited<ReturnType<typeof familySettings>>>(null);
-  const [usage, setUsage] = useState<{ calls: number; costEur: number } | null>(null);
   const refresh = async () => {
     const s = await cloudStatus();
     setSt(s);
-    if (s.role === 'ouder') { setFam(await familySettings()); setUsage(await cloudUsageThisMonth()); }
+    if (s.role === 'ouder') setFam(await familySettings());
   };
   useEffect(() => { refresh(); }, []);
   const run = (f: () => Promise<unknown>) => async () => { setMsg(''); try { await f(); await refresh(); } catch (e) { setMsg((e as Error).message); } };
@@ -256,7 +256,7 @@ export function CloudLink({ phone }: { phone?: boolean }) {
           <p>Deze tablet is gekoppeld aan je gezin. Woordenlijsten, toetsen en een samenvatting worden gedeeld. Foto's, gesprekken en stem nooit.</p>
           <div className="flex flex-wrap gap-2">
             <button className="btn" onClick={run(async () => { const r = await syncTablet(); setMsg(r ? `Gesynchroniseerd: ${r.pushed} verstuurd, ${r.pulled} ontvangen.` : 'Niet gekoppeld.'); })}>Nu synchroniseren</button>
-            <button className="btn btn-ghost" onClick={run(signOut)}>Ontkoppelen</button>
+            <button className="btn btn-ghost" onClick={run(async () => { await signOut(); const { getHwSettings, saveHwSettings } = await import('../../homework/hwRepo'); await saveHwSettings({ ...(await getHwSettings()), cloudManaged: false }); })}>Ontkoppelen</button>
           </div>
         </>
       )}
@@ -267,7 +267,6 @@ export function CloudLink({ phone }: { phone?: boolean }) {
           {pairCode && <p className="text-3xl font-bold tracking-widest" aria-live="polite">{pairCode}</p>}
           {pairCode && <p className="text-sm">Geldig voor 10 minuten, één keer bruikbaar.</p>}
           {fam && <FamilyCloudSettings fam={fam} onSaved={refresh} />}
-          {usage && <p>AI in de cloud deze maand: <b>{usage.calls} vragen, {eur(usage.costEur)}</b>.</p>}
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-ghost" onClick={run(signOut)}>Afmelden</button>
             <button className="btn btn-ghost text-red-700" onClick={run(async () => { if (window.confirm?.('Alles van je gezin in de cloud wissen? Dit kan niet ongedaan gemaakt worden.') !== false) await deleteCloudAccount(); })}><Trash2 aria-hidden /> Gezin in de cloud wissen</button>
@@ -280,20 +279,26 @@ export function CloudLink({ phone }: { phone?: boolean }) {
   );
 }
 
-function FamilyCloudSettings({ fam, onSaved }: { fam: NonNullable<Awaited<ReturnType<typeof familySettings>>>; onSaved: () => void }) {
+function FamilyCloudSettings({ fam, onSaved }: { fam: FamilyCloud; onSaved: () => void }) {
   const [f, setF] = useState(fam);
   const [msg, setMsg] = useState('');
+  const [rows, setRows] = useState<UsageRow[]>([]);
+  const [kids, setKids] = useState<{ id: string; display_name: string }[]>([]);
+  useEffect(() => { cloudUsageRows().then(setRows).catch(() => undefined); remoteChildren().then(setKids).catch(() => undefined); }, []);
+  const v: AiValues = { aiEnabled: f.ai_enabled, photosToAi: f.photos_to_ai, onlineSpeech: f.online_speech, aiMode: f.ai_mode, monthlyBudgetEur: Number(f.monthly_budget_eur), dailyAiLimit: f.daily_ai_limit };
+  const change = (p: Partial<AiValues>) => setF((x) => ({ ...x,
+    ...(p.aiEnabled !== undefined ? { ai_enabled: p.aiEnabled } : {}), ...(p.photosToAi !== undefined ? { photos_to_ai: p.photosToAi } : {}),
+    ...(p.onlineSpeech !== undefined ? { online_speech: p.onlineSpeech } : {}), ...(p.aiMode ? { ai_mode: p.aiMode } : {}),
+    ...(p.monthlyBudgetEur !== undefined ? { monthly_budget_eur: p.monthlyBudgetEur } : {}), ...(p.dailyAiLimit !== undefined ? { daily_ai_limit: p.dailyAiLimit } : {}) }));
   return (
-    <div className="grid gap-2 rounded-xl border-2 p-3">
-      <h3 className="font-bold">Instellingen in de cloud (gelden voor alle toestellen)</h3>
-      <label className="flex items-center gap-2"><input type="checkbox" className="size-6" checked={f.ai_enabled} onChange={(e) => setF({ ...f, ai_enabled: e.target.checked, photos_to_ai: e.target.checked && f.photos_to_ai })} /> Online AI-coach toestaan</label>
-      <label className="flex items-center gap-2"><input type="checkbox" className="size-6" disabled={!f.ai_enabled} checked={f.photos_to_ai} onChange={(e) => setF({ ...f, photos_to_ai: e.target.checked })} /> Foto's mogen naar de AI</label>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="grid gap-1">Maandbudget (€)<input type="number" min={0} max={50} step={0.5} className={field} value={f.monthly_budget_eur} onChange={(e) => setF({ ...f, monthly_budget_eur: Number(e.target.value) })} /></label>
-        <label className="grid gap-1">Vragen per dag<input type="number" min={0} max={200} className={field} value={f.daily_ai_limit} onChange={(e) => setF({ ...f, daily_ai_limit: Number(e.target.value) })} /></label>
+    <div className="grid gap-3">
+      <div className="grid gap-3 rounded-xl border-2 p-3">
+        <h3 className="font-bold">AI-beheer voor het hele gezin (geldt op alle tablets)</h3>
+        <AiControls v={v} onChange={change} />
+        <button className="btn justify-self-start" onClick={async () => { try { await saveFamilySettings(f.id, f); setMsg('Bewaard. De tablet neemt dit over bij de volgende synchronisatie.'); onSaved(); } catch (e) { setMsg((e as Error).message); } }}>Bewaren</button>
+        {msg && <p role="status">{msg}</p>}
       </div>
-      <button className="btn justify-self-start" onClick={async () => { try { await saveFamilySettings(f.id, f); setMsg('Bewaard.'); onSaved(); } catch (e) { setMsg((e as Error).message); } }}>Bewaren</button>
-      {msg && <p role="status">{msg}</p>}
+      <CostOverview rows={rows} budget={Number(f.monthly_budget_eur)} childName={(id) => kids.find((k) => k.id === id)?.display_name ?? 'Onbekend profiel'} />
     </div>
   );
 }

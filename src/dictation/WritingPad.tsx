@@ -2,7 +2,7 @@
 // Ondersteunt vinger en Samsung S Pen (pointerType 'pen', druk). Zodra een pen
 // gebruikt wordt, worden aanrakingen met de hand genegeerd (handpalm).
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Eraser, Undo2 } from 'lucide-react';
+import { Eraser, Pencil, RotateCcw, Undo2 } from 'lucide-react';
 
 type Pt = { x: number; y: number; p: number };
 export interface WritingPadHandle {
@@ -14,9 +14,14 @@ export interface WritingPadHandle {
   clear: () => void;
 }
 
-export const WritingPad = forwardRef<WritingPadHandle, { height?: number; label?: string }>(function WritingPad({ height = 220, label = 'Schrijfbord' }, ref) {
+export const WritingPad = forwardRef<WritingPadHandle, { height?: number; label?: string; onInput?: (pointerType: string) => void }>(function WritingPad({ height = 220, label = 'Schrijfbord', onInput }, ref) {
+  const [tool, setTool] = useState<'pen' | 'gum'>('pen');
+  const erasing = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [strokes, setStrokes] = useState<Pt[][]>([]);
+  // Vorige toestanden, zodat 'Ongedaan' ook een gum-beweging of 'Opnieuw beginnen' terugdraait.
+  const [history, setHistory] = useState<Pt[][][]>([]);
+  const remember = () => setHistory((h) => [...h.slice(-49), strokes]);
   const current = useRef<Pt[] | null>(null);
   const penSeen = useRef(false);
   const size = useRef({ w: 600, h: height });
@@ -67,14 +72,20 @@ export const WritingPad = forwardRef<WritingPadHandle, { height?: number; label?
     const b = canvas.current!.getBoundingClientRect();
     return { x: e.clientX - b.left, y: e.clientY - b.top, p: e.pointerType === 'pen' ? e.pressure || 0.5 : 0.5 };
   };
+  /** Gum: verwijdert lijnen die dicht bij de pen of vinger liggen. */
+  const eraseAt = (p: Pt) => setStrokes((list) => list.filter((s) => !s.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 16)));
   const down = (e: React.PointerEvent) => {
     if (e.pointerType === 'pen') penSeen.current = true;
-    if (penSeen.current && e.pointerType === 'touch') return; // handpalm negeren
+    if (penSeen.current && e.pointerType === 'touch') return; // handpalm negeren zodra een pen (S Pen) gebruikt werd
     e.preventDefault();
+    onInput?.(e.pointerType);
     canvas.current!.setPointerCapture(e.pointerId);
+    // S Pen: zijknop of gum-kant (buttons 32 / knop 5) werkt als gum
+    if (tool === 'gum' || e.button === 5 || (e.buttons & 32) === 32) { remember(); erasing.current = true; eraseAt(pos(e)); return; }
     current.current = [pos(e)];
   };
   const move = (e: React.PointerEvent) => {
+    if (erasing.current) { eraseAt(pos(e)); return; }
     if (!current.current) return;
     const pts = (e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent]).map((n) => pos({ ...e, clientX: n.clientX, clientY: n.clientY, pressure: n.pressure } as React.PointerEvent));
     current.current.push(...pts);
@@ -83,9 +94,11 @@ export const WritingPad = forwardRef<WritingPadHandle, { height?: number; label?
     draw(c, [...strokes, current.current], true, dpr);
   };
   const up = () => {
+    erasing.current = false;
     if (!current.current) return;
     const s = current.current;
     current.current = null;
+    remember();
     setStrokes((x) => [...x, s]);
   };
 
@@ -108,7 +121,7 @@ export const WritingPad = forwardRef<WritingPadHandle, { height?: number; label?
     },
     exportPreview: () => (strokes.length ? canvas.current!.toDataURL('image/png') : null),
     isEmpty: () => strokes.length === 0,
-    clear: () => setStrokes([])
+    clear: () => { setStrokes([]); setHistory([]); }
   }), [strokes]);
 
   return (
@@ -116,9 +129,11 @@ export const WritingPad = forwardRef<WritingPadHandle, { height?: number; label?
       <div className="w-full overflow-hidden rounded-2xl border-4 border-primary bg-white">
         <canvas ref={canvas} role="img" aria-label={label} className="block touch-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-testid="schrijfbord" />
       </div>
-      <div className="flex gap-2">
-        <button type="button" className="btn btn-soft" disabled={!strokes.length} onClick={() => setStrokes((s) => s.slice(0, -1))}><Undo2 aria-hidden /> Ongedaan</button>
-        <button type="button" className="btn btn-soft" disabled={!strokes.length} onClick={() => setStrokes([])}><Eraser aria-hidden /> Wissen</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={`btn ${tool === 'pen' ? '' : 'btn-soft'}`} aria-pressed={tool === 'pen'} onClick={() => setTool('pen')}><Pencil aria-hidden /> Pen</button>
+        <button type="button" className={`btn ${tool === 'gum' ? '' : 'btn-soft'}`} aria-pressed={tool === 'gum'} onClick={() => setTool('gum')}><Eraser aria-hidden /> Gum</button>
+        <button type="button" className="btn btn-soft" disabled={!history.length} onClick={() => { setStrokes(history[history.length - 1]); setHistory((h) => h.slice(0, -1)); }}><Undo2 aria-hidden /> Ongedaan</button>
+        <button type="button" className="btn btn-soft" disabled={!strokes.length} onClick={() => { remember(); setStrokes([]); }}><RotateCcw aria-hidden /> Opnieuw beginnen</button>
       </div>
     </div>
   );

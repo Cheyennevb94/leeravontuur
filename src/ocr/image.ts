@@ -128,6 +128,38 @@ export function qualityFromPixels(d: Uint8ClampedArray, w: number, h: number, sh
   return { ok: problems.length === 0, problems, brightness, sharpness };
 }
 
+/**
+ * Automatisch bijsnijden: zoekt het lichte blad (papier) op een donkerdere
+ * achtergrond. Rijen/kolommen tellen als 'papier' als minstens de helft van
+ * de pixels licht is. Geeft een relatief kader, of null als er niets te snijden valt.
+ */
+export function paperBoxFromPixels(d: Uint8ClampedArray, w: number, h: number): { x: number; y: number; w: number; h: number } | null {
+  const gray = (i: number) => 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  let sum = 0;
+  for (let i = 0; i < w * h; i++) sum += gray(i);
+  const thr = Math.max(110, Math.min(200, (sum / (w * h)) * 0.9));
+  const rowOk = (y: number) => { let n = 0; for (let x = 0; x < w; x++) if (gray(y * w + x) > thr) n++; return n / w > 0.5; };
+  const colOk = (x: number) => { let n = 0; for (let y = 0; y < h; y++) if (gray(y * w + x) > thr) n++; return n / h > 0.5; };
+  let top = 0, bot = h - 1, left = 0, right = w - 1;
+  while (top < h && !rowOk(top)) top++;
+  while (bot > top && !rowOk(bot)) bot--;
+  while (left < w && !colOk(left)) left++;
+  while (right > left && !colOk(right)) right--;
+  const bw = right - left + 1, bh = bot - top + 1;
+  if (bw < w * 0.3 || bh < h * 0.3) return null; // geen duidelijk blad gevonden
+  if (bw > w * 0.94 && bh > h * 0.94) return null; // niets om weg te snijden
+  return { x: left / w, y: top / h, w: bw / w, h: bh / h };
+}
+export function autoCrop(src: HTMLCanvasElement): HTMLCanvasElement {
+  const s = Math.min(1, 400 / Math.max(src.width, src.height));
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.round(src.width * s)); small.height = Math.max(1, Math.round(src.height * s));
+  const g = small.getContext('2d')!;
+  g.drawImage(src, 0, 0, small.width, small.height);
+  const box = paperBoxFromPixels(g.getImageData(0, 0, small.width, small.height).data, small.width, small.height);
+  return box ? crop(src, box) : src;
+}
+
 export function canvasToBlob(c: HTMLCanvasElement, type = 'image/jpeg', q = 0.85): Promise<Blob> {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Kon afbeelding niet maken'))), type, q));
 }

@@ -83,3 +83,38 @@ describe('coach-server: kosten en budget', () => {
     expect(checkBudget({ ...s, monthCostEur: 0 }, { ...r.req, image: { mime: 'image/png', data: 'AA' } }, worst)).toMatchObject({ code: 'geen-toestemming' });
   });
 });
+
+import { checkWords, chooseModel, priceKey } from './coach-core.ts';
+import { providerError, reserveError } from './errors.ts';
+
+describe('4.1: modelkeuze, handschrift, fouten', () => {
+  const base = { mode: 'uitleg' as const, grade: 2 as const, subject: 'rekenen' as const, exerciseText: '8 + 5 =' };
+  it('kiest het model volgens de AI-stand', () => {
+    expect(chooseModel('zuinig', { ...base, mode: 'handschrift' }).model).toBe('claude-haiku-5-5');
+    expect(chooseModel('extra', base).model).toBe('claude-opus-5-5');
+    expect(chooseModel('gebalanceerd', base).model).toBe('claude-haiku-5-5');
+    expect(chooseModel('gebalanceerd', { ...base, mode: 'handschrift' }).model).toBe('claude-opus-5-5');
+    expect(chooseModel('gebalanceerd', { ...base, mode: 'arabisch-lezen' }).effort).toBe('medium');
+    expect(chooseModel('gebalanceerd', { ...base, attempts: 3 }).model).toBe('claude-opus-5-5');
+  });
+  it('handschrift: twijfel blijft twijfel, correct enkel bij exact gelijk', () => {
+    const r = checkWords([
+      { expected: 'fiets', read: 'fiets', status: 'correct' },
+      { expected: 'trein', read: 'trijn', status: 'correct' }, // model zegt correct maar leest iets anders
+      { expected: 'ijs', read: '', status: 'mogelijk-fout' },
+      { expected: 'Bart', read: 'bart', status: 'correct' }
+    ], ['fiets', 'trein', 'ijs', 'Bart', 'boom']);
+    expect(r.map((x) => x.status)).toEqual(['correct', 'onzeker', 'onzeker', 'mogelijk-fout', 'onzeker']);
+  });
+  it('prijs voor gedateerde modelnamen', () => {
+    expect(priceKey('claude-haiku-5-5-20261101')).toBe('claude-haiku-5-5');
+  });
+  it('vertaalt fouten zonder technische details', () => {
+    expect(providerError({ status: 401 }).code).toBe('sleutel-fout');
+    expect(providerError({ status: 400, error: { error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } } }).code).toBe('tegoed-op');
+    expect(providerError({ status: 529 }).code).toBe('dienst-fout');
+    expect(providerError(new Error('timeout')).message).not.toMatch(/timeout|key|sleutel/i);
+    expect(reserveError('ERROR: budget-op').code).toBe('budget-op');
+    expect(reserveError('limiet-dag').code).toBe('limiet');
+  });
+});

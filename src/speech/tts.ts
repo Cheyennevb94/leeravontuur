@@ -50,6 +50,13 @@ class Speaker {
     l(this.snapshot());
     return () => void this.listeners.delete(l);
   }
+  /** Wacht tot het voorlezen gedaan is (of meteen, als er niets voorgelezen wordt). */
+  whenDone(): Promise<void> {
+    return new Promise((res) => {
+      let off = () => {};
+      off = this.subscribe((s) => { if (s.state === 'stil') { queueMicrotask(() => off()); res(); } });
+    });
+  }
   snapshot() {
     return { state: this.state, sentence: this.index, sentences: this.sentences };
   }

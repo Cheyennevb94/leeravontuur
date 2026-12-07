@@ -1,4 +1,4 @@
-# Mijn Leeravontuur 4.0 – werkafspraken voor Claude
+# Mijn Leeravontuur 4.1 – werkafspraken voor Claude
 
 Educatieve PWA voor kinderen van 7–9 jaar (2de en 3de leerjaar, Vlaanderen). Alles is Nederlandstalig (Vlaamse varianten: juf, meester, boterham, leerjaar).
 
@@ -41,4 +41,4 @@ Educatieve PWA voor kinderen van 7–9 jaar (2de en 3de leerjaar, Vlaanderen). A
 - Kindvriendelijke taal: kort, positief, nooit bestraffend.
 
 ## Projectskills (`.claude/skills/`)
-leeravontuur-inhoud, -qa, -design, -pedagogiek, -arabisch, -gamification, -security, -pdf, en sinds 4.0 -huiswerkcoach, -dictee, -spraak, -ai-veiligheid. Gebruik de passende skill vóór je aan dat onderdeel werkt.
+leeravontuur-inhoud, -qa, -design, -pedagogiek, -arabisch, -gamification, -security, -pdf, -huiswerkcoach, -dictee, -voice-ai, -ai-security, -handschrift, -android, -deployment. Lees ook SECURITY.md, PRIVACY.md, AI_SETUP.md en DEPLOYMENT.md. Gebruik de passende skill vóór je aan dat onderdeel werkt.

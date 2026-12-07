@@ -28,7 +28,7 @@ test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Letter baa' }).click();
   await page.screenshot({ path: `screenshots/${info.project.name}-04b-letterkaart.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
-  await page.getByRole('button', { name: 'Spelletjes' }).click();
+  await page.getByRole('button', { name: 'Mijn spelletjes' }).click();
   await page.getByRole('button', { name: /Klok instellen/ }).click();
   await page.screenshot({ path: `screenshots/${info.project.name}-05-klokspel.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
@@ -112,4 +112,27 @@ test('screenshots 4.0: huiswerkhulp, scanner, coach, dictee, ouder', async ({ pa
   await shot('i-ouder-privacy');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test('screenshots 4.1: kindtegels, AI-beheer, testcentrum, persoonlijke herhaling', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const shot = (n: string, full = true) => page.screenshot({ path: `screenshots/${info.project.name}-41-${n}.png`, fullPage: full });
+  await page.goto('/');
+  await createProfile(page, 'Lina', 2, { firstTime: true });
+  await page.getByRole('navigation', { name: 'Leren en spelen' }).scrollIntoViewIfNeeded();
+  await shot('a-tegels', false);
+  await page.getByRole('button', { name: 'Mijn woordendictee' }).click();
+  await page.getByText('Oefenlijsten (werken ook zonder internet)').click();
+  await page.getByRole('button', { name: /Korte klanken/ }).click();
+  await page.getByRole('button', { name: 'Persoonlijke herhaling' }).click();
+  await shot('b-dictee-herhaling');
+  await page.getByRole('button', { name: 'Terug', exact: true }).click();
+  await page.getByRole('button', { name: 'Voor ouders' }).click();
+  await page.getByLabel('Pincode', { exact: true }).fill(PIN);
+  await page.getByRole('button', { name: 'Openen' }).click();
+  await page.getByRole('tab', { name: 'Ai & privacy' }).click();
+  await shot('c-ai-beheer');
+  await page.getByRole('tab', { name: 'Testcentrum' }).click();
+  await expect(page.getByRole('heading', { name: 'Testcentrum voor dit toestel' })).toBeVisible();
+  await shot('d-testcentrum');
 });

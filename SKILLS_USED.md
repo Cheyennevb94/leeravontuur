@@ -1,4 +1,36 @@
-# Skills, plugins, MCP-servers en agents – 4.0
+# Skills, plugins, MCP-servers en agents – 4.1
+
+Bouwsessie 7 december 2026 (vervolg).
+
+## Inventaris in deze sessie
+- Skills: claude-api, frontend-design, dataviz, pdf/docx/xlsx/pptx, docs, code-review, security-review, simplify, run, skill-creator, deep-research, en de projectskills hieronder.
+- MCP: Supabase, Vercel, memory, hearthbot (thread), Claude Docs, claude-artifacts, Figma, Canva, claude-in-chrome, remote-devices.
+- Agents: claude, Explore, Plan, general-purpose, feature-dev (architect/explorer/reviewer).
+
+## Echt gebruikt in 4.1
+| Wat | Soort | Waarvoor |
+|---|---|---|
+| `claude-api` | skill | Model-id's en prijzen (Haiku 5.5 $0,10/$0,50; Opus 5.5 $4/$20 per miljoen tokens), effort, gestructureerde JSON-uitvoer, foutcodes |
+| WebSearch / WebFetch | ingebouwd | Leeftijdsvoorwaarden en prijzen van aanbieders, Whisper/spraakopties, PWA-installatie |
+| Supabase (MCP) | MCP | Bestaand project nakijken (geen tweede gemaakt), migraties toepassen |
+| Vercel (MCP) | MCP | Team nakijken |
+| memory, hearthbot | MCP | Projectgeheugen en communicatie |
+| `leeravontuur-qa`, `-ai-security`, `-voice-ai`, `-dictee`, `-handschrift`, `-arabisch`, `-pedagogiek`, `-huiswerkcoach` | projectskills | Regels gevolgd bij elke wijziging |
+
+## Nieuw of bijgewerkt in 4.1
+- Nieuw: `leeravontuur-handschrift`, `leeravontuur-android`, `leeravontuur-deployment`.
+- Hernoemd en uitgebreid: `leeravontuur-voice-ai` (was -spraak), `leeravontuur-ai-security` (was -ai-veiligheid).
+- Bijgewerkt: `leeravontuur-arabisch`, `leeravontuur-pedagogiek`, `leeravontuur-qa`.
+
+## Niet gebruikt
+Figma/Canva (eigen SVG), claude-in-chrome en de pc van de gebruiker (tests in de cloud; hardware via het Testcentrum op de tablet), subagents (niet gevraagd), Claude Docs (documentatie hoort bij de code).
+
+## Geen externe installaties
+Geen Android SDK, Firefox of WebKit gedownload. Geen betaalde diensten geactiveerd.
+
+---
+
+## 4.0 (archief)
 
 Bouwsessie 7 december 2026.
 
@@ -13,7 +45,7 @@ Bouwsessie 7 december 2026.
 | `leeravontuur-qa`, `-security`, `-design`, `-pedagogiek`, `-arabisch` | projectskills | Testvolgorde, veiligheidschecklist, ontwerp en didactiek |
 
 ## Nieuw gemaakt in 4.0
-`leeravontuur-huiswerkcoach`, `leeravontuur-dictee`, `leeravontuur-spraak`, `leeravontuur-ai-veiligheid` in `.claude/skills/`.
+`leeravontuur-huiswerkcoach`, `leeravontuur-dictee`, `leeravontuur-spraak` (in 4.1 hernoemd naar `leeravontuur-voice-ai`), `leeravontuur-ai-veiligheid` (in 4.1 hernoemd naar `leeravontuur-ai-security`) in `.claude/skills/`.
 
 ## Niet gebruikt
 Figma/Canva (eigen SVG volstaat), claude-in-chrome en de pc van de gebruiker (tests in de cloud; toesteltest volgt op de tablet), subagents (niet gevraagd).

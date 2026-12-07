@@ -71,9 +71,10 @@ export interface WordList {
   updatedAt: string;
 }
 
-export type DictationMode = 'woorden' | 'zinnen-met-woord' | 'volledige-zinnen' | 'moeilijke-woorden' | 'proef' | 'oefen';
+export type DictationMode = 'woorden' | 'zinnen-met-woord' | 'volledige-zinnen' | 'moeilijke-woorden' | 'persoonlijke-herhaling' | 'proef' | 'oefen';
 export type AnswerMethod = 'typen' | 'tablet' | 'papier';
-export type WordVerdict = 'juist' | 'fout' | 'twijfel' | 'niet-gemaakt';
+/** juist = correct; mogelijk-fout = herkenning leest duidelijk een andere spelling (nog te bevestigen); twijfel = onzeker, oudercontrole. */
+export type WordVerdict = 'juist' | 'fout' | 'mogelijk-fout' | 'twijfel' | 'niet-gemaakt';
 
 export interface DictationWordResult {
   wordId: string;
@@ -82,7 +83,7 @@ export interface DictationWordResult {
   verdict: WordVerdict;
   /** Hoe zeker de herkenning is (enkel bij tablet/papier). */
   ocrConf?: number;
-  checkedBy?: 'automatisch' | 'kind' | 'ouder';
+  checkedBy?: 'automatisch' | 'ai' | 'kind' | 'ouder';
   /** Verwijzing naar een tijdelijke uitsnede van het handschrift (store 'scans'). */
   cropId?: string;
   /** Mogelijke spellingcategorie volgens de herkenning (nog niet bevestigd). */
@@ -187,6 +188,10 @@ export interface HwSettings {
   speechRate: number; // 0.5 .. 1.3
   voiceURI?: string;
   conversationMode: boolean;
+  /** AI-stand: zuinig, gebalanceerd (standaard) of extra ondersteuning. */
+  aiMode: 'zuinig' | 'gebalanceerd' | 'extra';
+  /** true als de instellingen uit de cloud komen (gekoppelde tablet): beheer op de gsm. */
+  cloudManaged?: boolean;
 }
 
 export const DEFAULT_HW_SETTINGS: HwSettings = {
@@ -198,7 +203,8 @@ export const DEFAULT_HW_SETTINGS: HwSettings = {
   monthlyBudgetEur: 5,
   dailyAiLimit: 40,
   speechRate: 0.85,
-  conversationMode: false
+  conversationMode: false,
+  aiMode: 'gebalanceerd'
 };
 
 export type { Grade };

@@ -63,6 +63,14 @@ export function ChildHome() {
   const isNow = shownWeek === nowWeek;
   const upNext = nextLesson(plan, done, isNow ? todayIdx : 0);
 
+  /** Vakknop: volgende les van dat vak in deze week (of de eerste). */
+  function openSubject(s: 'rekenen' | 'nederlands' | 'wo') {
+    const w = program[nowWeek - 1];
+    const ls = w.lessons.filter((l) => l.subject === s);
+    const l = ls.find((x) => !done.has(x.id)) ?? ls[0];
+    if (l) go({ name: 'lesson', lesson: l });
+  }
+
   function startReview() {
     const questions = due
       .map((d) => resolveQuestion(d.questionId))
@@ -113,6 +121,17 @@ export function ChildHome() {
             <span className="text-4xl" aria-hidden>{t.icon}</span> {t.label}
           </button>
         ))}
+      </nav>
+
+      {/* Leren en spelen */}
+      <nav className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Leren en spelen">
+        {(['rekenen', 'nederlands', 'wo'] as const).map((s) => (
+          <button key={s} className="tile" onClick={() => openSubject(s)}><span className="text-3xl" aria-hidden>{SUBJECT_ICON[s]}</span> {SUBJECT_LABEL[s]}</button>
+        ))}
+        {child.arabicEnabled && <button className="tile" onClick={() => go({ name: 'arabic' })}><Moon aria-hidden className="tile-icon" /> Arabisch en Koran</button>}
+        <button className="tile" onClick={() => go({ name: 'games' })}><Gamepad2 aria-hidden className="tile-icon" /> Mijn spelletjes</button>
+        <button className="tile" onClick={() => go({ name: 'shop' })}><Gift aria-hidden className="tile-icon" /> Mijn beloningen</button>
+        <button className="tile" onClick={() => document.getElementById('trailtitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth' })}><span className="text-3xl" aria-hidden>🗺️</span> Mijn avonturenwereld</button>
       </nav>
 
       {/* Weekplanning */}
@@ -167,11 +186,8 @@ export function ChildHome() {
       </section>
 
       <nav className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Meer">
-        <button className="tile" onClick={() => go({ name: 'games' })}><Gamepad2 aria-hidden className="tile-icon" /> Spelletjes</button>
-        {child.arabicEnabled && <button className="tile" onClick={() => go({ name: 'arabic' })}><Moon aria-hidden className="tile-icon" /> Arabisch</button>}
         <button className="tile" onClick={() => go({ name: 'collection' })}><Star aria-hidden className="tile-icon" /> Verzameling</button>
         <button className="tile" onClick={() => go({ name: 'wardrobe' })}><Shirt aria-hidden className="tile-icon" /> Kledingkast</button>
-        <button className="tile" onClick={() => go({ name: 'shop' })}><Gift aria-hidden className="tile-icon" /> Beloningen</button>
         <button className="tile" onClick={() => go({ name: 'settings' })}><Settings aria-hidden className="tile-icon" /> Mijn wereld</button>
         <button className="tile" onClick={() => go({ name: 'parentGate', next: 'parent' })}><BookOpen aria-hidden className="tile-icon" /> Voor ouders</button>
       </nav>

@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.1.0 – 7 december 2026
+### Nieuw
+- AI-beheer met drie standen (Zuinig, Gebalanceerd standaard, Extra ondersteuning), budgetknoppen €0/5/10/15/20/eigen bedrag, daglimiet, waarschuwingen bij 50/75/90 %, kosten per model, per onderdeel en per kind, geschat tegenover gefactureerd.
+- Server-side budgetreservering (`reserve_ai_call`/`finish_ai_call`) met slot per gezin tegen gelijktijdige aanvragen; max. 8 per minuut; maand en dag in Belgische tijd.
+- Gratis AI-controle `{check:true}` zonder oproep naar Anthropic; kindvriendelijke foutcodes (sleutel, tegoed op, druk).
+- Handschrift: drie statussen (juist, mogelijk fout, onzeker), AI-modus `handschrift`, ouder typt wat er echt staat.
+- Arabisch lezen via AI-modus `arabisch-lezen` (letterlijk, geen harakat verzinnen), foto naast de tekst.
+- Scanner: automatisch blad uitsnijden, waarschuwing bij wazige of donkere foto, klokken/breuken/vormen/tabellen beschrijven.
+- Pratende coach: lokale intenties (moe → pauze, trager, sneller, herhaal, voorbeeld, snap het niet, tip, stop), coach spreekt terug als het kind sprak, gespreksmodus met zichtbare stopknop, herkenning verbeteren vóór verzenden.
+- Dictee: persoonlijke herhaling, herinnering in de app voor dicteedatum, gum en S Pen-gum, ongedaan maken (ook van gommen), opnieuw beginnen.
+- Testcentrum in het ouderdashboard (17 tests, enkel "Werkt" na echte test op het toestel), installatiekaart met Nederlandse stappen.
+- Kinderscherm: tegels Rekenen, Nederlands, Wereldoriëntatie, Arabisch en Koran, Mijn spelletjes, Mijn beloningen, Mijn avonturenwereld.
+- Gsm: uitgebreide leerstatistiek; beloningen via onveranderbaar grootboek zonder dubbels.
+- PWA: PNG-iconen (192, 512, maskable, apple-touch), manifest-id, installatieknop.
+- Documenten: SECURITY, PRIVACY, AI_SETUP, ANDROID_INSTALL, DEPLOYMENT. Projectskills: handschrift, android, deployment, voice-ai, ai-security.
+### Verbeterd
+- Instellingen tonen een wijziging meteen (voorheen pas na het bewaren).
+
 ## 4.0.0 – 7 december 2026
 ### Nieuw
 - Huiswerkscanner (camera, galerij, meerdere bladen, PDF), beeldbewerker, lokale tekstherkenning NL/AR (Tesseract.js), tekstcontrole, vak raden, oefeningen kiezen.

@@ -59,6 +59,52 @@ insert into public.ai_usage(family_id, kind, model, input_tokens, output_tokens,
 reset role;
 do $$ begin if exists (select 1 from public.ai_usage) then raise exception 'FOUT: gebruiker schreef ai_usage'; end if; end $$;
 
+-- 4.1: gebruiker kan geen budget reserveren
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+\set ON_ERROR_STOP off
+select public.reserve_ai_call(:'fam_a', null, 'x', 'x', 0);
+\set ON_ERROR_STOP on
+reset role;
+do $$ begin if exists (select 1 from public.ai_usage) then raise exception 'FOUT: gebruiker reserveerde budget'; end if; end $$;
+
+-- 4.1: budgetreservering (server)
+update public.families set ai_enabled = true, monthly_budget_eur = 0.01 where id = :'fam_a';
+set role service_role;
+select public.reserve_ai_call(:'fam_a', '11111111-1111-1111-1111-111111111111', 'uitleg', 'claude-haiku-5-5', 0.006) as r1 \gset
+\set ON_ERROR_STOP off
+select public.reserve_ai_call(:'fam_a', null, 'uitleg', 'claude-haiku-5-5', 0.006); -- moet 'budget-op' geven (reservering telt mee)
+\set ON_ERROR_STOP on
+select public.finish_ai_call(:r1, 'claude-haiku-5-5', 1000, 200, 0.0002, true);
+select public.reserve_ai_call(:'fam_a', null, 'uitleg', 'claude-haiku-5-5', 0.006) as r2 \gset
+reset role;
+do $$ begin
+  if (select count(*) from public.ai_usage) <> 2 then raise exception 'FOUT: reservering telde niet mee'; end if;
+  if (select status from public.ai_usage order by id limit 1) <> 'afgerond' then raise exception 'FOUT: afronden'; end if;
+end $$;
+update public.families set ai_enabled = false where id = :'fam_a';
+set role service_role;
+\set ON_ERROR_STOP off
+select public.reserve_ai_call(:'fam_a', null, 'uitleg', 'x', 0); -- moet 'geen-toestemming' geven
+\set ON_ERROR_STOP on
+reset role;
+do $$ begin if (select count(*) from public.ai_usage) <> 2 then raise exception 'FOUT: AI uit maar toch gereserveerd'; end if; end $$;
+
+-- 4.1: ledger idempotent en per gezin
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+insert into public.ledger_entries(id, family_id, child_id, kind, amount, at) values ('les:1', :'fam_a', '11111111-1111-1111-1111-111111111111', 'xp', 10, now()) on conflict do nothing;
+insert into public.ledger_entries(id, family_id, child_id, kind, amount, at) values ('les:1', :'fam_a', '11111111-1111-1111-1111-111111111111', 'xp', 10, now()) on conflict do nothing;
+\set ON_ERROR_STOP off
+update public.ledger_entries set amount = 9999;
+\set ON_ERROR_STOP on
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b0', false);
+reset role;
+do $$ begin
+  if (select count(*) from public.ledger_entries) <> 1 then raise exception 'FOUT: dubbele beloning'; end if;
+  if (select amount from public.ledger_entries) <> 10 then raise exception 'FOUT: boeking gewijzigd'; end if;
+end $$;
+
 -- Ouder A wist alles
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);

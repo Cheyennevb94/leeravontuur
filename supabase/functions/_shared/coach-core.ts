@@ -1,6 +1,6 @@
 // Kernlogica van de AI-coach (server). Pure functies, getest met Vitest.
 // Geen geheime sleutels hier: die zitten enkel in de Edge Function-omgeving.
-import { COACH_MODES, LIMITS, type CoachReply, type CoachRequest, type CoachTurn } from './contract.ts';
+import { COACH_MODES, LIMITS, type AiMode, type CoachReply, type CoachRequest, type CoachTurn } from './contract.ts';
 
 export function validateRequest(x: unknown): { ok: true; req: CoachRequest } | { ok: false; message: string } {
   if (!x || typeof x !== 'object') return { ok: false, message: 'Geen geldige aanvraag.' };
@@ -33,7 +33,8 @@ export function validateRequest(x: unknown): { ok: true; req: CoachRequest } | {
     history,
     attempts: Number.isInteger(b.attempts) ? Math.max(0, Math.min(20, b.attempts as number)) : 0,
     image,
-    words
+    words,
+    childId: typeof b.childId === 'string' && /^[A-Za-z0-9-]{8,80}$/.test(b.childId) ? b.childId : undefined
   };
   if (!req.exerciseText && !req.image && !req.childMessage && !req.words?.length) return { ok: false, message: 'Er is niets om te bespreken.' };
   return { ok: true, req };
@@ -78,9 +79,11 @@ const MODE_TASK: Record<CoachRequest['mode'], string> = {
   hint: 'Geef één kleine hint voor de volgende stap. Verklap het antwoord niet.',
   gesprek: 'Antwoord op wat het kind zegt of vraagt. Begeleid verder volgens de regels.',
   vergelijkbaar: 'Maak 3 vergelijkbare oefeningen van dezelfde soort en moeilijkheid (in "similar"), zonder oplossingen. Zeg kort wat het kind gaat oefenen.',
-  'foto-lezen': 'Lees de foto. Zet in "recognizedText" letterlijk de tekst die je kunt lezen, regel per regel, met sommen en tabellen zoals ze op het blad staan. Schrijf [onleesbaar] waar je iets niet kunt lezen en zet die delen in "unreadableParts". Verzin niets. Beschrijf eenvoudige tekeningen of diagrammen kort tussen [ ]. Zeg in "say" in één zin wat voor huiswerk het is.',
+  'foto-lezen': 'Lees de foto. Zet in "recognizedText" letterlijk de tekst die je kunt lezen, regel per regel, met sommen en tabellen zoals ze op het blad staan. Schrijf [onleesbaar] waar je iets niet kunt lezen en zet die delen in "unreadableParts". Verzin niets. Beschrijf tekeningen kort tussen [ ], zonder het antwoord te geven: een klok als [klok: kleine wijzer bij 3, grote wijzer bij 12] (lees de wijzers enkel af als je ze duidelijk ziet), een breuk als 3/4 of [cirkel in 4 delen, 3 gekleurd], vormen als [driehoek], [vierkant], een tabel met | tussen de kolommen, een getallenlijn als [getallenlijn 0 tot 20]. Ben je niet zeker, schrijf dan [onduidelijke tekening]. Zeg in "say" in één zin wat voor huiswerk het is.',
   leesvragen: 'Stel 3 korte begripsvragen over de leestekst (in "questions"): één over wat er gebeurt, één over wie of waar, één over waarom. Geen antwoorden geven.',
   'woord-uitleg': 'Leg het moeilijke woord (in de vraag van het kind) uit in 1 of 2 heel eenvoudige zinnen met een voorbeeld uit het dagelijkse leven van een kind.',
+  handschrift: 'Op de foto staat handgeschreven werk van het kind (een dictee). De verwachte woorden staan bij "Woorden", in volgorde. Lees voor elk verwacht woord LETTERLIJK wat het kind schreef, ook als het fout is; verbeter niets. Zet in "wordChecks": expected = het verwachte woord, read = wat er echt staat (leeg als je het niet vindt), status = "correct" als je zeker bent dat het exact zo geschreven is, "mogelijk-fout" als je duidelijk een andere spelling leest, "onzeker" als de letters niet goed leesbaar zijn of je twijfelt. Twijfel je, kies dan altijd "onzeker". Raad nooit. Zeg in "say" iets bemoedigends, zonder fouten op te sommen.',
+  'arabisch-lezen': 'Op de foto staat een Arabisch werkblad (bv. Baghdadi-methode). Zet in "recognizedText" letterlijk de Arabische tekst die je met zekerheid leest, met de klinkertekens (fatha, kasra, damma, sukūn, shadda, tanwīn) precies zoals ze op het blad staan. Voeg geen klinkertekens of letters toe die je niet duidelijk ziet; schrijf [?] op die plaats en beschrijf de twijfel in "unreadableParts". Leg in "steps" in eenvoudig Nederlands uit welke letters en tekens er zijn. Geen Koranverzen aanvullen of verbeteren: is het een Koranvers, lees enkel wat er staat en zeg dat de juf de uitspraak toont.',
   voorbeeldzinnen: 'Maak voor elk woord één korte, eenvoudige voorbeeldzin die het woord letterlijk en ongewijzigd bevat (in "sentences"). Gebruik geen namen van echte mensen.'
 };
 
@@ -119,7 +122,7 @@ export function neutralizeTags(s: string): string {
   return s.replace(/<\/?\s*schoolblad\s*>/gi, '[blad]');
 }
 
-const EMPTY: CoachReply = { say: '', steps: [], needsBetterPhoto: false, unreadableParts: [], offTopic: false, safetyConcern: false, similar: [], recognizedText: '', questions: [], sentences: [] };
+const EMPTY: CoachReply = { say: '', steps: [], needsBetterPhoto: false, unreadableParts: [], offTopic: false, safetyConcern: false, similar: [], recognizedText: '', questions: [], sentences: [], wordChecks: [] };
 
 /**
  * Controle na het model: lengte, links weg, en geen eindantwoord van een som
@@ -144,7 +147,8 @@ export function postProcess(raw: unknown, req: CoachRequest): CoachReply {
           .filter((x) => x && typeof x.word === 'string' && typeof x.sentence === 'string' && containsWord(x.sentence, x.word))
           .slice(0, LIMITS.words)
           .map((x) => ({ word: x.word.slice(0, 40), sentence: clean(x.sentence, 200) }))
-      : []
+      : [],
+    wordChecks: checkWords(r.wordChecks, req.words ?? [])
   };
   if ((req.attempts ?? 0) < 2 && (req.mode === 'uitleg' || req.mode === 'hint' || req.mode === 'gesprek')) {
     for (const ans of sumAnswers(req.exerciseText)) {
@@ -155,6 +159,51 @@ export function postProcess(raw: unknown, req: CoachRequest): CoachReply {
     }
   }
   return out;
+}
+
+/**
+ * Handschriftcontrole na het model: enkel woorden uit de verwachte lijst;
+ * 'correct' enkel als het gelezen woord exact gelijk is; anders nooit
+ * strenger dan het model zei. Ontbrekend of leeg = onzeker.
+ */
+export function checkWords(raw: unknown, expected: string[]): CoachReply['wordChecks'] {
+  const list = Array.isArray(raw) ? raw : [];
+  return expected.map((exp, i) => {
+    const hit = (list.find((x) => x && typeof x === 'object' && (x as { expected?: unknown }).expected === exp) ?? list[i]) as { read?: unknown; status?: unknown } | undefined;
+    const read = typeof hit?.read === 'string' ? hit.read.trim().slice(0, 60) : '';
+    const st = hit?.status;
+    let status: 'correct' | 'mogelijk-fout' | 'onzeker' = st === 'correct' || st === 'mogelijk-fout' ? st : 'onzeker';
+    if (!read) status = 'onzeker';
+    else if (status === 'correct' && read !== exp) status = read.toLowerCase() === exp.toLowerCase() ? 'mogelijk-fout' : 'onzeker';
+    else if (status === 'mogelijk-fout' && read === exp) status = 'correct';
+    return { expected: exp, read, status };
+  });
+}
+
+// ---------- Modelkeuze ----------
+export const MODEL_ZUINIG = 'claude-haiku-5-5';
+export const MODEL_STERK = 'claude-opus-5-5';
+const HARD_MODES = new Set(['handschrift', 'arabisch-lezen']);
+
+/**
+ * Zuinig: altijd het goedkope model. Extra: altijd het sterke model.
+ * Gebalanceerd: goedkoop, behalve voor handschrift, Arabisch lezen, foto's van
+ * lange of complexe bladen en als het kind na 3 pogingen nog vastzit.
+ */
+export function chooseModel(mode: AiMode, req: CoachRequest, models = { zuinig: MODEL_ZUINIG, sterk: MODEL_STERK }): { model: string; effort: 'low' | 'medium'; reden: string } {
+  if (mode === 'zuinig') return { model: models.zuinig, effort: HARD_MODES.has(req.mode) ? 'medium' : 'low', reden: 'zuinig' };
+  if (mode === 'extra') return { model: models.sterk, effort: HARD_MODES.has(req.mode) || req.image ? 'medium' : 'low', reden: 'extra' };
+  if (HARD_MODES.has(req.mode)) return { model: models.sterk, effort: 'medium', reden: 'handschrift of Arabisch' };
+  if (req.mode === 'foto-lezen' && req.image) return { model: models.sterk, effort: 'low', reden: 'foto' };
+  if ((req.mode === 'uitleg' || req.mode === 'gesprek') && (req.attempts ?? 0) >= 3) return { model: models.sterk, effort: 'low', reden: 'kind zit vast' };
+  if (req.exerciseText.length > 1500) return { model: models.sterk, effort: 'low', reden: 'lange opdracht' };
+  return { model: models.zuinig, effort: 'low', reden: 'eenvoudig' };
+}
+
+/** Prijs-sleutel: ook voor gedateerde of terugval-modellen. */
+export function priceKey(model: string): string {
+  const base = model.replace(/-\d{8}$/, '');
+  return PRICES_USD[base] ? base : model;
 }
 
 export function containsWord(sentence: string, word: string): boolean {
@@ -185,7 +234,7 @@ export const PRICES_USD: Record<string, { in: number; out: number }> = {
 };
 
 export function costEur(model: string, inputTokens: number, outputTokens: number, usdToEur: number): number {
-  const p = PRICES_USD[model] ?? { in: 20, out: 100 }; // onbekend model: voorzichtig hoog schatten
+  const p = PRICES_USD[priceKey(model)] ?? { in: 20, out: 100 }; // onbekend model: voorzichtig hoog schatten
   return ((inputTokens * p.in + outputTokens * p.out) / 1_000_000) * usdToEur;
 }
 
