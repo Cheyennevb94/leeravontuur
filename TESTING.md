@@ -95,3 +95,5 @@ npm run pdf             # 8 werkboeken in werkboeken/
 - Memory, winkeltje, sorteren en letters verbinden worden niet helemaal uitgespeeld in e2e (enkel geopend en bediend).
 - Spraaksynthese (hangt af van de stemmen op het toestel).
 - Inhoudelijke juistheid door een leerkracht, en de Arabische inhoud door een bevoegde Arabisch- of Koranleerkracht.
+
+- `bash scripts/test-ort.sh`: Whisper-rekenkern laadt onder de CSP (nepmodel, geen internet). Reproduceert de blob:-fout van 7/12 en bewijst de oplossing.

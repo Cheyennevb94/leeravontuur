@@ -13,6 +13,18 @@ export const whisperEnabled = () => typeof localStorage !== 'undefined' && local
 export const setWhisperEnabled = (on: boolean) => localStorage.setItem(KEY, on ? 'aan' : 'uit');
 export const whisperSupported = () => typeof window !== 'undefined' && 'WebAssembly' in window && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
 
+/** Zet de rekenkern (onnxruntime) zo dat ze werkt binnen onze CSP. Ook gebruikt in tests. */
+export function configureOrt(t: typeof import('@huggingface/transformers')) {
+  // useWasmCache=false: anders laadt transformers.js de rekenkern via een blob:-adres,
+  // wat onze beveiliging (CSP) terecht blokkeert. De service worker bewaart /ort/ al.
+  t.env.useWasmCache = false;
+  const wasm = t.env.backends.onnx.wasm!;
+  wasm.wasmPaths = { mjs: `${location.origin}/ort/ort-wasm-simd-threaded.asyncify.mjs`, wasm: `${location.origin}/ort/ort-wasm-simd-threaded.asyncify.wasm` };
+  // Zonder cross-origin-isolatie kan de browser geen threads gebruiken.
+  if (!globalThis.crossOriginIsolated) wasm.numThreads = 1;
+  wasm.proxy = false;
+}
+
 /** Laadt (en downloadt de eerste keer) het model. onProgress krijgt 0..100. */
 export function loadWhisper(onProgress?: (pct: number) => void): Promise<Asr> {
   if (pipe) return pipe;
@@ -20,21 +32,30 @@ export function loadWhisper(onProgress?: (pct: number) => void): Promise<Asr> {
     const t = await import('@huggingface/transformers');
     t.env.allowLocalModels = false;
     // Rekenkern van onze eigen website, niet van een CDN.
-    const wasm = t.env.backends.onnx.wasm!;
-    wasm.wasmPaths = { mjs: '/ort/ort-wasm-simd-threaded.asyncify.mjs', wasm: '/ort/ort-wasm-simd-threaded.asyncify.wasm' };
+    configureOrt(t);
     const files = new Map<string, { loaded: number; total: number }>();
     const gpu = 'gpu' in navigator && !!(await (navigator as unknown as { gpu: { requestAdapter: () => Promise<unknown> } }).gpu.requestAdapter().catch(() => null));
-    const asr = await t.pipeline('automatic-speech-recognition', WHISPER_MODEL, {
-      device: gpu ? 'webgpu' : 'wasm',
-      dtype: gpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8',
-      progress_callback: (p: { status: string; file?: string; loaded?: number; total?: number }) => {
-        if (p.status === 'progress' && p.file && p.total) {
-          files.set(p.file, { loaded: p.loaded ?? 0, total: p.total });
-          const all = [...files.values()];
-          onProgress?.(Math.round((100 * all.reduce((s, f) => s + f.loaded, 0)) / all.reduce((s, f) => s + f.total, 0)));
-        }
+    const progress_callback = (p: { status: string; file?: string; loaded?: number; total?: number }) => {
+      if (p.status === 'progress' && p.file && p.total) {
+        files.set(p.file, { loaded: p.loaded ?? 0, total: p.total });
+        const all = [...files.values()];
+        onProgress?.(Math.round((100 * all.reduce((s, f) => s + f.loaded, 0)) / all.reduce((s, f) => s + f.total, 0)));
       }
+    };
+    const make = (useGpu: boolean) => t.pipeline('automatic-speech-recognition', WHISPER_MODEL, {
+      device: useGpu ? 'webgpu' : 'wasm',
+      dtype: useGpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8',
+      progress_callback
     });
+    let asr;
+    try {
+      asr = await make(gpu);
+    } catch (e) {
+      if (!gpu) throw e;
+      // WebGPU lukt niet op dit toestel: gewoon op de processor (trager, maar werkt).
+      files.clear();
+      asr = await make(false);
+    }
     onProgress?.(100);
     return asr as unknown as Asr;
   })();
