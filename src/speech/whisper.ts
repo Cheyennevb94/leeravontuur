@@ -3,15 +3,45 @@
 // bewaard in de browser. Microfoon enkel na een tik, max. 15 s, niets bewaard.
 import type { Listening, SttResult } from './stt';
 
-export const WHISPER_MODEL = 'onnx-community/whisper-base';
 const KEY = 'leeravontuur-whisper';
+const BUSY = 'leeravontuur-whisper-bezig'; // staat aan tijdens laden/herkennen; blijft staan na een crash
 type Asr = (audio: Float32Array, o: Record<string, unknown>) => Promise<{ text: string } | { text: string }[]>;
 let pipe: Promise<Asr> | null = null;
 
-export type WhisperState = 'uit' | 'aan';
-export const whisperEnabled = () => typeof localStorage !== 'undefined' && localStorage.getItem(KEY) === 'aan';
+/** Toestel-inschatting. Chrome geeft deviceMemory afgerond (0.25..8 GB). */
+export function deviceInfo() {
+  const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
+  const cores = navigator.hardwareConcurrency || 0;
+  // 'sterk': het grotere model (base, ±80 MB); 'zwak': het kleine model (tiny, ±40 MB); 'te-zwak': afraden.
+  const level: 'sterk' | 'zwak' | 'te-zwak' = mem === undefined ? 'zwak' : mem >= 6 && cores >= 6 ? 'sterk' : mem >= 2 ? 'zwak' : 'te-zwak';
+  return { mem, cores, level };
+}
+export const modelFor = (level: 'sterk' | 'zwak' | 'te-zwak') => (level === 'sterk' ? 'onnx-community/whisper-base' : 'onnx-community/whisper-tiny');
+export const WHISPER_MODEL = modelFor(typeof navigator === 'undefined' ? 'zwak' : deviceInfo().level);
+
+export type WhisperState = 'uit' | 'aan' | 'crash';
+export const whisperState = (): WhisperState => {
+  if (typeof localStorage === 'undefined') return 'uit';
+  const v = localStorage.getItem(KEY);
+  return v === 'aan' || v === 'crash' ? v : 'uit';
+};
+export const whisperEnabled = () => whisperState() === 'aan';
 export const setWhisperEnabled = (on: boolean) => localStorage.setItem(KEY, on ? 'aan' : 'uit');
 export const whisperSupported = () => typeof window !== 'undefined' && 'WebAssembly' in window && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+
+/**
+ * Bij het opstarten: stond de 'bezig'-vlag nog, dan is de pagina tijdens Whisper gecrasht
+ * (meestal te weinig geheugen). Zet Whisper dan uit en onthoud dat, zodat het nooit
+ * vanzelf opnieuw geprobeerd wordt. Geeft true terug als er een crash was.
+ */
+export function checkWhisperCrash(): boolean {
+  if (typeof localStorage === 'undefined' || !localStorage.getItem(BUSY)) return false;
+  localStorage.removeItem(BUSY);
+  localStorage.setItem(KEY, 'crash');
+  return true;
+}
+const markBusy = () => localStorage.setItem(BUSY, String(Date.now()));
+const clearBusy = () => localStorage.removeItem(BUSY);
 
 /** Zet de rekenkern (onnxruntime) zo dat ze werkt binnen onze CSP. Ook gebruikt in tests. */
 export function configureOrt(t: typeof import('@huggingface/transformers')) {
@@ -25,39 +55,35 @@ export function configureOrt(t: typeof import('@huggingface/transformers')) {
   wasm.proxy = false;
 }
 
-/** Laadt (en downloadt de eerste keer) het model. onProgress krijgt 0..100. */
+/**
+ * Laadt (en downloadt de eerste keer) het model. onProgress krijgt 0..100.
+ * Altijd op de processor (WASM, 8-bit): WebGPU deed goedkope tablets crashen.
+ */
 export function loadWhisper(onProgress?: (pct: number) => void): Promise<Asr> {
   if (pipe) return pipe;
   pipe = (async () => {
     const t = await import('@huggingface/transformers');
     t.env.allowLocalModels = false;
-    // Rekenkern van onze eigen website, niet van een CDN.
     configureOrt(t);
     const files = new Map<string, { loaded: number; total: number }>();
-    const gpu = 'gpu' in navigator && !!(await (navigator as unknown as { gpu: { requestAdapter: () => Promise<unknown> } }).gpu.requestAdapter().catch(() => null));
-    const progress_callback = (p: { status: string; file?: string; loaded?: number; total?: number }) => {
-      if (p.status === 'progress' && p.file && p.total) {
-        files.set(p.file, { loaded: p.loaded ?? 0, total: p.total });
-        const all = [...files.values()];
-        onProgress?.(Math.round((100 * all.reduce((s, f) => s + f.loaded, 0)) / all.reduce((s, f) => s + f.total, 0)));
-      }
-    };
-    const make = (useGpu: boolean) => t.pipeline('automatic-speech-recognition', WHISPER_MODEL, {
-      device: useGpu ? 'webgpu' : 'wasm',
-      dtype: useGpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : 'q8',
-      progress_callback
-    });
-    let asr;
+    markBusy();
     try {
-      asr = await make(gpu);
-    } catch (e) {
-      if (!gpu) throw e;
-      // WebGPU lukt niet op dit toestel: gewoon op de processor (trager, maar werkt).
-      files.clear();
-      asr = await make(false);
+      const asr = await t.pipeline('automatic-speech-recognition', WHISPER_MODEL, {
+        device: 'wasm',
+        dtype: 'q8',
+        progress_callback: (p: { status: string; file?: string; loaded?: number; total?: number }) => {
+          if (p.status === 'progress' && p.file && p.total) {
+            files.set(p.file, { loaded: p.loaded ?? 0, total: p.total });
+            const all = [...files.values()];
+            onProgress?.(Math.round((100 * all.reduce((s, f) => s + f.loaded, 0)) / all.reduce((s, f) => s + f.total, 0)));
+          }
+        }
+      });
+      onProgress?.(100);
+      return asr as unknown as Asr;
+    } finally {
+      clearBusy();
     }
-    onProgress?.(100);
-    return asr as unknown as Asr;
   })();
   pipe.catch(() => { pipe = null; });
   return pipe;
@@ -113,7 +139,13 @@ export function listenWhisper(opts: { maxMs?: number; onStatus?: (s: string) => 
     const audio = await toMono16k(new Blob(chunks, { type: rec.mimeType }));
     if (audio.length < 16000 * 0.3) return null; // korter dan 0,3 s
     const asr = await asrP;
-    const out = await asr(audio, { language: 'dutch', task: 'transcribe', chunk_length_s: 30 });
+    markBusy();
+    let out;
+    try {
+      out = await asr(audio, { language: 'dutch', task: 'transcribe', chunk_length_s: 30 });
+    } finally {
+      clearBusy();
+    }
     const text = cleanTranscript((Array.isArray(out) ? out[0] : out).text ?? '');
     // Whisper geeft geen betrouwbare zekerheid: altijd laten nakijken (0,5 < 0,6-drempel).
     return text ? { text, confidence: 0.5, alternatives: [] } : null;
