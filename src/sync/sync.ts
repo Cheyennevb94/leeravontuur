@@ -130,6 +130,11 @@ export async function syncTablet(): Promise<SyncReport | null> {
     const { error } = await sb.from(table).update({ deleted: true, updated_at: new Date().toISOString() }).in('id', ids);
     if (!error) clearDeleted(kind, ids);
   }
+  // Lokaal gewiste schoolrapporten ook uit de cloud wissen (enkel eigen gezin; RPC uit de audit-SQL).
+  for (const id of deletedIds('schoolreports')) {
+    const { error } = await sb.rpc('delete_school_report', { p_id: id });
+    if (!error) clearDeleted('schoolreports', [id]);
+  }
   // Audit 8/12: dit toestel in de apparatenlijst (naam, soort, tijdstip).
   if (extra) await registerDevice(sb, fid, true).catch(() => undefined);
   const at = new Date().toISOString();

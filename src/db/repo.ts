@@ -361,6 +361,11 @@ export function validateBackup(x: unknown): x is Backup {
 /** Herstelt een back-up. Bestaande records met dezelfde id worden overschreven. */
 export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'): Promise<void> {
   if (!validateBackup(b)) throw new Error('Dit bestand is geen geldige back-up van Mijn Leeravontuur.');
+  // Vóór vervangen: altijd een verse veiligheidskopie onder een eigen sleutel.
+  if (mode === 'vervangen') {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await ((await getDB()) as any).put('meta', { key: 'backup-voor-herstel', at: new Date().toISOString(), backup: await exportBackup() });
+  }
   const db = await getDB();
   const stores = ['profiles', 'parent', ...CHILD_STORES, ...HW_BACKUP_STORES] as const;
   const tx = db.transaction([...stores, 'scans' as const, 'meta' as const], 'readwrite');
@@ -370,9 +375,21 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
     for (const s of stores) if (s !== 'parent') await tx.objectStore(s).clear();
     await tx.objectStore('scans').clear();
   }
-  for (const p of b.profiles) await tx.objectStore('profiles').put(sanitizeProfile(migrateProfile(p)));
-  for (const s of CHILD_STORES) for (const rec of b.data[s]) await tx.objectStore(s).put(rec as never);
-  for (const s of HW_BACKUP_STORES) for (const rec of b.homework?.[s] ?? []) await tx.objectStore(s).put(rec as never);
+  // Samenvoegen: een oudere versie uit de back-up overschrijft nooit een nieuwere op dit toestel.
+  const ver = (r: unknown) => { const o = r as Record<string, unknown> | undefined; const v = o?.updatedAt ?? o?.decidedAt ?? o?.at ?? o?.createdAt; return typeof v === 'string' ? v : ''; };
+  const putNewer = async (store: string, rec: unknown) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const os = (tx as any).objectStore(store);
+    if (mode === 'samenvoegen') {
+      const key = os.keyPath && typeof os.keyPath === 'string' ? (rec as Record<string, unknown>)[os.keyPath] : undefined;
+      const cur = key !== undefined ? await os.get(key) : undefined;
+      if (cur && ver(cur) >= ver(rec)) return;
+    }
+    await os.put(rec);
+  };
+  for (const p of b.profiles) await putNewer('profiles', sanitizeProfile(migrateProfile(p)));
+  for (const s of CHILD_STORES) for (const rec of b.data[s]) await putNewer(s, rec);
+  for (const s of HW_BACKUP_STORES) for (const rec of b.homework?.[s] ?? []) await putNewer(s, rec);
   // 7.0: schoolrapporten, enkel geldige sleutels van kinderen uit deze back-up.
   const kids = new Set(b.profiles.map((p) => p.id));
   for (const r of Array.isArray(b.reports) ? b.reports : []) {
@@ -385,6 +402,12 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
     await tx.objectStore('parent').put({ ...(cur ?? { id: 'parent', failedAttempts: 0 }), id: 'parent', rewards } as ParentSettings);
   }
   await tx.done;
+  // Synchronisatie opnieuw volledig laten vergelijken: herstelde (oudere) records gaan zo toch
+  // mee naar de cloud, en nieuwere cloudgegevens komen terug binnen (nieuwste wint).
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && /^lv-sync-(push|pull|ledger)(:|$)/.test(k)) localStorage.removeItem(k);
+  }
 }
 
 export async function deleteChild(childId: string): Promise<void> {

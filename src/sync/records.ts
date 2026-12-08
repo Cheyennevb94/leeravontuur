@@ -23,6 +23,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getDB } from '../db/db';
 import { migrateProfile } from '../db/migrations';
 import type { ChildProfile, LedgerEntry, RewardItem } from '../domain/types';
+import { deletedIds } from './tombstones';
 
 /** Sinds 7.0 (migratie 20261208100000). */
 export const BASE_STORES = ['profile', 'attempts', 'results', 'review', 'unlocks', 'spelling', 'dictations', 'reading'] as const;
@@ -180,6 +181,8 @@ async function localPut(store: SyncStore, r: Rec): Promise<boolean> {
     return true;
   }
   if (store === 'schoolreports') {
+    // Lokaal gewist rapport: nooit terugzetten vanuit de cloud.
+    if (deletedIds('schoolreports').includes(r.id)) return false;
     // Ook hier vergelijken en schrijven in één transactie.
     const tx = db.transaction('meta', 'readwrite');
     const old = (await tx.store.get(r.id)) as { key: string; value: SchoolReport } | undefined;
@@ -329,6 +332,7 @@ export async function pullFamily(sb: SupabaseClient, familyId: string, opts: Syn
   const lstored = localStorage.getItem(WM_LEDGER(familyId)) ?? EPOCH;
   const lsince = minus(lstored, OVERLAP_MS);
   let lnewest = lstored;
+  const reopenLimit = new Date(Date.now() - 24 * 3600_000).toISOString();
   let skippedFrom: string | null = null; // boeking zonder (nog) lokaal profiel: later opnieuw proberen
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = (await getDB()) as any;
@@ -337,7 +341,13 @@ export async function pullFamily(sb: SupabaseClient, familyId: string, opts: Syn
     if (error) break; // oudere databank zonder created_at: overslaan, niets verliezen
     for (const r of (data ?? []) as { id: string; child_id: string; kind: 'xp' | 'coins'; amount: number; reason: string | null; at: string; created_at: string }[]) {
       if (r.created_at > lnewest) lnewest = r.created_at;
-      if (!(await db.get('profiles', r.child_id))) { if (!skippedFrom || r.created_at < skippedFrom) skippedFrom = r.created_at; continue; }
+      if (!(await db.get('profiles', r.child_id))) {
+        // Enkel recente boekingen opnieuw proberen (profiel komt meestal mee in dezelfde of de volgende sync).
+        // Oudere wees-boekingen (bv. van een lokaal gewist kind) houden het watermerk niet eeuwig tegen;
+        // bij koppelen/afmelden wordt het watermerk toch volledig teruggezet.
+        if (r.created_at > reopenLimit && (!skippedFrom || r.created_at < skippedFrom)) skippedFrom = r.created_at;
+        continue;
+      }
       if (await db.get('ledger', r.id)) continue;
       if (r.kind !== 'xp' && r.kind !== 'coins') continue;
       if (r.kind === 'xp' && r.amount < 0) continue;

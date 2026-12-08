@@ -89,6 +89,8 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
   const stonesRef = useRef(stones);
   stonesRef.current = stones;
 
+  const [engineGen, setEngineGen] = useState(0);
+  const lastWorld = useRef<string | null>(null);
   // Motor één keer starten (één WebGL-context), opruimen bij het sluiten.
   useEffect(() => {
     const el = host.current;
@@ -117,6 +119,8 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
       return;
     }
     engineRef.current = engine;
+    lastWorld.current = null;
+    setEngineGen((g) => g + 1); // nieuwe motor (bv. andere bewegingsinstelling) → wereld opnieuw opbouwen
     return () => {
       engine.dispose();
       engineRef.current = null;
@@ -127,7 +131,6 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
 
   // Wereld (opnieuw) opbouwen bij een andere maand of andere voortgang.
   const stonesKey = stones.map((s) => `${s.week}:${s.state}:${s.holiday ? 1 : 0}`).join('|');
-  const lastWorld = useRef<string | null>(null);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   useEffect(() => {
@@ -152,7 +155,7 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
       if (!cancelled) host.current?.dispatchEvent(new CustomEvent('lv-3d-failed', { bubbles: true }));
     });
     return () => { cancelled = true; };
-  }, [world.id, world.month, world.accent, stonesKey, chestOpen, play]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [world.id, world.month, world.accent, stonesKey, chestOpen, play, engineGen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Labels zijn React-elementen; de motor zet ze op de juiste plek.
   useEffect(() => { engineRef.current?.refreshLabels(); }, [stonesKey, loading]);

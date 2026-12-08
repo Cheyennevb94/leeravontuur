@@ -36,6 +36,21 @@ end $$;
 revoke all on function public.delete_school_reports() from public, anon;
 grant execute on function public.delete_school_reports() to authenticated;
 
+-- Eén rapport wissen (na wissen op een toestel). Elk lid van het eigen gezin mag
+-- dit: wissen beschermt de privacy, en raakt enkel rapporten van het eigen gezin.
+create or replace function public.delete_school_report(p_id text) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare fid uuid; n integer;
+begin
+  fid := public.my_family();
+  if fid is null then raise exception 'Niet gekoppeld'; end if;
+  delete from public.child_records where family_id = fid and store = 'schoolreports' and id = p_id;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.delete_school_report(text) from public, anon;
+grant execute on function public.delete_school_report(text) to authenticated;
+
 -- ---------- 2. Toetsen: gekozen leerstof en tafels mee synchroniseren ----------
 alter table public.planned_tests add column if not exists topic text check (char_length(topic) <= 80);
 alter table public.planned_tests add column if not exists times_tables smallint[] check (cardinality(times_tables) <= 12);
@@ -95,7 +110,8 @@ create policy dev_delete on public.devices for delete to authenticated
 
 revoke all on public.devices from anon;
 grant select, insert, delete on public.devices to authenticated;
-grant update (name, platform, last_sync_at) on public.devices to authenticated;
+-- family_id/device_id staan erbij omdat upsert (ON CONFLICT DO UPDATE) alle kolommen zet; de trigger devices_touch zet ze terug.
+grant update (family_id, device_id, name, platform, last_sync_at) on public.devices to authenticated;
 
 -- ---------- 4. AI-budget: standaard € 0 tot de ouder kiest ----------
 -- Nieuwe gezinnen starten op € 0 (geen betaalde AI zonder uitdrukkelijke keuze).

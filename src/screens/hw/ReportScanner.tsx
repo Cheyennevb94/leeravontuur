@@ -163,7 +163,7 @@ export function ReportScanner({ child }: { child: ChildProfile }) {
                   <span className="flex-1"><strong>{r.title}</strong> · {new Date(r.date + 'T12:00:00').toLocaleDateString('nl-BE')} · {r.lines.length} resultaten{r.plan ? ` · oefenplan ${r.plan.status}` : ''}</span>
                   <button className="btn btn-soft !min-h-11" onClick={() => { setDraft(r); setStep('analyse'); }}>Bekijk analyse</button>
                   <button className="btn btn-soft !min-h-11" onClick={() => { setDraft(r); setPages([]); setUnparsed([]); setWarn([]); setStep('nakijken'); }}>Aanpassen</button>
-                  <button className="btn btn-ghost !min-h-11" aria-label={`Verwijder ${r.title}`} onClick={async () => { if (confirm('Dit rapport verwijderen?')) { await deleteReport(child.id, r.id); reload(); } }}><Trash2 aria-hidden size={18} /></button>
+                  <button className="btn btn-ghost !min-h-11" aria-label={`Verwijder ${r.title}`} onClick={async () => { if (confirm('Dit rapport verwijderen? Staat "Ook schoolrapporten synchroniseren" aan, dan verdwijnt het bij de volgende synchronisatie ook uit de cloud.')) { await deleteReport(child.id, r.id); reload(); } }}><Trash2 aria-hidden size={18} /></button>
                 </li>
               ))}
             </ul>

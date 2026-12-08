@@ -15,6 +15,7 @@
 //   van dat kind (zie src/db/repo.ts).
 import { getDB } from '../db/db';
 import type { SchoolReport } from './report';
+import { markDeleted } from '../sync/tombstones';
 
 export const REPORT_PREFIX = 'schoolrapport:';
 const keyFor = (childId: string, id: string) => `${REPORT_PREFIX}${childId}:${id}`;
@@ -43,6 +44,8 @@ export async function saveReport(r: SchoolReport): Promise<void> {
 
 export async function deleteReport(childId: string, id: string): Promise<void> {
   await (await getDB()).delete('meta', keyFor(childId, id));
+  // Onthouden tot ook de cloudkopie gewist is; zo komt het rapport nooit terug via synchronisatie.
+  markDeleted('schoolreports', keyFor(childId, id));
 }
 
 /** Wist alle rapporten van één kind. */

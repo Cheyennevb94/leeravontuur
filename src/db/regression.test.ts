@@ -51,6 +51,20 @@ describe('regressies uit de codereview', () => {
     expect((await repo.getParent()).pinHash).toBe(h.hash);
   });
 
+  it('samenvoegen met een oude back-up overschrijft geen nieuwer profiel en zet sync-watermerken terug', async () => {
+    const a = mk();
+    await repo.saveProfile({ ...a, updatedAt: '2026-01-01T00:00:00.000Z' } as typeof a);
+    const old = JSON.parse(JSON.stringify(await repo.exportBackup()));
+    await new Promise((r) => setTimeout(r, 5));
+    await repo.saveProfile({ ...a, name: 'Lina Nieuw', updatedAt: '2026-06-01T00:00:00.000Z' } as typeof a);
+    localStorage.setItem('lv-sync-pull:fam', '2026-06-01');
+    await repo.restoreBackup(old, 'samenvoegen');
+    expect((await repo.getProfile(a.id))?.name).toBe('Lina Nieuw');
+    expect(localStorage.getItem('lv-sync-pull:fam')).toBeNull();
+    await repo.restoreBackup(old, 'vervangen');
+    expect((await repo.getProfile(a.id))?.name).toBe('Lina');
+  });
+
   it('weigert back-ups met wezen, ongeldige bedragen of negatieve XP', async () => {
     const a = mk();
     await repo.saveProfile(a);

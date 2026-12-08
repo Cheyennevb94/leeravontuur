@@ -31,6 +31,10 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b7
 insert into public.devices(family_id, device_id, name, platform, last_sync_at) values (:'fam1', '11111111-0000-0000-0000-000000000001', 'Tablet 1', 'android', '2000-01-01')
   on conflict (family_id, device_id) do update set last_sync_at = excluded.last_sync_at, name = excluded.name;
 do $$ begin if (select last_sync_at from public.devices where device_id = '11111111-0000-0000-0000-000000000001') < now() - interval '1 minute' then raise exception 'FOUT: toestel koos zelf zijn synchronisatietijd'; end if; end $$;
+-- Tweede registratie zoals PostgREST het doet (alle kolommen in SET): moet lukken
+insert into public.devices(family_id, device_id, name, platform, last_sync_at) values (:'fam1', '11111111-0000-0000-0000-000000000001', 'Tablet 1b', 'android', now())
+  on conflict (family_id, device_id) do update set family_id = excluded.family_id, device_id = excluded.device_id, name = excluded.name, platform = excluded.platform, last_sync_at = excluded.last_sync_at;
+do $$ begin if (select name from public.devices where device_id = '11111111-0000-0000-0000-000000000001') <> 'Tablet 1b' then raise exception 'FOUT: tweede registratie mislukte'; end if; end $$;
 -- Tablet 1 ziet tablet 2 niet
 do $$ begin if (select count(*) from public.devices) <> 1 then raise exception 'FOUT: toestel ziet andere toestellen'; end if; end $$;
 -- Tablet 1 mag geen rij op naam van tablet 2 maken
@@ -68,6 +72,14 @@ insert into public.planned_tests(id, family_id, child_id, title, subject, test_d
 select public.delete_school_reports();
 \set ON_ERROR_STOP on
 do $$ begin if not exists (select 1 from public.child_records where store = 'schoolreports') then raise exception 'FOUT: toestel wiste rapporten'; end if; end $$;
+-- ... maar mag wel één lokaal gewist rapport ook in de cloud wissen
+insert into public.child_records(family_id, child_id, store, id, payload, immutable, updated_at) values
+  (:'fam1', 'kind-audit-0001', 'schoolreports', 'schoolrapport:kind-audit-0001:r2', '{"id":"schoolrapport:kind-audit-0001:r2","childId":"kind-audit-0001"}', false, now());
+select public.delete_school_report('schoolrapport:kind-audit-0001:r2');
+do $$ begin
+  if exists (select 1 from public.child_records where id = 'schoolrapport:kind-audit-0001:r2') then raise exception 'FOUT: één rapport wissen lukte niet'; end if;
+  if not exists (select 1 from public.child_records where id = 'schoolrapport:kind-audit-0001:r1') then raise exception 'FOUT: verkeerd rapport gewist'; end if;
+end $$;
 
 -- Ouder van gezin 2 ziet niets en kan niets schrijven in gezin 1
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d7', false), set_config('request.jwt.claims', '{"is_anonymous":false}', false);
@@ -82,6 +94,7 @@ insert into public.devices(family_id, device_id, name) values (:'fam1', '4444444
 insert into public.child_records(family_id, child_id, store, id, payload, updated_at) values (:'fam1', 'kind-audit-0001', 'homework', 'hw-x', '{}', now());
 delete from public.devices where family_id = :'fam1';
 select public.delete_school_reports(); -- wist enkel in het eigen gezin (0 rijen)
+select public.delete_school_report('schoolrapport:kind-audit-0001:r1'); -- ander gezin: 0 rijen
 \set ON_ERROR_STOP on
 reset role;
 do $$ begin

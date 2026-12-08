@@ -122,8 +122,10 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
     let raf = 0;
     let anim: { name: AvatarAnimation; start: number } | null = null;
     let dirty = true;
+    let stopped = false;
     const loop = (now: number) => {
       raf = 0;
+      if (stopped) return;
       let busy = false;
       if (anim) {
         busy = animateAvatar(figure, anim.name, (now - anim.start) / 1000, reducedMotion);
@@ -135,9 +137,9 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
         points.rotation.y = now / 4000;
       }
       if (busy || dirty) { renderer.render(scene, camera); dirty = false; }
-      if (busy) raf = requestAnimationFrame(loop);
+      if (busy && !raf) raf = requestAnimationFrame(loop);
     };
-    const kick = () => { dirty = true; if (!raf) raf = requestAnimationFrame(loop); };
+    const kick = () => { dirty = true; if (!raf && !stopped) raf = requestAnimationFrame(loop); };
     controls?.addEventListener('change', kick);
     controls?.addEventListener('start', kick);
 
@@ -207,7 +209,7 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
     return () => {
       api.current = null;
       controlsCb.current?.(null);
-      cancelAnimationFrame(raf);
+      stopped = true; cancelAnimationFrame(raf);
       ro.disconnect();
       controls?.dispose();
       renderer.domElement.removeEventListener('webglcontextlost', onLost);

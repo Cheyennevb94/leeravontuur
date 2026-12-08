@@ -1,7 +1,7 @@
 // Audit 8/12: lokaal gewiste toetsen en woordenlijsten onthouden tot de cloud
 // het weet. Zonder dit kwam een gewiste toets bij de volgende synchronisatie
 // terug uit de cloud. Enkel ids, geen inhoud.
-export type TombKind = 'tests' | 'wordLists';
+export type TombKind = 'tests' | 'wordLists' | 'schoolreports';
 const KEY = (k: TombKind) => `lv-sync-gewist:${k}`;
 
 export function deletedIds(kind: TombKind): string[] {
