@@ -1,0 +1,110 @@
+// 7.0: schoolkalender (8 december 2026), avonturenkaart zonder overlap,
+// begrijpend lezen met zichtbare vraag, toetsvoorbereiding met Start oefenen.
+import { expect, test, type Page } from '@playwright/test';
+import { createProfile, dismissToast, startLesson } from './helpers';
+
+const WIDTHS = [320, 360, 375, 390, 412, 430, 480, 600, 768, 820, 1024, 1280, 1440, 1920];
+
+async function fixDate(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-12-08T09:00:00+01:00'));
+}
+
+/** Geen enkel paar elementen mag overlappen; geen horizontale scroll. */
+async function assertNoOverlap(page: Page, selector: string) {
+  const boxes = await page.locator(selector).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, t: (e.textContent ?? '').slice(0, 30) }; }));
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    const overlap = a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
+    expect(overlap, `overlap: "${a.t}" en "${b.t}"`).toBe(false);
+  }
+}
+async function assertNoHorizontalScroll(page: Page) {
+  const { sw, iw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
+  expect(sw, 'horizontale scroll').toBeLessThanOrEqual(iw + 1);
+}
+
+test('8 december 2026: schooljaar 2026–2027, december is de huidige wereld, eerdere maanden niet afgewerkt', async ({ page }) => {
+  await fixDate(page);
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false, start: 'schooljaar' });
+  await expect(page.getByText(/Schooljaar 2026–2027 · nu: december/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Het sneeuwkoninkrijk/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Week 15, 7 dec tot 13 dec: 0 van 4 lessen, deze week/ })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('heading', { name: /^Week 15:/ })).toBeVisible();
+  // kerstvakantie zichtbaar als vakantieweek
+  await expect(page.getByRole('button', { name: /Week 17, .*Kerstvakantie/ })).toBeVisible();
+  // september: niets automatisch afgewerkt
+  await page.getByRole('button', { name: /^september/ }).click();
+  await expect(page.getByRole('heading', { name: /Het magische leerbos/ })).toBeVisible();
+  const sept = page.locator('.adv-stone');
+  const n = await sept.count();
+  expect(n).toBeGreaterThanOrEqual(4);
+  for (let i = 0; i < n; i++) await expect(sept.nth(i)).not.toHaveAttribute('data-state', 'done');
+  await expect(page.getByText(/0 van \d+ lessen van september gedaan/)).toBeVisible();
+  await page.getByRole('button', { name: 'Terug naar december' }).click();
+  await expect(page.getByRole('heading', { name: /Het sneeuwkoninkrijk/ })).toBeVisible();
+});
+
+test('avonturenkaart en startscherm: geen overlap en geen horizontale scroll op 14 breedtes', async ({ page }) => {
+  await fixDate(page);
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false, start: 'schooljaar' });
+  for (const w of WIDTHS) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.locator('#trailtitle').scrollIntoViewIfNeeded();
+    await assertNoHorizontalScroll(page);
+    await assertNoOverlap(page, '.adv-stone, .adv-card');
+    await assertNoOverlap(page, '.adv-month');
+    // alle maandknoppen en stenen zijn minstens 44 px groot
+    for (const box of await page.locator('.adv-stone, .adv-month').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)))) expect(box).toBeGreaterThanOrEqual(44);
+    if ([320, 390, 820, 1280].includes(w)) await page.screenshot({ path: `screenshots/7.0/kaart-${w}.png`, fullPage: true });
+  }
+});
+
+test('begrijpend lezen: de vraag staat in een kader vlak boven de antwoorden', async ({ page }) => {
+  await fixDate(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false, start: 'schooljaar' });
+  await page.getByRole('button', { name: /^Week 16,/ }).click();
+  await page.getByRole('button', { name: /Begrijpend lezen/ }).first().click();
+  await startLesson(page);
+  const box = page.getByRole('region', { name: 'De vraag' });
+  await expect(box).toBeVisible();
+  await expect(box.getByText('Vraag', { exact: true })).toBeVisible();
+  // de tekst staat vóór de vraag, de antwoorden in het kader
+  const textY = await page.locator('article.card').boundingBox();
+  const boxY = await box.boundingBox();
+  expect(textY!.y).toBeLessThan(boxY!.y);
+  await expect(box.getByRole('group')).toBeVisible();
+  await page.getByRole('link', { name: 'Naar de vraag ↓' }).click();
+  await expect(box.locator('h2')).toBeInViewport();
+  await page.screenshot({ path: 'screenshots/7.0/lezen-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await assertNoHorizontalScroll(page);
+  await page.screenshot({ path: 'screenshots/7.0/lezen-1280.png', fullPage: true });
+});
+
+test('toets tafel van 2 en 5: duidelijke Start oefenen, proeftoets en oefenplan', async ({ page }) => {
+  await fixDate(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false, start: 'schooljaar' });
+  await page.getByRole('button', { name: 'Oefen voor mijn toets' }).click();
+  await page.getByRole('button', { name: 'Toets toevoegen' }).click();
+  await page.getByLabel('Wat voor toets?').fill('Toets tafel van 2 en 5');
+  await page.getByLabel('Datum').fill('2026-12-11');
+  await page.getByRole('button', { name: 'Bewaar' }).click();
+  await expect(page.getByText(/Leerstof: tafels van 2 en 5/)).toBeVisible();
+  await expect(page.getByText(/nog 3 dagen/)).toBeVisible();
+  await expect(page.getByText('Proeftoets', { exact: true }).last()).toBeVisible();
+  await assertNoHorizontalScroll(page);
+  await page.screenshot({ path: 'screenshots/7.0/toets-360.png', fullPage: true });
+  const start = page.getByRole('button', { name: 'Start oefenen' });
+  await expect(start).toBeVisible();
+  const b = await start.boundingBox();
+  expect(b!.height).toBeGreaterThanOrEqual(48);
+  await start.click();
+  await expect(page.getByText(/Oefenen: Toets tafel van 2 en 5/).first()).toBeVisible();
+  await dismissToast(page);
+});

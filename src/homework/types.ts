@@ -142,6 +142,10 @@ export interface PlannedTest {
   wordListId?: string;
   homeworkId?: string;
   note?: string;
+  /** 7.0: gekozen leerstof, 'vak:onderwerp' (zie PREP_TOPICS). */
+  topic?: string;
+  /** 7.0: tafels voor deze toets (bv. [2, 5]). Leeg = afleiden uit de titel. */
+  tables?: number[];
   updatedAt: string;
 }
 

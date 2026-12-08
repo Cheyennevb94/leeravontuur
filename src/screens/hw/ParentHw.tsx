@@ -1,5 +1,6 @@
 // Ouderdelen voor 4.0: huiswerkoverzicht, woordenlijsten, toetsen, AI & privacy
 // en koppelen met de gsm. Gedeeld tussen de tablet (ouderdashboard) en de gsm.
+import { PREP_TOPICS } from '../../homework/testPrep';
 import { useEffect, useState } from 'react';
 import { Camera, Cloud, Link2, ShieldCheck, Trash2 } from 'lucide-react';
 import type { ChildProfile } from '../../domain/types';
@@ -90,6 +91,20 @@ export function WordListForm({ childId, onSave, initial }: { childId: string; on
 }
 
 /** Toets plannen. */
+/** Leerstof voor een toets kiezen (lokale oefeningen, geen AI nodig). */
+export function TopicPicker({ subject, value, onChange, className }: { subject: HwSubject; value?: string; onChange: (v: string | undefined) => void; className: string }) {
+  const opts = PREP_TOPICS.filter((x) => x.subject === subject);
+  if (!opts.length) return null;
+  return (
+    <label className="grid gap-1 font-bold">Leerstof (voor de oefeningen)
+      <select className={className} value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
+        <option value="">Kies… (tafels haal ik uit de titel)</option>
+        {opts.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function TestForm({ childId, lists, onSave }: { childId: string; lists: WordList[]; onSave: (t: PlannedTest) => Promise<void> }) {
   const [t, setT] = useState<PlannedTest>({ id: uid(), childId, title: '', subject: 'nederlands', date: '', updatedAt: '' });
   const [msg, setMsg] = useState('');
@@ -104,6 +119,7 @@ export function TestForm({ childId, lists, onSave }: { childId: string; lists: W
         <label className="grid gap-1 font-bold">Vak<select className={field} value={t.subject} onChange={(e) => setT({ ...t, subject: e.target.value as HwSubject })}>{Object.entries(SUBJECT_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="grid gap-1 font-bold">Datum<input type="date" className={field} value={t.date} onChange={(e) => setT({ ...t, date: e.target.value })} /></label>
       </div>
+      <TopicPicker subject={t.subject} value={t.topic} onChange={(topic) => setT({ ...t, topic })} className={field} />
       {lists.length > 0 && <label className="grid gap-1 font-bold">Woordenlijst (voor een dictee)<select className={field} value={t.wordListId ?? ''} onChange={(e) => setT({ ...t, wordListId: e.target.value || undefined })}><option value="">Geen</option>{lists.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</select></label>}
       <label className="grid gap-1 font-bold">Notitie<input className={field} value={t.note ?? ''} onChange={(e) => setT({ ...t, note: e.target.value.slice(0, 200) || undefined })} /></label>
       <button className="btn" onClick={save}>Toets bewaren</button>

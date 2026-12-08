@@ -18,7 +18,7 @@ test('kinderscherm: alle tegels van 4.1', async ({ page }) => {
   await page.goto('/');
   await createProfile(page, 'Noor', 2, { firstTime: true });
   const nav = page.getByRole('navigation', { name: 'Leren en spelen' });
-  for (const t of ['Rekenen', 'Nederlands', 'Wereldoriëntatie', 'Arabisch en Koran', 'Mijn spelletjes', 'Mijn beloningen', 'Mijn avonturenwereld']) {
+  for (const t of ['Rekenen', 'Nederlands', 'Wereldoriëntatie', 'Arabisch en Koran', 'Mijn spelletjes', 'Mijn beloningen', 'Mijn avontuur']) {
     await expect(nav.getByRole('button', { name: t })).toBeVisible();
   }
   await nav.getByRole('button', { name: 'Rekenen' }).click();

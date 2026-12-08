@@ -17,7 +17,8 @@ import { ARABIC_LESSONS_PER_LEVEL } from '../content/arabic';
 import { goalLabel } from '../content/goals';
 import { THEMES } from '../themes/themes';
 import { ARABIC_LEVELS } from '../content/arabicData';
-import { calendarWeekSince, currentWeek, getProgram, WEEKS } from '../content/program';
+import { calendarWeekSince, childWeek, getProgram, WEEKS } from '../content/program';
+import { SchoolDaysEditor } from './SchoolCalendarSettings';
 import { Avatar, Page, TopBar } from '../components/ui';
 import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
@@ -102,7 +103,7 @@ function Overview({ child }: { child: ChildProfile }) {
   const minutes = Math.round(res.reduce((s, r) => s + r.seconds, 0) / 60);
   const b = breakdown(att);
   const subj = bySubject(att);
-  const nowWeek = currentWeek(child.programStart, child.pausedWeeks);
+  const nowWeek = childWeek(child);
   const be = beginEnd(data.attempts, child.grade);
   const months = monthlyReport(data.attempts.filter(school), data.results.filter((r) => r.subject !== 'arabisch'));
   const year = yearOverview(program, data.results);
@@ -299,7 +300,7 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
     await reloadProfiles();
     setMsg('Bewaard.');
   };
-  const weekNow = currentWeek(p.programStart, p.pausedWeeks);
+  const weekNow = childWeek(p);
   return (
     <div className="grid gap-4">
       <section className="card grid gap-3 sm:grid-cols-2">
@@ -313,7 +314,14 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
           <select className="option" value={p.theme} onChange={(e) => setP({ ...p, theme: e.target.value as ThemeId })}>{THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         </label>
         <label className="grid gap-1"><span className="font-bold">Oefentijd per dag (minuten)</span><input className="option" type="number" min={5} max={60} step={5} value={p.dailyMinutesGoal} onChange={(e) => setP({ ...p, dailyMinutesGoal: Number(e.target.value) })} /></label>
-        <label className="grid gap-1"><span className="font-bold">Startdatum programma</span><input className="option" type="date" value={p.programStart} onChange={(e) => setP({ ...p, programStart: e.target.value })} /><span className="text-sm">Het programma kan op elke datum starten. Nu: week {weekNow}.</span></label>
+        <label className="grid gap-1"><span className="font-bold">Leerweken volgen</span>
+          <select className="option" value={p.weekMode ?? 'schooljaar'} onChange={(e) => setP({ ...p, weekMode: e.target.value as 'schooljaar' | 'eigen' })}>
+            <option value="schooljaar">Het echte schooljaar (vanaf 1 september)</option>
+            <option value="eigen">Eigen tempo vanaf een startdatum</option>
+          </select>
+          <span className="text-sm">Nu: leerweek {weekNow}. Afgewerkte lessen blijven altijd bewaard; eerdere weken kan je kind herhalen.</span>
+        </label>
+        {p.weekMode === 'eigen' && <label className="grid gap-1"><span className="font-bold">Startdatum programma</span><input className="option" type="date" value={p.programStart} onChange={(e) => setP({ ...p, programStart: e.target.value })} /><span className="text-sm">Het programma kan op elke datum starten.</span></label>}
         <label className="grid gap-1"><span className="font-bold">Standaard oefenstand</span>
           <select className="option" value={p.practiceMode} onChange={(e) => setP({ ...p, practiceMode: e.target.value as ChildProfile['practiceMode'] })}>
             <option value="rustig">Rustig (4 vragen, tip zichtbaar)</option><option value="normaal">Normaal</option><option value="uitdaging">Extra uitdaging</option>
@@ -347,7 +355,8 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
           );
         })}
       </section>
-      <section className="card">
+      <SchoolDaysEditor value={p.schoolDays ?? []} onChange={(schoolDays) => setP({ ...p, schoolDays })} />
+      {p.weekMode === 'eigen' && <section className="card">
         <h3 className="text-xl font-bold">Vakantie en rust</h3>
         <p className="text-sm">Pauzeer kalenderweken (bv. vakanties). Het programma schuift dan op, zonder achterstand.</p>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -357,7 +366,7 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
           }}>Deze kalenderweek pauzeren</button>
           {p.pausedWeeks.map((w) => <button key={w} className="option !min-h-10" onClick={() => setP({ ...p, pausedWeeks: p.pausedWeeks.filter((x) => x !== w) })} aria-label={`Pauze kalenderweek ${w} opheffen`}>Week {w} ✕</button>)}
         </div>
-      </section>
+      </section>}
       <section className="card">
         <h3 className="text-xl font-bold">Toegankelijkheid</h3>
         {([['largeText', 'Grote tekst'], ['highContrast', 'Hoog contrast'], ['reducedMotion', 'Minder animaties'], ['simpleScreens', 'Eenvoudige schermen'], ['readAloud', 'Voorlezen']] as const).map(([k, l]) => (

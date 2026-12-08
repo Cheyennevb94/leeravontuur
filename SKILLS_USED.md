@@ -83,3 +83,15 @@ leeravontuur-design, leeravontuur-pedagogiek, leeravontuur-arabisch, leeravontuu
 
 ## Geen externe installaties
 Er is niets extra geïnstalleerd buiten de npm-pakketten van het project. Firefox en WebKit voor Playwright zijn **niet** gedownload: daarvoor wordt eerst toestemming gevraagd.
+
+## 7.0 (8 december 2026, fase 0–1–4)
+| Skill / tool | Soort | Waarvoor |
+|---|---|---|
+| `leeravontuur-design` | projectskill | Regels voor de nieuwe kaart: knoppen ≥ 44–48 px, kleur nooit alleen, hoog contrast, screenshots echt bekeken |
+| `leeravontuur-qa` | projectskill | Volgorde tsc → vitest → build → Playwright; enkel falende test opnieuw |
+| `leeravontuur-inhoud` | projectskill | Toetsoefeningen: antwoorden berekend, geen nieuwe losse vragen zonder validatie |
+| WebSearch / WebFetch | ingebouwd | Officiële Vlaamse schoolvakanties 2026–2027 en 2027–2028 (vlaanderen.be) |
+| Playwright (Chromium) | testtool | Vaste klok 8/12/2026, overlapcontrole op 14 breedtes, screenshots `screenshots/7.0/` |
+| memory, hearthbot | MCP | Projectgeheugen en communicatie |
+
+Nieuwe projectskills uit de lijst van de spec zijn nog niet aangemaakt: ze komen per fase, enkel waar ze meerwaarde hebben (zie IMPLEMENTATION_STATUS.md).

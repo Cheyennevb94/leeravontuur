@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Coins, Gamepad2, Gift, Moon, Play, Repeat, Settings, Shirt, Sparkles, Star, Users } from 'lucide-react';
 import { useApp, type Route } from '../app/AppContext';
 import * as repo from '../db/repo';
-import { currentWeek, getProgram, monthGoals } from '../content/program';
+import { childWeek, getProgram, monthGoals } from '../content/program';
+import { schoolToday } from '../domain/schoolCalendar';
+import { worldForMonth } from '../domain/worlds';
 import { resolveQuestion } from '../content/resolve';
 import { levelForXp } from '../domain/gamification';
 import { dueReviews } from '../domain/adaptive';
@@ -47,7 +49,9 @@ export function ChildHome() {
 
   const program = useMemo(() => (child ? getProgram(child.grade) : []), [child]);
   if (!child) return null;
-  const nowWeek = currentWeek(child.programStart, child.pausedWeeks);
+  const nowWeek = childWeek(child);
+  const st = schoolToday(undefined, child.schoolDays ?? []);
+  const world = worldForMonth(st.month);
   const shownWeek = viewWeek ?? nowWeek;
   const week = program[shownWeek - 1];
   const done = new Set(results.map((r) => r.lessonId));
@@ -92,6 +96,7 @@ export function ChildHome() {
             <p className="font-bold">Level {lvl.level}: {lvl.name}</p>
             <div className="max-w-sm"><Meter value={lvl.progress} label={`Voortgang naar level ${Math.min(20, lvl.level + 1)}`} /></div>
             <p className="text-sm">{lvl.next ? `${balance.xp} van ${lvl.next} XP` : `${balance.xp} XP, hoogste level!`}</p>
+            <p className="mt-1 inline-flex flex-wrap items-center gap-1 rounded-full bg-surface px-3 py-1 text-sm font-bold"><span aria-hidden>{world.emoji}</span> {world.name}{st.holiday ? ` · ${st.holiday.name}` : ''}</p>
           </div>
           <div className="flex items-center gap-2 rounded-2xl bg-surface px-4 py-2 text-xl font-bold shadow" aria-label={`${balance.coins} munten`}>
             <Coins aria-hidden className="text-accent" /> {balance.coins}
@@ -131,7 +136,7 @@ export function ChildHome() {
         {child.arabicEnabled && <button className="tile" onClick={() => go({ name: 'arabic' })}><Moon aria-hidden className="tile-icon" /> Arabisch en Koran</button>}
         <button className="tile" onClick={() => go({ name: 'games' })}><Gamepad2 aria-hidden className="tile-icon" /> Mijn spelletjes</button>
         <button className="tile" onClick={() => go({ name: 'shop' })}><Gift aria-hidden className="tile-icon" /> Mijn beloningen</button>
-        <button className="tile" onClick={() => document.getElementById('trailtitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth' })}><span className="text-3xl" aria-hidden>🗺️</span> Mijn avonturenwereld</button>
+        <button className="tile" onClick={() => document.getElementById('trailtitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth' })}><span className="text-3xl" aria-hidden>{world.emoji}</span> Mijn avontuur</button>
       </nav>
 
       {/* Weekplanning */}
@@ -181,8 +186,8 @@ export function ChildHome() {
       {/* Avonturenkaart */}
       <section className="card mt-6" aria-labelledby="trailtitle">
         <h2 id="trailtitle" className="display text-2xl">Jouw avonturenkaart</h2>
-        <p className="mb-4 text-sm">{goals[week.month - 1].goal} Tik op een steen om die week te bekijken. Gestippelde stenen zijn herhalingsweken.</p>
-        <AdventureMap weeks={program} done={(w) => w.lessons.filter((l) => done.has(l.id)).length} now={nowWeek} selected={shownWeek} onSelect={(w) => setViewWeek(w)} simple={simple} />
+        <p className="mb-3 text-sm">{goals[week.month - 1].goal} Tik op een steen om die week te bekijken. Eerdere weken kan je altijd nog oefenen.</p>
+        <AdventureMap weeks={program} done={(w) => w.lessons.filter((l) => done.has(l.id)).length} now={nowWeek} selected={shownWeek} onSelect={(w) => { setViewWeek(w); document.getElementById('weektitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth', block: 'start' }); }} simple={simple} schoolDays={child.schoolDays} />
       </section>
 
       <nav className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Meer">

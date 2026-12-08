@@ -1,12 +1,13 @@
 // Bouwt het jaarprogramma: 52 weken × 4 lessen × 6 vragen per leerjaar.
 // Volledig deterministisch: zelfde leerjaar → zelfde programma.
-import type { Grade, Lesson, Question, Subject, Week, WeekKind } from '../domain/types';
+import type { ChildProfile, Grade, Lesson, Question, Subject, Week, WeekKind } from '../domain/types';
 import { hashString, pick, rng, type Rand } from '../domain/rng';
 import { MATH_GENERATORS, MATH_TOPIC_NAMES, type MathTopic } from './math';
 import { DUTCH_GENERATORS, DUTCH_TOPIC_NAMES, type DutchTopic } from './dutch';
 import { MOVEMENT_BREAKS, WRITING_PROMPTS } from './dutchData';
 import { WO_FACTS, WO_TOPIC_NAMES, type WoTopic } from './woData';
 import { choice } from './helpers';
+import { brusselsDay, schoolToday } from '../domain/schoolCalendar';
 
 export const WEEKS = 52;
 export const LESSONS_PER_WEEK = 4;
@@ -45,9 +46,9 @@ function woQuestion(r: Rand, g: Grade, topic: WoTopic, id: string, d: 1 | 2 | 3)
   return choice(r, { id, subject: 'wo', goal: `g${g}-wo-${topic}`, difficulty: d, hint: 'Denk aan wat je al weet of zag in de klas.', explain: f.x, visual: f.e }, f.q, f.a, f.w);
 }
 
-type TopicRef = { subject: 'rekenen'; topic: MathTopic } | { subject: 'nederlands'; topic: DutchTopic } | { subject: 'wo'; topic: WoTopic };
+export type TopicRef = { subject: 'rekenen'; topic: MathTopic } | { subject: 'nederlands'; topic: DutchTopic } | { subject: 'wo'; topic: WoTopic };
 
-function makeQuestion(r: Rand, g: Grade, ref: TopicRef, id: string, d: 1 | 2 | 3): Question {
+export function makeQuestion(r: Rand, g: Grade, ref: TopicRef, id: string, d: 1 | 2 | 3): Question {
   if (ref.subject === 'rekenen') return MATH_GENERATORS[ref.topic](r, g, id, d);
   if (ref.subject === 'nederlands') return DUTCH_GENERATORS[ref.topic](r, g, id, d);
   return woQuestion(r, g, ref.topic, id, d);
@@ -215,4 +216,15 @@ export function currentWeek(programStart: string, pausedWeeks: number[], today =
   const calendarWeek = Math.floor(Math.max(0, days) / 7) + 1;
   const paused = pausedWeeks.filter((w) => w < calendarWeek).length;
   return Math.min(WEEKS, Math.max(1, calendarWeek - paused));
+}
+
+/**
+ * Leerweek van een kind. In de stand 'schooljaar' (standaard sinds 7.0) is dat
+ * de week van het Vlaamse schooljaar (week 1 = week van 1 september), in de
+ * stand 'eigen' telt het programma vanaf de startdatum met gepauzeerde weken.
+ * Let op: de leerweek zegt niets over wat afgewerkt of beheerst is.
+ */
+export function childWeek(c: Pick<ChildProfile, 'weekMode' | 'programStart' | 'pausedWeeks' | 'schoolDays'>, today = new Date()): number {
+  if (c.weekMode === 'eigen') return currentWeek(c.programStart, c.pausedWeeks, today);
+  return schoolToday(brusselsDay(today), c.schoolDays ?? []).week;
 }

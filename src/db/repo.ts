@@ -51,6 +51,8 @@ export function newProfile(input: Pick<ChildProfile, 'name' | 'age' | 'grade' | 
     dailyMinutesGoal: 15,
     programStart: today(),
     pausedWeeks: [],
+    weekMode: 'schooljaar',
+    schoolDays: [],
     gradeHistory: [{ grade: input.grade, from: today() }],
     createdAt: new Date().toISOString(),
     schemaVersion: PROFILE_SCHEMA_VERSION

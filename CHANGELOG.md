@@ -1,5 +1,18 @@
 # Changelog
 
+## 7.0.0-alpha.1 – 8 december 2026 (fase 0, 1 en 4)
+### Nieuw
+- MASTER_SPEC.md: de tweedelige masterprompt 7.0 letterlijk bewaard.
+- Vlaamse schoolkalender (Europe/Brussels): schooljaar vanaf 1 september, officiële vakanties en feestdagen 2026–2027 en 2027–2028, schoolspecifieke vrije dagen door de ouder.
+- Leerweek volgt het echte schooljaar (8/12/2026 = leerweek 15, december). Keuze bij nieuw profiel; ouder kan terug naar eigen tempo.
+- Twaalf maandwerelden (leerbos … vakantieavontuur); het startscherm toont de wereld van deze maand.
+- Avonturenkaart per maand met maandkeuze, datums per week, vakantieweken, "Hier ben je!", eindmissie met schatkist. Eerdere maanden nooit automatisch afgewerkt.
+- Toetsvoorbereiding: grote knop **Start oefenen**, vak, leerstof, datum, voortgang, proeftoets en oefenplan tot de toets (vakanties en andere toetsen in rekening). Tafels worden uit de titel gehaald ("tafel van 2 en 5"); ouder kan leerstof kiezen.
+### Opgelost
+- Avonturenkaart: maandlabels, weeknummers en Lumi overlapten op smartphones. Nu vaste rijen zonder overlap (getest op 14 breedtes van 320 tot 1920 px).
+- Begrijpend lezen: de vraag stond boven een lange tekst en verdween uit beeld. Nu eerst de tekst, dan de vraag in een opvallend kader vlak boven de antwoorden; op brede schermen naast elkaar met vaste vraag.
+- Toetsen zonder woordenlijst of huiswerkfoto hadden geen startknop.
+
 ## 4.1.0 – 7 december 2026
 ### Nieuw
 - AI-beheer met drie standen (Zuinig, Gebalanceerd standaard, Extra ondersteuning), budgetknoppen €0/5/10/15/20/eigen bedrag, daglimiet, waarschuwingen bij 50/75/90 %, kosten per model, per onderdeel en per kind, geschat tegenover gefactureerd.

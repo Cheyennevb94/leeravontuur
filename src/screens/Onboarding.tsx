@@ -1,3 +1,4 @@
+import { schoolToday } from '../domain/schoolCalendar';
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
@@ -32,6 +33,8 @@ export function Onboarding() {
   const [colors, setColors] = useState<string[]>([]);
   const [themes, setThemes] = useState<ThemeId[]>([]);
   const [arabicEnabled, setArabicEnabled] = useState(false);
+  const [weekMode, setWeekMode] = useState<'schooljaar' | 'eigen'>('schooljaar');
+  const st = schoolToday();
   const [arabicLevel, setArabicLevel] = useState(0);
   const [quiz, setQuiz] = useState<{ i: number; score: number } | null>(null);
 
@@ -42,6 +45,7 @@ export function Onboarding() {
 
   async function finish() {
     const p = repo.newProfile({ name: name.trim(), age, grade, avatar: figure ? { kind: 'eigen', emoji, accessories: [], parts } : { kind: 'eigen', emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
+    p.weekMode = weekMode;
     await repo.saveProfile(p);
     await reloadProfiles();
     selectChild(p.id);
@@ -142,6 +146,11 @@ export function Onboarding() {
           )}
           {step === 4 && (
             <div className="grid gap-4">
+              <fieldset className="grid gap-2">
+                <legend className="text-2xl font-bold">Waar begin je?</legend>
+                <label className="flex items-start gap-3 text-lg"><input type="radio" name="weekmode" className="mt-1 h-6 w-6" checked={weekMode === 'schooljaar'} onChange={() => setWeekMode('schooljaar')} /> <span>Bij deze schoolweek ({st.monthName}, leerweek {st.week}). Eerdere weken kan je altijd nog oefenen.</span></label>
+                <label className="flex items-start gap-3 text-lg"><input type="radio" name="weekmode" className="mt-1 h-6 w-6" checked={weekMode === 'eigen'} onChange={() => setWeekMode('eigen')} /> <span>Bij de startweek, in eigen tempo vanaf vandaag</span></label>
+              </fieldset>
               <h2 className="text-2xl font-bold">Arabisch en islamitische inhoud</h2>
               <p>Niet elk gezin wil dit. Het staat daarom standaard <strong>uit</strong>. Zet het enkel aan als het bij jullie gezin past. Je kan dit later altijd wijzigen bij <strong>Voor ouders › Profiel</strong>.</p>
               <label className="flex items-center gap-3 text-lg">

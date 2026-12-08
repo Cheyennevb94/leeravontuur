@@ -41,7 +41,11 @@ export interface ChildProfile {
   a11y: A11ySettings;
   dailyMinutesGoal: number; // instelbare oefentijd
   programStart: string; // ISO-datum: programma start op elke datum
-  pausedWeeks: number[]; // vakantie- en rustweken die ouders overslaan
+  pausedWeeks: number[]; // vakantie- en rustweken die ouders overslaan (enkel bij weekMode 'eigen')
+  /** v3 (7.0): 'schooljaar' = leerweek volgt de Vlaamse schoolkalender vanaf 1 september; 'eigen' = eigen tempo vanaf programStart. */
+  weekMode?: 'schooljaar' | 'eigen';
+  /** v3 (7.0): schoolspecifieke vrije dagen (studiedagen, facultatieve vrije dagen) die de ouder toevoegt. */
+  schoolDays?: import('./schoolCalendar').Period[];
   /** v3.1, optioneel: weekplanning door ouder gekozen (0 = maandag). */
   plan?: { lessonDays: number[]; arabicDays: number[] };
   /** v3.1, optioneel: stickerbord. Sleutel = plek 0..11, waarde = stickerindex. */
