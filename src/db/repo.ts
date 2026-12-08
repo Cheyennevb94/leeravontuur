@@ -50,7 +50,7 @@ export function newProfile(input: Pick<ChildProfile, 'name' | 'age' | 'grade' | 
     id: uid(),
     practiceMode: 'normaal',
     ...input,
-    a11y: { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true },
+    a11y: { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, darkMode: false },
     dailyMinutesGoal: 15,
     programStart: today(),
     pausedWeeks: [],
@@ -444,7 +444,7 @@ export function safeExtras(o: Record<string, unknown>, known: string[], depth = 
 }
 
 export function sanitizeProfile(p: ChildProfile): ChildProfile {
-  const a11y = { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, ...(typeof p.a11y === 'object' ? p.a11y : {}) };
+  const a11y = { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, darkMode: false, ...(typeof p.a11y === 'object' ? p.a11y : {}) };
   return {
     ...p,
     a11y,

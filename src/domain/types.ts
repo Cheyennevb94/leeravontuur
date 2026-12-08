@@ -23,6 +23,8 @@ export interface A11ySettings {
   reducedMotion: boolean;
   simpleScreens: boolean;
   readAloud: boolean;
+  /** 8.0: donkere modus, enkel als expliciete keuze. Optioneel: oude profielen = licht (geen migratie nodig). */
+  darkMode?: boolean;
 }
 
 export interface ChildProfile {

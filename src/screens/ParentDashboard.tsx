@@ -92,11 +92,11 @@ export function ParentDashboard() {
 
   return (
     <>
-      <TopBar title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
+      <TopBar wide title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
           {(['overzicht', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'gezin & apparaten', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t === 'rapporten' ? 'Schoolrapporten' : t[0].toUpperCase() + t.slice(1)}</button>
+            <button key={t} role="tab" aria-selected={tab === t} className={`btn tab-pill ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t === 'rapporten' ? 'Schoolrapporten' : t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
         <div className="-mt-2 mb-4 flex flex-wrap gap-2">
@@ -423,8 +423,8 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
       </section>}
       <section className="card">
         <h3 className="text-xl font-bold">Toegankelijkheid</h3>
-        {([['largeText', 'Grote tekst'], ['highContrast', 'Hoog contrast'], ['reducedMotion', 'Minder animaties'], ['simpleScreens', 'Eenvoudige schermen'], ['readAloud', 'Voorlezen']] as const).map(([k, l]) => (
-          <label key={k} className="flex items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={p.a11y[k]} onChange={(e) => setP({ ...p, a11y: { ...p.a11y, [k]: e.target.checked } })} /> {l}</label>
+        {([['largeText', 'Grote tekst'], ['highContrast', 'Hoog contrast'], ['darkMode', 'Donkere modus'], ['reducedMotion', 'Minder animaties'], ['simpleScreens', 'Eenvoudige schermen'], ['readAloud', 'Voorlezen']] as const).map(([k, l]) => (
+          <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={!!p.a11y[k]} onChange={(e) => setP({ ...p, a11y: { ...p.a11y, [k]: e.target.checked } })} /> {l}</label>
         ))}
       </section>
       <div className="flex flex-wrap items-center gap-3">

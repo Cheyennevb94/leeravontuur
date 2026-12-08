@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Footprints, Lightbulb, ListChecks, Sparkles, Shuffle } from 'lucide-react';
+import { Footprints, Lightbulb, ListChecks, Repeat, Rocket, Sparkles, Shuffle, Star } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
 import type { Unlock } from '../db/db';
@@ -232,15 +232,15 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
         <Page>
           <div className="card pop mx-auto grid max-w-xl gap-4">
             <Celebration title={`Goed gewerkt, ${child.name}!`}>
-              <ul className="mx-auto mt-3 grid max-w-sm gap-1 text-left text-lg">
-                <li>⭐ {stats.first} in één keer juist</li>
-                <li>🔁 {stats.retry} juist na nog eens proberen</li>
-                <li>💡 {stats.hint} juist met hulp</li>
-                {bonus.length > 0 && <li>🚀 {bonusRight} van {bonus.length} bonusvragen juist</li>}
+              <ul className="celebration-stats mx-auto mt-3 grid max-w-sm gap-2 text-left text-lg">
+                <li><Star aria-hidden className="text-accent" fill="currentColor" /> {stats.first} in één keer juist</li>
+                <li><Repeat aria-hidden className="text-primary" /> {stats.retry} juist na nog eens proberen</li>
+                <li><Lightbulb aria-hidden className="text-primary" /> {stats.hint} juist met hulp</li>
+                {bonus.length > 0 && <li><Rocket aria-hidden className="text-primary" /> {bonusRight} van {bonus.length} bonusvragen juist</li>}
               </ul>
               <p className="mt-2">Elke poging telt. Zo leer je!</p>
             </Celebration>
-            <p className="text-center text-xl font-bold">+{xp} XP{coins > 0 ? ` en +${coins} munten` : ''}</p>
+            <p className="reward-pill mx-auto text-center text-xl font-bold">+{xp} XP{coins > 0 ? ` en +${coins} munten` : ''}</p>
             {coins === 0 && <p className="text-center text-sm">Munten krijg je één keer per les per dag. XP krijg je altijd.</p>}
             {names.length > 0 && (
               <div className="rounded-2xl bg-soft p-3">
@@ -263,7 +263,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
 
   return (
     <>
-      <TopBar title={lesson.title} onBack={back} right={<span className="font-bold" aria-live="polite">{isBonus ? `Bonus ${i - graded.length + 1}` : `${i + 1} / ${graded.length}`}</span>} />
+      <TopBar title={lesson.title} onBack={back} right={<span className="whitespace-nowrap rounded-full bg-surface px-3 py-1 font-bold" aria-live="polite">{isBonus ? `Bonus ${i - graded.length + 1}` : `${i + 1} / ${graded.length}`}</span>} />
       <Page>
         <div className="mb-4"><Meter value={i / questions.length} label="Voortgang in de les" /></div>
         <div className="card grid gap-5" dir="ltr">

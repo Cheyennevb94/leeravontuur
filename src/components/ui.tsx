@@ -1,4 +1,4 @@
-import { Volume2 } from 'lucide-react';
+import { ChevronLeft, Volume2 } from 'lucide-react';
 import { speaker } from '../speech/tts';
 import type { ReactNode } from 'react';
 import type { ChildProfile } from '../domain/types';
@@ -45,15 +45,15 @@ export function Meter({ value, label }: { value: number; label: string }) {
   );
 }
 
-export function TopBar({ title, onBack, right }: { title: string; onBack?: () => void; right?: ReactNode }) {
+export function TopBar({ title, onBack, right, wide }: { title: string; onBack?: () => void; right?: ReactNode; wide?: boolean }) {
   return (
-    <header className="no-print mx-auto flex max-w-5xl items-center gap-3 px-4 pt-4">
+    <header className={`no-print mx-auto flex ${wide ? 'max-w-6xl' : 'max-w-5xl'} items-center gap-3 px-4 pt-4`}>
       {onBack && (
-        <button className="btn btn-ghost !min-h-12" onClick={onBack}>
-          Terug
+        <button className="btn btn-ghost !min-h-12 !pl-3" onClick={onBack}>
+          <ChevronLeft aria-hidden size={22} /> Terug
         </button>
       )}
-      <h1 className="flex-1 text-2xl font-bold">{title}</h1>
+      <h1 className="min-w-0 flex-1 text-xl font-bold [overflow-wrap:break-word] hyphens-auto sm:text-2xl">{title}</h1>
       {right}
     </header>
   );

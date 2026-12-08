@@ -1,6 +1,6 @@
 import { gradeLabel } from '../domain/grades';
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Coins, Gamepad2, Gift, Moon, Play, Repeat, Settings, Shirt, Sparkles, Star, Users, HeartHandshake, Languages } from 'lucide-react';
+import { BookOpen, BookOpenText, Calculator, Camera, CheckCircle2, ClipboardCheck, Coins, Dices, Gamepad2, Gift, Globe2, Library, Map as MapIcon, MessageCircle, Moon, PencilLine, Play, Repeat, Settings, Shirt, Sparkles, Star, Target, Trees, Users, HeartHandshake, Languages, type LucideIcon } from 'lucide-react';
 import { useApp, type Route } from '../app/AppContext';
 import * as repo from '../db/repo';
 import { childWeek, getProgram, monthGoals } from '../content/program';
@@ -22,17 +22,19 @@ import { SyncBadge } from './family/FamilyCenter';
 import { useLastLesson } from '../sync/resume';
 
 const SUBJECT_LABEL = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' } as const;
-const SUBJECT_ICON = { rekenen: '🔢', nederlands: '📖', wo: '🌍', arabisch: '🌙' } as const;
-const EXTRA_LABEL = { arabisch: '🌙 Arabisch', herhaling: '🔁 Herhalen', spel: '🎲 Een spelletje', vrij: '🌳 Vrije dag' } as const;
+// 8.0 (audit punt 4): professionele Lucide-iconen als UI-icoon i.p.v. emoji's.
+const SUBJECT_ICON: Record<'rekenen' | 'nederlands' | 'wo' | 'arabisch', LucideIcon> = { rekenen: Calculator, nederlands: BookOpenText, wo: Globe2, arabisch: Moon };
+const EXTRA_LABEL = { arabisch: 'Arabisch', herhaling: 'Herhalen', spel: 'Een spelletje', vrij: 'Vrije dag' } as const;
+const EXTRA_ICON: Record<keyof typeof EXTRA_LABEL, LucideIcon> = { arabisch: Moon, herhaling: Repeat, spel: Dices, vrij: Trees };
 
 const HW_TILES = [
-  { label: 'Help met mijn huiswerk', icon: '📸', route: { name: 'scan', purpose: 'help' } },
-  { label: 'Praat met mijn coach', icon: '💬', route: { name: 'coach' } },
-  { label: 'Mijn woordendictee', icon: '✏️', route: { name: 'dictee' } },
-  { label: 'Verbeter mijn huiswerk', icon: '✅', route: { name: 'scan', purpose: 'verbeter' } },
-  { label: 'Mijn leescoach', icon: '📚', route: { name: 'lezen' } },
-  { label: 'Oefen voor mijn toets', icon: '🎯', route: { name: 'toets' } },
-] satisfies { label: string; icon: string; route: Route }[];
+  { label: 'Help met mijn huiswerk', icon: Camera, route: { name: 'scan', purpose: 'help' } },
+  { label: 'Praat met mijn coach', icon: MessageCircle, route: { name: 'coach' } },
+  { label: 'Mijn woordendictee', icon: PencilLine, route: { name: 'dictee' } },
+  { label: 'Verbeter mijn huiswerk', icon: ClipboardCheck, route: { name: 'scan', purpose: 'verbeter' } },
+  { label: 'Mijn leescoach', icon: Library, route: { name: 'lezen' } },
+  { label: 'Oefen voor mijn toets', icon: Target, route: { name: 'toets' } },
+] satisfies { label: string; icon: LucideIcon; route: Route }[];
 
 function greeting(h: number) {
   if (h < 12) return 'Goeiemorgen';
@@ -152,7 +154,7 @@ export function ChildHome() {
       <nav className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3" aria-label="Huiswerkhulp">
         {HW_TILES.map((t) => (
           <button key={t.label} className="tile hw-tile !min-h-28 text-xl" onClick={() => go(t.route)}>
-            <span className="text-4xl" aria-hidden>{t.icon}</span> {t.label}
+            <t.icon aria-hidden className="tile-icon" /> {t.label}
           </button>
         ))}
       </nav>
@@ -160,14 +162,14 @@ export function ChildHome() {
       {/* Leren en spelen */}
       <nav className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Leren en spelen">
         {(['rekenen', 'nederlands', 'wo'] as const).map((s) => (
-          <button key={s} className="tile" onClick={() => openSubject(s)}><span className="text-3xl" aria-hidden>{SUBJECT_ICON[s]}</span> {SUBJECT_LABEL[s]}</button>
+          <button key={s} className="tile" data-subject={s} onClick={() => openSubject(s)}>{(() => { const I = SUBJECT_ICON[s]; return <I aria-hidden className="tile-icon" />; })()} {SUBJECT_LABEL[s]}</button>
         ))}
         {child.arabicEnabled && <button className="tile" onClick={() => go({ name: 'arabic' })}><Moon aria-hidden className="tile-icon" /> Arabisch en Koran</button>}
         {child.grade >= 3 && <button className="tile" onClick={() => go({ name: 'french' })}><Languages aria-hidden className="tile-icon" /> Frans</button>}
         <button className="tile" onClick={() => go({ name: 'religion' })}><HeartHandshake aria-hidden className="tile-icon" /> Samen leven en geloven</button>
         <button className="tile" onClick={() => go({ name: 'games' })}><Gamepad2 aria-hidden className="tile-icon" /> Mijn spelletjes</button>
         <button className="tile" onClick={() => go({ name: 'shop' })}><Gift aria-hidden className="tile-icon" /> Mijn beloningen</button>
-        <button className="tile" onClick={() => document.getElementById('trailtitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth' })}><span className="text-3xl" aria-hidden>{world.emoji}</span> Mijn avontuur</button>
+        <button className="tile" onClick={() => document.getElementById('trailtitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth' })}><MapIcon aria-hidden className="tile-icon" /> Mijn avontuur</button>
       </nav>
 
       {/* Weekplanning */}
@@ -191,7 +193,7 @@ export function ChildHome() {
                   it.kind === 'les' ? (
                     <li key={it.lesson.id}>
                       <button className="lesson-card" data-done={done.has(it.lesson.id)} onClick={() => go({ name: 'lesson', lesson: it.lesson })}>
-                        <span className="lesson-badge text-2xl" aria-hidden>{done.has(it.lesson.id) ? '✅' : SUBJECT_ICON[it.lesson.subject]}</span>
+                        <span className="lesson-badge" data-done={done.has(it.lesson.id)} aria-hidden>{(() => { const I = done.has(it.lesson.id) ? CheckCircle2 : SUBJECT_ICON[it.lesson.subject]; return <I size={26} />; })()}</span>
                         <span className="flex-1">
                           <span className="block">{it.lesson.title}</span>
                           <span className="block text-sm font-normal">{SUBJECT_LABEL[it.lesson.subject]}, ongeveer {it.lesson.minutes} minuten{done.has(it.lesson.id) ? ', klaar' : ''}</span>
@@ -199,7 +201,7 @@ export function ChildHome() {
                       </button>
                     </li>
                   ) : (
-                    <li key={k} className="px-2 text-base">{EXTRA_LABEL[it.kind]}</li>
+                    <li key={k} className="flex items-center gap-2 px-2 text-base">{(() => { const I = EXTRA_ICON[it.kind]; return <I aria-hidden size={18} className="text-primary" />; })()}{EXTRA_LABEL[it.kind]}</li>
                   )
                 )}
               </ul>

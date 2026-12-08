@@ -15,9 +15,8 @@ export function GamesHub() {
   if (!child) return null;
   return (
     <>
-      <TopBar title="Spelletjes" onBack={() => go({ name: 'home' })} />
+      <TopBar title="Spelletjes" onBack={() => go({ name: 'home' })} right={(() => { const look = lookOf(child.avatar); return look ? <div className="shrink-0" aria-hidden><AvatarView look={look} size={56} label="" /></div> : null; })()} />
       <Page>
-        {(() => { const look = lookOf(child.avatar); return look ? <div className="float-right ml-3" aria-hidden><AvatarView look={look} size={72} label="" /></div> : null; })()}
         <p className="mb-4 text-lg">Spelen zonder klok en zonder strafpunten. Een spel levert XP op, munten één keer per spel per dag.</p>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {GAMES.filter((g) => !g.arabic || child.arabicEnabled).map((g) => (

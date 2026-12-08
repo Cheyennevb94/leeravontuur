@@ -3,13 +3,14 @@ import { useApp } from '../app/AppContext';
 import { Avatar, Page } from '../components/ui';
 import { getTheme } from '../themes/themes';
 import { gradeLabel } from '../domain/grades';
+import { Lumi } from '../components/art/Lumi';
 
 export function ProfilePicker() {
   const { profiles, selectChild, go } = useApp();
   return (
     <Page>
       <div className="pt-6 text-center">
-        <p className="text-5xl" aria-hidden>🧭</p>
+        <Lumi mood="zwaait" size={92} className="mx-auto" />
         <h1 className="mt-2 text-4xl font-bold">Mijn Leeravontuur</h1>
         <p className="mt-2 text-xl">{profiles.length ? 'Wie gaat er op avontuur?' : 'Welkom! Een ouder maakt eerst een profiel aan.'}</p>
       </div>
@@ -20,7 +21,7 @@ export function ProfilePicker() {
         {profiles.map((p) => (
           <li key={p.id}>
             <button
-              className="card flex w-full items-center gap-4 text-left hover:border-primary"
+              className="card profile-card flex w-full items-center gap-4 text-left hover:border-primary"
               onClick={() => {
                 selectChild(p.id);
                 go({ name: 'home' });
@@ -40,7 +41,7 @@ export function ProfilePicker() {
           </button>
         </li>
       </ul>
-      <div className="mt-10 text-center">
+      <div className="mt-10 flex flex-wrap justify-center gap-3">
         <button className="btn btn-ghost" onClick={() => go({ name: 'parentGate', next: 'parent' })}>
           <Lock aria-hidden size={20} /> Voor ouders
         </button>

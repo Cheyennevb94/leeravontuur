@@ -5,7 +5,7 @@
 //   Geen echt geld, geen kans, geen verplichte aankopen.
 // - Alles kan eerst gratis gepast worden; enkel bewaren vraagt bezit.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Check, Coins, Lock, Minus, Plus, RotateCcw, RotateCw, Sparkles } from 'lucide-react';
+import { Backpack, Check, Coins, Crown, Lock, Minus, PawPrint, Plus, RotateCcw, RotateCw, Scissors, Shirt, Smile, Sparkles, type LucideIcon } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
 import { levelForXp } from '../domain/gamification';
@@ -123,13 +123,14 @@ export function AvatarStage({ look, label, compact = false, children }: { look: 
 // De keuzes per tab
 // ---------------------------------------------------------------------------
 export type StudioTab = 'gezicht' | 'haar' | 'kleren' | 'kostuums' | 'accessoires' | 'huisdieren';
-const TABS: { id: StudioTab; title: string; icon: string }[] = [
-  { id: 'gezicht', title: 'Gezicht', icon: '😊' },
-  { id: 'haar', title: 'Haar', icon: '💇' },
-  { id: 'kleren', title: 'Kleren', icon: '👕' },
-  { id: 'kostuums', title: 'Kostuums', icon: '👑' },
-  { id: 'accessoires', title: 'Accessoires', icon: '🎒' },
-  { id: 'huisdieren', title: 'Huisdieren', icon: '🐾' }
+// 8.0 (audit punt 4): Lucide-iconen als UI-icoon.
+const TABS: { id: StudioTab; title: string; icon: LucideIcon }[] = [
+  { id: 'gezicht', title: 'Gezicht', icon: Smile },
+  { id: 'haar', title: 'Haar', icon: Scissors },
+  { id: 'kleren', title: 'Kleren', icon: Shirt },
+  { id: 'kostuums', title: 'Kostuums', icon: Crown },
+  { id: 'accessoires', title: 'Accessoires', icon: Backpack },
+  { id: 'huisdieren', title: 'Huisdieren', icon: PawPrint }
 ];
 const SLOT_TITLES: Record<AccessorySlot, string> = { hoofd: 'Op je hoofd', haar: 'In je haar', gezicht: 'Brillen', hals: 'Sieraden en sjaals', rug: 'Op je rug', hand: 'In je hand' };
 
@@ -175,7 +176,7 @@ export function AvatarStudio({ look, onChange, onTryOn, level, unlocked, initial
         {TABS.map((t, i) => (
           <button key={t.id} ref={(el) => { tabRefs.current[i] = el; }} type="button" role="tab" id={`tab-${t.id}`} aria-controls={`paneel-${t.id}`} aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1}
             className="studio-tab" onClick={() => setTab(t.id)} onKeyDown={(e) => onKey(e, i)}>
-            <span aria-hidden className="text-xl">{t.icon}</span> {t.title}
+            <t.icon aria-hidden size={22} /> {t.title}
           </button>
         ))}
       </div>
