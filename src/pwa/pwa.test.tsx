@@ -90,3 +90,13 @@ describe('installatiecentrum', () => {
     expect(shareUrl({ origin: 'https://voorbeeld.be' })).toBe('https://voorbeeld.be/');
   });
 });
+
+describe('lesvlag over tabbladen heen', () => {
+  it('een ander tabblad zonder les wist de vlag van een tabblad met les niet', () => {
+    localStorage.setItem(LESSON_FLAG_KEY, JSON.stringify({ anderTabblad: Date.now() }));
+    setLessonActive(false);
+    window.__lvLessonActive = false;
+    expect(isLessonActive()).toBe(true);
+    localStorage.removeItem(LESSON_FLAG_KEY);
+  });
+});

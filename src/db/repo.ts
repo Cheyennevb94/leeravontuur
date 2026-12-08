@@ -386,6 +386,14 @@ export async function deleteChild(childId: string): Promise<void> {
   }
   // Fase 7: schoolrapporten van dit kind (store 'meta', sleutel schoolrapport:<kind>:…).
   await tx.objectStore('meta').delete(childReportRange(childId));
+  // 7.0: de eenmalige veiligheidskopie (vóór sync) mag dit kind ook niet meer bevatten.
+  const safety = (await tx.objectStore('meta').get('backup-voor-sync')) as { key: string; backup?: Record<string, unknown> } | undefined;
+  if (safety?.backup) {
+    const b = safety.backup as Record<string, unknown>;
+    const strip = (v: unknown) => (Array.isArray(v) ? v.filter((x) => !(x && typeof x === 'object' && ((x as { childId?: string }).childId === childId || (x as { id?: string; name?: string; grade?: unknown }).id === childId && 'grade' in (x as object)))) : v);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (tx.objectStore('meta') as any).put({ ...safety, backup: Object.fromEntries(Object.entries(b).map(([k, v]) => [k, strip(v)])) });
+  }
   await tx.objectStore('profiles').delete(childId);
   await tx.done;
   const p = await getParent();
@@ -400,7 +408,7 @@ function sanitizeParts(x: unknown): ChildProfile['avatar']['parts'] {
   return { skin: n(o.skin, 5), hair: n(o.hair, 8), hairColor: n(o.hairColor, 6), shirt: n(o.shirt, 8), eyes: n(o.eyes, 3) };
 }
 
-function sanitizeProfile(p: ChildProfile): ChildProfile {
+export function sanitizeProfile(p: ChildProfile): ChildProfile {
   const a11y = { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, ...(typeof p.a11y === 'object' ? p.a11y : {}) };
   return {
     ...p,

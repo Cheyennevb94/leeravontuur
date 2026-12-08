@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resetDBForTests } from '../db/db';
 import * as repo from '../db/repo';
-import { fullSync, resetWatermarks, shouldApply, validRemote, versionOf } from './records';
+import { clampFuture, fullSync, resetWatermarks, shouldApply, validRemote, versionOf } from './records';
 import type { LessonResult } from '../domain/types';
 
 type Row = Record<string, unknown>;
@@ -17,7 +17,7 @@ function fakeCloud() {
   const sb = {
     from(t: string) {
       const filters: ((r: Row) => boolean)[] = [];
-      let lo = 0, hi = 1e9, orderBy = '';
+      let lo = 0, hi = 1e9; const orderBy: string[] = [];
       const q = {
         upsert(rows: Row[], opts: { ignoreDuplicates?: boolean } = {}) {
           for (const r of rows) {
@@ -36,10 +36,10 @@ function fakeCloud() {
         select() { return q; },
         eq(c: string, v: unknown) { filters.push((r) => r[c] === v); return q; },
         gt(c: string, v: string) { filters.push((r) => String(r[c]) > v); return q; },
-        order(c: string) { orderBy = c; return q; },
+        order(c: string) { orderBy.push(c); return q; },
         range(a: number, b: number) { lo = a; hi = b; return q; },
         then(res: (v: { data: Row[]; error: null }) => void) {
-          const data = [...tables[t].values()].filter((r) => filters.every((f) => f(r))).sort((a, b) => String(a[orderBy]).localeCompare(String(b[orderBy]))).slice(lo, hi + 1);
+          const data = [...tables[t].values()].filter((r) => filters.every((f) => f(r))).sort((a, b) => { for (const o of orderBy) { const d = String(a[o]).localeCompare(String(b[o])); if (d) return d; } return 0; }).slice(lo, hi + 1);
           res({ data, error: null });
         }
       };
@@ -155,5 +155,32 @@ describe('gevoelige velden', () => {
     const c = toCloudRecord('profile', { id: 'k1', name: 'Testkind', grade: 3, schoolCourse: 'islam', updatedAt: '2026-12-08T09:00:00Z' } as never, 'fam');
     expect(JSON.stringify(c.payload)).not.toContain('schoolCourse');
     expect((c.payload as unknown as { name: string }).name).toBe('Testkind');
+  });
+});
+
+describe('na de code-review', () => {
+  it('spelling heeft een echte tijdstempel als versie (niet enkel de dag)', () => {
+    const r = { id: 'k:boom', childId: 'k', history: [{ at: '2026-12-08', ok: true }], updatedAt: '2026-12-08T15:30:00.000Z' };
+    expect(versionOf('spelling', r)).toBe('2026-12-08T15:30:00.000Z');
+  });
+  it('een klok in de toekomst wordt begrensd', () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    expect(clampFuture('2030-01-01T00:00:00.000Z', now)).toBe('2026-12-08T12:05:00.000Z');
+    expect(clampFuture('2026-12-08T11:00:00.000Z', now)).toBe('2026-12-08T11:00:00.000Z');
+  });
+  it('een onbekend leerjaar uit de cloud wordt geweigerd', () => {
+    expect(validRemote({ id: 'k', child_id: 'k', store: 'profile', payload: { id: 'k', name: 'X', grade: 99 }, immutable: false, updated_at: '2026-12-08T00:00:00Z' })).toBe(false);
+    expect(validRemote({ id: 'k', child_id: 'k', store: 'profile', payload: { id: 'k', name: 'X', grade: 6 }, immutable: false, updated_at: '2026-12-08T00:00:00Z' })).toBe(true);
+  });
+  it('watermerken horen bij een gezin: een ander gezin krijgt alles opnieuw', async () => {
+    const a = fakeCloud();
+    const b = fakeCloud();
+    const kid = mk();
+    await repo.saveProfile(kid);
+    await repo.saveResult(result(kid.id, 'g3-w15-l1', 's1'));
+    await fullSync(a.sb, 'fam-a', [kid.id]);
+    await fullSync(b.sb, 'fam-b', [kid.id]);
+    expect([...b.tables.child_records.values()].filter((r) => r.store === 'results')).toHaveLength(1);
+    expect(b.tables.ledger_entries.size).toBe(a.tables.ledger_entries.size);
   });
 });

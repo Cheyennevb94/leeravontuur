@@ -1,6 +1,7 @@
 // "Ouder op gsm": de ouder meldt zich aan met e-mail, ziet de samenvatting per
 // kind en voegt woordenlijsten, toetsen en huiswerk toe. Alles via Supabase
 // met RLS per gezin; niets van de tablet wordt hier lokaal bewaard.
+import { deleteChildCloud } from '../../ai/cloud';
 import { useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { Page, TopBar } from '../../components/ui';
@@ -38,6 +39,19 @@ export function RemoteParent() {
               {kids.map((k) => <button key={k.id} className="option !min-h-12" aria-pressed={sel === k.id} onClick={() => setSel(k.id)}>{k.display_name} ({gradeOrdinal(k.grade)} lj.)</button>)}
             </div>
             {sel && <RemoteChild key={sel} childId={sel} />}
+            {sel && (
+              <details className="card">
+                <summary className="cursor-pointer font-bold">Dit kind uit de cloud wissen</summary>
+                <p className="text-sm">Wist alle cloudgegevens van {kids.find((k) => k.id === sel)?.display_name}: voortgang, XP, munten en woordenlijsten. Wat lokaal op de tablet staat, blijft daar staan tot je het ook daar wist. Dit kan niet ongedaan gemaakt worden.</p>
+                <button className="btn btn-ghost mt-2" onClick={async () => {
+                  const name = kids.find((k) => k.id === sel)?.display_name ?? 'dit kind';
+                  if (!confirm(`Alle cloudgegevens van ${name} definitief wissen?`)) return;
+                  const r = await deleteChildCloud(sel);
+                  if (r !== 'gewist') { alert('Wissen lukte niet. Probeer later opnieuw.'); return; }
+                  const k = await remoteChildren(); setKids(k); setSel(k[0]?.id ?? null);
+                }}>Wis in de cloud</button>
+              </details>
+            )}
           </>
         )}
       </div>

@@ -20,7 +20,7 @@ export const LESSON_FLAG_KEY = 'lv-lesson-active';
 export const LESSON_FLAG_MAX_MS = 3 * 60 * 60 * 1000;
 
 /** Schermen (route-namen) waarin een kind bezig is: daar nooit een updatemelding. */
-export const BUSY_ROUTES = ['lesson', 'game', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'coach', 'scan'] as const;
+export const BUSY_ROUTES = ['lesson', 'game', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'coach', 'scan', 'french', 'religion', 'arabic'] as const;
 export const isBusyRoute = (name: string) => (BUSY_ROUTES as readonly string[]).includes(name);
 
 declare global {
@@ -52,10 +52,7 @@ export const getUpdateState = () => state;
 export function subscribeUpdate(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 
 function storedFlagActive(now = Date.now()): boolean {
-  try {
-    const v = Number(localStorage.getItem(LESSON_FLAG_KEY));
-    return Number.isFinite(v) && v > 0 && now - v < LESSON_FLAG_MAX_MS;
-  } catch { return false; }
+  return Object.values(readFlags()).some((t) => Number.isFinite(t) && t > 0 && now - t < LESSON_FLAG_MAX_MS);
 }
 
 /** Is er nu een les bezig? (geheugen of localStorage, max. 3 uur oud) */
@@ -64,10 +61,24 @@ export function isLessonActive(now = Date.now()): boolean {
 }
 
 /** Zet de lesvlag. Tijdens een les wordt geen updatemelding getoond en niet bijgewerkt. */
+// Elk tabblad heeft een eigen id: een tabblad zonder les wist nooit de vlag van een ander tabblad.
+const TAB_ID = Math.random().toString(36).slice(2);
+function readFlags(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(LESSON_FLAG_KEY);
+    if (!raw) return {};
+    const v = JSON.parse(raw);
+    if (typeof v === 'number') return { oud: v }; // oud formaat: één tijdstempel
+    return v && typeof v === 'object' ? (v as Record<string, number>) : {};
+  } catch { return {}; }
+}
 export function setLessonActive(active: boolean) {
   if (typeof window !== 'undefined') window.__lvLessonActive = active;
   try {
-    if (active) localStorage.setItem(LESSON_FLAG_KEY, String(Date.now()));
+    const now = Date.now();
+    const flags = Object.fromEntries(Object.entries(readFlags()).filter(([k, t]) => k !== TAB_ID && now - t < LESSON_FLAG_MAX_MS));
+    if (active) flags[TAB_ID] = now;
+    if (Object.keys(flags).length) localStorage.setItem(LESSON_FLAG_KEY, JSON.stringify(flags));
     else localStorage.removeItem(LESSON_FLAG_KEY);
   } catch { /* privémodus: enkel geheugen */ }
   set({ lessonActive: isLessonActive() });

@@ -1,6 +1,7 @@
 // Verbinding met de eigen Supabase-backend (optioneel). Enkel actief als de
 // app gebouwd is met VITE_SUPABASE_URL en VITE_SUPABASE_ANON_KEY (publieke
 // sleutel; de geheime sleutels staan enkel op de server).
+import { resetWatermarks } from '../sync/records';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CoachError, CoachRequest, CoachResponse } from '../../supabase/functions/_shared/contract.ts';
 import { logAiUsage } from '../homework/hwRepo';
@@ -144,10 +145,12 @@ export async function pairDevice(code: string, label: string) {
   if (error && /Te veel pogingen/.test(error.message)) throw new Error('Te veel foute pogingen. Wacht 10 minuten en maak dan een nieuwe code op de gsm.');
   if (error && /al gekoppeld/.test(error.message)) throw new Error('Deze tablet is al gekoppeld.');
   if (error || !fid) throw new Error('Deze code klopt niet of is verlopen. Kijk de 8 cijfers na, of maak een nieuwe code op de gsm.');
+  resetWatermarks(); // nieuw gezin: alles opnieuw versturen en ophalen
 }
 export async function signOut() {
   const sb = await supabase();
   await sb.auth.signOut();
+  resetWatermarks();
 }
 
 export async function familySettings() {
@@ -194,11 +197,30 @@ export async function aiServerCheck(): Promise<{ ok: boolean; message: string; d
     return { ok: false, message: 'Geen verbinding met de server.' };
   }
 }
+/**
+ * 7.0: wist één kind in de cloud (enkel een ouder). Geeft terug wat er gebeurde,
+ * zodat het scherm eerlijk kan zeggen of de cloud mee gewist is.
+ */
+export async function deleteChildCloud(childId: string): Promise<'gewist' | 'geen-cloud' | 'geen-ouder' | 'fout'> {
+  if (!cloudConfigured()) return 'geen-cloud';
+  try {
+    const st = await cloudStatus();
+    if (!st.signedIn || !st.familyId) return 'geen-cloud';
+    if (st.role !== 'ouder') return 'geen-ouder';
+    const sb = await supabase();
+    const { error } = await sb.rpc('delete_child', { cid: childId });
+    return error ? 'fout' : 'gewist';
+  } catch {
+    return 'fout';
+  }
+}
+
 export async function deleteCloudAccount() {
   const sb = await supabase();
   const { error } = await sb.functions.invoke('account', { body: {} });
   if (error) throw new Error('Wissen in de cloud lukte niet.');
   await sb.auth.signOut();
+  resetWatermarks();
 }
 
 /** Roept de online coach aan. Logt kosten lokaal. Gooit nooit: geeft een fout terug. */

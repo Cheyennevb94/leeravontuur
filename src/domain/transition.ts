@@ -25,6 +25,8 @@ export function transitionDue(c: ChildProfile, todayIso: string): number | null 
   else if (m === 9) ending = y - 1; // september: nog niet gekozen? dan nu
   else return null;
   if (decidedYear(c) >= ending) return null;
+  // Net aangemaakt in deze periode? Dan koos de ouder het leerjaar al bewust.
+  if ((c.createdAt ?? '') >= `${y}-06-15`) return null;
   // Leerjaar al aangepast tijdens deze periode (bv. handmatig in het profiel)? Dan niet meer vragen.
   const last = c.gradeHistory[c.gradeHistory.length - 1];
   if (last && last.from >= `${y}-06-15` && c.gradeHistory.length > 1) return null;

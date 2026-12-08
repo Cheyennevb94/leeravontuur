@@ -60,7 +60,9 @@ function TransitionBanner({ child }: { child: ChildProfile }) {
   if (year === null || later) return null;
   const t = transitionText(child, year);
   const choose = async (choice: 'over' | 'blijft') => {
-    await repo.saveProfile(applyTransition(child, year, choice));
+    // Op het nieuwste profiel (een sync kan het ondertussen bijgewerkt hebben).
+    const fresh = (await repo.getProfile(child.id)) ?? child;
+    await repo.saveProfile(applyTransition(fresh, year, choice));
     await reloadProfiles();
   };
   return (
@@ -425,6 +427,10 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
         <button className="btn btn-ghost" onClick={async () => {
           if (!confirm(`Alle gegevens van ${child.name} definitief verwijderen? Maak eerst een back-up als je twijfelt.`)) return;
           await repo.deleteChild(child.id);
+          const { deleteChildCloud } = await import('../ai/cloud');
+          const cloud = await deleteChildCloud(child.id);
+          if (cloud === 'geen-ouder') alert('Op dit toestel is het profiel gewist. Wis het ook in de cloud: open de app op de ouder-gsm › Ouder op gsm › Dit kind uit de cloud wissen.');
+          if (cloud === 'fout') alert('Op dit toestel is het profiel gewist. Wissen in de cloud lukte nu niet: probeer later opnieuw via de ouder-gsm.');
           if (active?.id === child.id) selectChild(null);
           await reloadProfiles();
           go({ name: 'parent' });

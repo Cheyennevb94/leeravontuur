@@ -118,6 +118,8 @@ export interface SpellingItem {
   correctStreak: number;
   lastWrong?: string;
   history: { at: string; ok: boolean }[];
+  /** 7.0: tijdstip van de laatste wijziging (voor synchronisatie). */
+  updatedAt?: string;
 }
 
 export interface ReadingSession {

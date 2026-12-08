@@ -15,3 +15,6 @@ Twee `general-purpose`-agents tegelijk op gescheiden bestanden:
 - **Leerjaar 1–6** (skills leeravontuur-inhoud, -pedagogiek): nieuwe generatoren, hashtest die bewijst dat 2de/3de leerjaar ongewijzigd zijn, CURRICULUM_SOURCES.md.
 - **Rapportanalyse** (skills leeravontuur-huiswerkcoach, -ai-security, dataviz): parser, analyse, nakijkscherm. Opslag in store `meta` (niet gesynchroniseerd).
 Integratie (tab Rapporten), REPORT_ANALYSIS.md en e2e-tests door de hoofdontwikkelaar.
+
+## 8 december 2026 (7.0, fase 11a)
+- **feature-dev:code-reviewer**: onafhankelijke review van synchronisatie, ouderaccount, updates, rapportscanner, levensbeschouwing en kalender. 4 hoge en 9 middelgrote bevindingen, allemaal opgelost (zie CLOUD_SYNC.md › Na de code-review), behalve: Arabisch-voortgang gaat mee in de sync (nu duidelijk vermeld; beleidskeuze van de ouder).

@@ -162,7 +162,7 @@ export function SyncPanel({ role }: { role: 'ouder' | 'toestel' }) {
       <h3 id="sync-title" className="text-xl font-bold">Voortgang op al je toestellen</h3>
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 size-6" checked={!!on} disabled={on === null} onChange={(e) => toggle(e.target.checked)} />
-        <span><b>Voortgang synchroniseren op dit toestel.</b> Lessen, resultaten, XP, munten, badges, kledingkast, herhaling, spelling, dictees en instellingen van je kinderen gaan via een beveiligde verbinding naar jullie eigen afgeschermde gezinsruimte (Supabase, Frankfurt) en komen terug op elk gekoppeld toestel. Foto's, stemopnames en gesprekken nooit. Er wordt nooit iets gewist: de nieuwste versie wint en dubbele beloningen zijn onmogelijk.</span>
+        <span><b>Voortgang synchroniseren op dit toestel.</b> Lessen, resultaten, XP, munten, badges, kledingkast, herhaling, spelling, dictees en instellingen van je kinderen gaan via een beveiligde verbinding naar jullie eigen afgeschermde gezinsruimte (Supabase, Frankfurt) en komen terug op elk gekoppeld toestel. Ook Arabisch-voortgang en die instelling gaan mee als ze aanstaan. Foto's, stemopnames, gesprekken, schoolrapporten en het levensbeschouwelijk vak nooit. Er wordt nooit iets gewist: de nieuwste versie wint en dubbele beloningen zijn onmogelijk.</span>
       </label>
       {role === 'ouder' && <p className="text-sm">Op een nieuwe gsm, iPhone of pc: meld je aan, zet dit aan en de kinderprofielen verschijnen vanzelf. Een kind heeft geen eigen account nodig.</p>}
       <p className="text-sm" role="status">{syncLabel(st)}</p>

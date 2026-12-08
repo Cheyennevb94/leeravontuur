@@ -35,4 +35,7 @@ describe('schooljaarovergang', () => {
     expect(transitionText(kid({ grade: 6 }), 2026).next).toBeNull();
     expect(transitionText(kid(), 2026).question).toContain('4de leerjaar');
   });
+  it('een kind dat in de zomer aangemaakt werd, krijgt de vraag niet', () => {
+    expect(transitionDue(kid({ createdAt: '2027-07-10T10:00:00Z' }), '2027-08-01')).toBeNull();
+  });
 });

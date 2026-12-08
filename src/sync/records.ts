@@ -11,6 +11,8 @@
 // 3. XP en munten zijn een grootboek met vaste ids (ledger_entries): optellen
 //    van dezelfde boekingen geeft overal hetzelfde saldo, nooit dubbel.
 // 4. Er wordt nooit iets lokaal gewist door een synchronisatie.
+import { isGrade } from '../domain/grades';
+import { sanitizeProfile } from '../db/repo';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getDB } from '../db/db';
 import { migrateProfile } from '../db/migrations';
@@ -28,12 +30,19 @@ export interface CloudRecord { family_id?: string; child_id: string; store: Sync
 const EPOCH = '1970-01-01T00:00:00.000Z';
 const iso = (v: unknown) => (typeof v === 'string' && !isNaN(Date.parse(v)) ? new Date(v).toISOString() : undefined);
 
+/** Een toestel met een verkeerde klok mag geen versie ver in de toekomst schrijven. */
+export function clampFuture(v: string, now = Date.now()): string {
+  const max = new Date(now + 5 * 60_000).toISOString();
+  return v > max ? max : v;
+}
+
 /** Versie (laatste wijziging) van een lokaal record. */
 export function versionOf(store: SyncStore, r: Rec): string {
   switch (store) {
     case 'profile': return iso(r.updatedAt) ?? iso(r.createdAt) ?? EPOCH;
     case 'review': return iso(r.updatedAt) ?? EPOCH;
     case 'spelling': {
+      if (iso(r.updatedAt)) return iso(r.updatedAt)!;
       const h = (r.history as { at: string }[] | undefined) ?? [];
       return h.reduce((m, x) => { const v = iso(x.at); return v && v > m ? v : m; }, EPOCH);
     }
@@ -55,7 +64,7 @@ export function childIdOf(store: SyncStore, r: Rec): string {
 export function toCloudRecord(store: SyncStore, r: Rec, familyId: string): CloudRecord {
   // 7.0: het levensbeschouwelijk vak is een gevoelig gegeven (AVG art. 9) en blijft op het toestel.
   const payload = store === 'profile' ? (({ schoolCourse: _sc, ...rest }) => rest)(r as Rec & { schoolCourse?: unknown }) as Rec : r;
-  return { family_id: familyId, child_id: childIdOf(store, r), store, id: r.id.slice(0, 300), payload, immutable: IMMUTABLE[store], updated_at: versionOf(store, r) };
+  return { family_id: familyId, child_id: childIdOf(store, r), store, id: r.id.slice(0, 300), payload, immutable: IMMUTABLE[store], updated_at: clampFuture(versionOf(store, r)) };
 }
 
 /** Controleert een record uit de cloud vóór het lokaal bewaard wordt. */
@@ -64,7 +73,7 @@ export function validRemote(c: Partial<CloudRecord>): c is CloudRecord {
   if (!SYNC_STORES.includes(c.store as SyncStore)) return false;
   const p = c.payload as Rec | undefined;
   if (!p || typeof p !== 'object' || p.id !== c.id) return false;
-  if (c.store === 'profile') return p.id === c.child_id && typeof p.name === 'string' && (p.name as string).length <= 40 && typeof p.grade === 'number';
+  if (c.store === 'profile') return p.id === c.child_id && typeof p.name === 'string' && (p.name as string).length <= 40 && isGrade(p.grade);
   return p.childId === c.child_id;
 }
 
@@ -79,28 +88,38 @@ async function localGet(store: SyncStore, id: string): Promise<Rec | undefined> 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ((await getDB()) as any).get(LOCAL[store], id);
 }
-async function localPut(store: SyncStore, r: Rec): Promise<void> {
+async function localPut(store: SyncStore, r: Rec): Promise<boolean> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = (await getDB()) as any;
   if (store === 'profile') {
+    // Vergelijken en schrijven in één transactie: een lokale wijziging die net
+    // gebeurde, wordt nooit overschreven door een oudere cloudversie.
+    const tx = db.transaction('profiles', 'readwrite');
+    const old = (await tx.store.get(r.id)) as ChildProfile | undefined;
+    if (old && !shouldApply('profile', old as unknown as Rec, versionOf('profile', r))) { await tx.done; return false; }
     // Lokale-only velden (levensbeschouwelijk vak) nooit overschrijven met cloudgegevens.
-    const old = (await db.get('profiles', r.id)) as ChildProfile | undefined;
     const { schoolCourse: _ignored, ...incoming } = r as Rec & { schoolCourse?: unknown };
-    await db.put('profiles', migrateProfile({ ...incoming, ...(old?.schoolCourse ? { schoolCourse: old.schoolCourse } : {}) } as unknown as ChildProfile));
-    return;
+    await tx.store.put(sanitizeProfile(migrateProfile({ ...incoming, ...(old?.schoolCourse ? { schoolCourse: old.schoolCourse } : {}) } as unknown as ChildProfile)));
+    await tx.done;
+    return true;
   }
   await db.put(LOCAL[store], r);
+  return true;
 }
 
-const WM_PUSH = (c: string) => `lv-sync-push:${c}`;
-const WM_PULL = 'lv-sync-pull';
-const WM_LEDGER = 'lv-sync-ledger';
+// Watermerken horen bij één gezin: na wissen of een ander gezin begint alles opnieuw.
+const WM_PUSH = (f: string, c: string) => `lv-sync-push:${f}:${c}`;
+const WM_PULL = (f: string) => `lv-sync-pull:${f}`;
+const WM_LEDGER = (f: string) => `lv-sync-ledger:${f}`;
+/** Marge voor gelijktijdige toestellen en trage transacties: liever iets dubbel bekijken (idempotent) dan iets missen. */
+const OVERLAP_MS = 5 * 60_000;
+const minus = (isoTime: string, ms: number) => (isoTime <= EPOCH ? EPOCH : new Date(Math.max(0, Date.parse(isoTime) - ms)).toISOString());
 
 export interface FullSyncReport { pushed: number; pulled: number; newChildren: string[] }
 
 /** Verstuurt alle lokale wijzigingen van één kind sinds de vorige keer. */
 export async function pushChild(sb: SupabaseClient, familyId: string, childId: string): Promise<number> {
-  const since = localStorage.getItem(WM_PUSH(childId)) ?? EPOCH;
+  const since = minus(localStorage.getItem(WM_PUSH(familyId, childId)) ?? EPOCH, 60_000);
   const startedAt = new Date().toISOString();
   let n = 0;
   for (const store of SYNC_STORES) {
@@ -121,18 +140,19 @@ export async function pushChild(sb: SupabaseClient, familyId: string, childId: s
     if (error) throw new Error('Synchronisatie van XP en munten mislukt.');
     n += chunk.length;
   }
-  localStorage.setItem(WM_PUSH(childId), startedAt);
+  localStorage.setItem(WM_PUSH(familyId, childId), startedAt);
   return n;
 }
 
 /** Haalt alle nieuwe records van het gezin op en past ze veilig toe. */
 export async function pullFamily(sb: SupabaseClient, familyId: string): Promise<{ pulled: number; newChildren: string[] }> {
-  const since = localStorage.getItem(WM_PULL) ?? EPOCH;
+  const stored = localStorage.getItem(WM_PULL(familyId)) ?? EPOCH;
+  const since = minus(stored, OVERLAP_MS);
   let pulled = 0;
-  let newest = since;
+  let newest = stored;
   const newChildren: string[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('child_records').select('child_id, store, id, payload, immutable, updated_at, synced_at').eq('family_id', familyId).gt('synced_at', since).order('synced_at').range(from, from + 999);
+    const { data, error } = await sb.from('child_records').select('child_id, store, id, payload, immutable, updated_at, synced_at').eq('family_id', familyId).gt('synced_at', since).order('synced_at').order('store').order('id').range(from, from + 999);
     if (error) throw new Error('Ophalen uit de cloud mislukt.');
     const rows = (data ?? []) as CloudRecord[];
     // Profielen eerst, zodat andere records altijd bij een bestaand kind horen.
@@ -142,23 +162,25 @@ export async function pullFamily(sb: SupabaseClient, familyId: string): Promise<
       if (!validRemote(c)) continue;
       const local = await localGet(c.store, c.id);
       if (!shouldApply(c.store, local, c.updated_at)) continue;
+      if (!(await localPut(c.store, c.payload))) continue;
       if (c.store === 'profile' && !local) newChildren.push(c.child_id);
-      await localPut(c.store, c.payload);
       pulled++;
     }
     if (rows.length < 1000) break;
   }
   // Grootboek ophalen (enkel ontbrekende boekingen toevoegen).
-  const lsince = localStorage.getItem(WM_LEDGER) ?? EPOCH;
-  let lnewest = lsince;
+  const lstored = localStorage.getItem(WM_LEDGER(familyId)) ?? EPOCH;
+  const lsince = minus(lstored, OVERLAP_MS);
+  let lnewest = lstored;
+  let skippedFrom: string | null = null; // boeking zonder (nog) lokaal profiel: later opnieuw proberen
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = (await getDB()) as any;
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('ledger_entries').select('id, child_id, kind, amount, reason, at, created_at').eq('family_id', familyId).gt('created_at', lsince).order('created_at').range(from, from + 999);
+    const { data, error } = await sb.from('ledger_entries').select('id, child_id, kind, amount, reason, at, created_at').eq('family_id', familyId).gt('created_at', lsince).order('created_at').order('id').range(from, from + 999);
     if (error) break; // oudere databank zonder created_at: overslaan, niets verliezen
     for (const r of (data ?? []) as { id: string; child_id: string; kind: 'xp' | 'coins'; amount: number; reason: string | null; at: string; created_at: string }[]) {
       if (r.created_at > lnewest) lnewest = r.created_at;
-      if (!(await db.get('profiles', r.child_id))) continue;
+      if (!(await db.get('profiles', r.child_id))) { if (!skippedFrom || r.created_at < skippedFrom) skippedFrom = r.created_at; continue; }
       if (await db.get('ledger', r.id)) continue;
       if (r.kind !== 'xp' && r.kind !== 'coins') continue;
       if (r.kind === 'xp' && r.amount < 0) continue;
@@ -167,8 +189,9 @@ export async function pullFamily(sb: SupabaseClient, familyId: string): Promise<
     }
     if ((data ?? []).length < 1000) break;
   }
-  localStorage.setItem(WM_PULL, newest);
-  localStorage.setItem(WM_LEDGER, lnewest);
+  localStorage.setItem(WM_PULL(familyId), newest);
+  // Nooit voorbij een overgeslagen boeking schuiven (anders blijven XP of munten te laag).
+  localStorage.setItem(WM_LEDGER(familyId), skippedFrom ? minus(skippedFrom, 1) : lnewest);
   return { pulled, newChildren };
 }
 
@@ -190,8 +213,9 @@ export async function fullSync(sb: SupabaseClient, familyId: string, childIds: s
 }
 
 /** Voor tests en "opnieuw alles versturen". */
-export function resetWatermarks(childIds: string[]) {
-  for (const c of childIds) localStorage.removeItem(WM_PUSH(c));
-  localStorage.removeItem(WM_PULL);
-  localStorage.removeItem(WM_LEDGER);
+export function resetWatermarks(_childIds: string[] = []) {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && /^lv-sync-(push|pull|ledger)(:|$)/.test(k)) localStorage.removeItem(k);
+  }
 }

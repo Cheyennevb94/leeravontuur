@@ -155,9 +155,13 @@ test('rapportanalyse: ouder vult een rapport zelf in, niets bewaard zonder beves
 });
 
 test('nieuw schooljaar: ouder bevestigt de overgang, alles blijft bewaard en het vorige leerjaar blijft te herhalen', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2027-06-20T10:00:00+02:00'));
+  await page.clock.setFixedTime(new Date('2027-05-03T10:00:00+02:00'));
   await page.goto('/');
   await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false });
+  // Eind juni: de ouder krijgt de vraag
+  await page.clock.setFixedTime(new Date('2027-06-20T10:00:00+02:00'));
+  await page.reload();
+  await page.getByRole('button', { name: /Mila/ }).first().click().catch(() => {});
   await page.getByRole('button', { name: 'Voor ouders' }).click();
   await page.getByLabel('Pincode', { exact: true }).fill(PIN);
   await page.getByRole('button', { name: 'Openen' }).click();
