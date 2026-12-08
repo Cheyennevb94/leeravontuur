@@ -99,7 +99,7 @@ export function ParentDashboard() {
         </div>
         <div className="-mt-2 mb-4 flex flex-wrap gap-2">
           <button className="btn btn-soft" onClick={() => go({ name: 'print' })}><Printer aria-hidden /> Werkboeken</button>
-          {profiles.length > 0 && <button className="btn btn-soft" onClick={() => setTab('rapporten')}><FileText aria-hidden /> Schoolrapport toevoegen</button>}
+          <button className="btn btn-soft" onClick={() => setTab('rapporten')}><FileText aria-hidden /> Schoolrapport toevoegen</button>
         </div>
         {profiles.map((p) => <TransitionBanner key={p.id} child={p} />)}
         {profiles.length > 0 && !NO_CHILD_TABS.includes(tab) && (
