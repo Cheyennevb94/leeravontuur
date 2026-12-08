@@ -198,6 +198,12 @@ export interface HwSettings {
   aiMode: 'zuinig' | 'gebalanceerd' | 'extra';
   /** 7.0: ouder zette volledige synchronisatie van voortgang tussen toestellen aan. */
   fullSync?: boolean;
+  /**
+   * Audit 8/12: schoolrapporten mee synchroniseren (gevoelig). Standaard UIT;
+   * enkel als de ouder dit uitdrukkelijk aanzet. Nooit godsdienst/zedenleer of
+   * de vrije tekst van de leerkracht.
+   */
+  syncReports?: boolean;
   /** true als de instellingen uit de cloud komen (gekoppelde tablet): beheer op de gsm. */
   cloudManaged?: boolean;
 }
@@ -208,7 +214,8 @@ export const DEFAULT_HW_SETTINGS: HwSettings = {
   photosToAi: false,
   onlineSpeech: false,
   photoRetentionDays: 3,
-  monthlyBudgetEur: 5,
+  // Audit 8/12: € 0 tot de ouder zelf een budget kiest (max. € 2).
+  monthlyBudgetEur: 0,
   dailyAiLimit: 40,
   speechRate: 0.85,
   conversationMode: false,

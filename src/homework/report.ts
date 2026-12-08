@@ -47,7 +47,7 @@ export const REPORT_SUBJECT_NAMES: Record<ReportSubject, string> = {
 export const SENSITIVE_SUBJECTS: ReadonlySet<ReportSubject> = new Set(['levensbeschouwing']);
 
 /** Hoe de score op het rapport staat. */
-export type ReportScale = 'punten' | 'procent' | 'zg' | 'letters' | 'plusmin' | 'geen';
+export type ReportScale = 'punten' | 'procent' | 'zg' | 'letters' | 'plusmin' | 'competentie' | 'geen';
 
 /** Positieve, niet-oordelende niveaus (enkel voor de ouder). */
 export type Band = 'sterk' | 'goed' | 'groeit' | 'aandacht';
@@ -67,6 +67,8 @@ export interface ReportLine {
   raw: string;
   /** true = herkenning twijfelachtig; de ouder moet extra goed kijken. */
   unsure: boolean;
+  /** Waarom de herkenning onzeker is (voor de ouder), bv. "meerdere scores op deze regel". */
+  why?: string;
   /** Door de ouder bevestigd of gecorrigeerd. */
   confirmed: boolean;
 }
@@ -132,6 +134,18 @@ const RE_PERCENT = new RegExp(String.raw`(?<![\w.,])(${NUM})\s*(?:%|procent\b)`,
 const RE_ZG_WORDS = /\b(zeer goed|goed|voldoende|onvoldoende|uitstekend|zwak)\b\s*[.!]?\s*$/i;
 const RE_ZG = /(?:^|\s|[:.])(ZG|ZW|G|V|O|ZV|AV|OV)\s*$/;
 const RE_LETTER = /(?:^|\s|[:.])([ABCD])\s*$/;
+// Competenties en woordbeoordelingen ("beheerst", "werkpunt", "in ontwikkeling" …).
+const RE_COMP = /(?:^|[\s:.(-])(zeer goed beheerst|ruim beheerst|gedeeltelijk beheerst|nog niet beheerst|niet beheerst|beheerst|in ontwikkeling|in groei|groeiend|nog niet bereikt|niet bereikt|bereikt|werkpunt|aandachtspunt|nog niet|bijna)\s*[.!)]?\s*$/i;
+const COMP_NORM: Record<string, string> = {
+  'zeer goed beheerst': 'sterk', 'ruim beheerst': 'sterk',
+  beheerst: 'beheerst', bereikt: 'beheerst',
+  'gedeeltelijk beheerst': 'groeit', 'in ontwikkeling': 'groeit', 'in groei': 'groeit', groeiend: 'groeit', bijna: 'groeit',
+  'nog niet beheerst': 'nog niet', 'niet beheerst': 'nog niet', 'nog niet bereikt': 'nog niet', 'niet bereikt': 'nog niet', 'nog niet': 'nog niet',
+  werkpunt: 'werkpunt', aandachtspunt: 'werkpunt'
+};
+/** Competentieschaal: plaats op 4 (werkpunt en "nog niet" staan op dezelfde plaats). */
+export const COMP_RANK: Record<string, number> = { 'nog niet': 1, werkpunt: 1, groeit: 2, beheerst: 3, sterk: 4 };
+export const COMP_MARKS = ['sterk', 'beheerst', 'groeit', 'werkpunt', 'nog niet'];
 const RE_PLUSMIN = /(?:^|\s|[:.])(\+\s?\+|\+\s?\/\s?-|\+\s?-|±|-\s?-|\+|-|–|−)\s*$/;
 
 const ZG_WORDS: Record<string, string> = { 'zeer goed': 'ZG', uitstekend: 'ZG', goed: 'G', voldoende: 'V', onvoldoende: 'O', zwak: 'O' };
@@ -162,6 +176,11 @@ export function matchScore(line: string): ScoreMatch | null {
   if (pc) {
     const a = fixDigits(pc[1]);
     if (Number.isFinite(a.n)) return { scale: 'procent', score: a.n, index: pc.index, length: pc[0].length, unsure: a.fixed || a.n > 100 };
+  }
+  const cp = RE_COMP.exec(line);
+  if (cp) {
+    const idx = cp.index + cp[0].toLowerCase().indexOf(cp[1].toLowerCase());
+    if (idx > 0) return { scale: 'competentie', mark: COMP_NORM[cp[1].toLowerCase()], index: idx, length: cp[1].length, unsure: false };
   }
   const zw = RE_ZG_WORDS.exec(line);
   if (zw) return { scale: 'zg', mark: ZG_WORDS[zw[1].toLowerCase()], index: zw.index, length: zw[0].length, unsure: false };
@@ -211,6 +230,7 @@ const RANKS: Record<'zg' | 'letters' | 'plusmin', string[]> = {
 
 /** Plaats op een niet-numerieke schaal: { rank: 1..of, of } of null. */
 export function toRank(l: Pick<ReportLine, 'scale' | 'mark'>): { rank: number; of: number } | null {
+  if (l.scale === 'competentie') { const r = COMP_RANK[l.mark ?? '']; return r ? { rank: r, of: 4 } : null; }
   if (l.scale !== 'zg' && l.scale !== 'letters' && l.scale !== 'plusmin') return null;
   const list = RANKS[l.scale];
   const i = list.indexOf(l.mark ?? '');
@@ -224,6 +244,7 @@ export function bandOf(l: Pick<ReportLine, 'scale' | 'score' | 'max' | 'mark'>):
   if (l.scale === 'zg') return m === 'ZG' ? 'sterk' : m === 'G' ? 'goed' : m === 'V' ? 'groeit' : m === 'O' ? 'aandacht' : null;
   if (l.scale === 'letters') return m === 'A' ? 'sterk' : m === 'B' ? 'goed' : m === 'C' ? 'groeit' : m === 'D' ? 'aandacht' : null;
   if (l.scale === 'plusmin') return m === '++' ? 'sterk' : m === '+' ? 'goed' : m === '+/-' ? 'groeit' : m === '-' || m === '--' ? 'aandacht' : null;
+  if (l.scale === 'competentie') return m === 'sterk' ? 'sterk' : m === 'beheerst' ? 'goed' : m === 'groeit' ? 'groeit' : m === 'werkpunt' || m === 'nog niet' ? 'aandacht' : null;
   return null;
 }
 
@@ -233,6 +254,7 @@ export function scoreText(l: Pick<ReportLine, 'scale' | 'score' | 'max' | 'mark'
   if (l.scale === 'punten') return `${n(l.score)}/${n(l.max)}`;
   if (l.scale === 'procent') return `${n(l.score)}%`;
   if (l.scale === 'zg') return ({ ZG: 'zeer goed', G: 'goed', V: 'voldoende', O: 'onvoldoende' } as Record<string, string>)[l.mark ?? ''] ?? (l.mark || '?');
+  if (l.scale === 'competentie') return ({ sterk: 'sterk beheerst', beheerst: 'beheerst', groeit: 'in ontwikkeling', werkpunt: 'werkpunt', 'nog niet': 'nog niet beheerst' } as Record<string, string>)[l.mark ?? ''] ?? (l.mark || '?');
   if (l.scale === 'geen') return '—';
   return l.mark || '?';
 }
@@ -247,7 +269,7 @@ export function lineProblem(l: ReportLine): string | null {
     if (l.score < 0 || l.score > l.max) return 'De score is groter dan het maximum.';
   }
   if (l.scale === 'procent' && (l.score === undefined || l.score < 0 || l.score > 100)) return 'Een percentage ligt tussen 0 en 100.';
-  if ((l.scale === 'zg' || l.scale === 'letters' || l.scale === 'plusmin') && !toRank(l)) return 'Kies een beoordeling.';
+  if ((l.scale === 'zg' || l.scale === 'letters' || l.scale === 'plusmin' || l.scale === 'competentie') && !toRank(l)) return 'Kies een beoordeling.';
   return null;
 }
 
@@ -306,7 +328,11 @@ export function parseReportText(text: string, words: OcrWord[] = [], makeId: () 
     const after = cleanLabel(raw.slice(m.index + m.length));
     if (!before && !current) { unparsed.push(raw); continue; }
     // Een lange zin is een opmerking, ook als er "goed" of een getal in staat.
-    if (wordCount(before) > 6 || (inCommentBefore && m.scale !== 'punten' && m.scale !== 'procent')) { comments.push(cleanLabel(raw)); inComment = inCommentBefore; continue; }
+    // Uitzondering: een competentie ("Ik kan vlot optellen tot 100 … beheerst").
+    const competence = RE_COMPETENCE_START.test(before) && wordCount(before) <= 16;
+    // "Hij kan het nog niet." is een opmerking, geen beoordeling.
+    if (/^(hij|zij|ze|je|jij|u|het|dat|dit|er)\b/i.test(before) && m.scale !== 'punten' && m.scale !== 'procent') { comments.push(cleanLabel(raw)); continue; }
+    if ((wordCount(before) > 6 && !competence) || (inCommentBefore && m.scale !== 'punten' && m.scale !== 'procent' && !competence)) { comments.push(cleanLabel(raw)); inComment = inCommentBefore; continue; }
     // Een losse letter of +/- na één woordje zoals "W.O" is geen beoordeling.
     if ((m.scale === 'zg' || m.scale === 'letters' || m.scale === 'plusmin') && (before.match(/\p{L}/gu) ?? []).length < 3 && !detectSubject(before)) { unparsed.push(raw); continue; }
     // Past het label bij het huidige vak (bv. "Lezen van de klok" onder wiskunde)? Dan blijft het daar.
@@ -327,13 +353,24 @@ export function parseReportText(text: string, words: OcrWord[] = [], makeId: () 
       part = before;
     }
     const tokens = raw.split(/\s+/);
-    const unsure = m.unsure || tokens.some((t) => lowConf.has(t)) || subject === 'ander';
-    lines.push({ id: makeId(), subject, part: part.slice(0, 60), scale: m.scale, score: m.score, max: m.max, mark: m.mark, comment: after ? after.slice(0, 200) : undefined, raw, unsure, confirmed: false });
+    // Twee scores op één regel (bv. kolommen per periode): we nemen enkel de eerste en zeggen het eerlijk.
+    const second = after ? matchScore(after) : null;
+    const multi = !!second && (second.scale === 'punten' || second.scale === 'procent');
+    const why = multi ? 'Er staan meerdere scores op deze regel; enkel de eerste is overgenomen.'
+      : tokens.some((t) => lowConf.has(t)) ? 'Slecht leesbaar op de foto.'
+      : subject === 'ander' ? 'Vak niet herkend.'
+      : m.unsure ? (m.scale === 'punten' && (m.score ?? 0) > (m.max ?? 0) ? 'De score is groter dan het maximum.' : 'Cijfers of letters mogelijk verkeerd gelezen.')
+      : undefined;
+    const unsure = !!why;
+    const lineComment = multi ? undefined : after ? after.slice(0, 200) : undefined;
+    lines.push({ id: makeId(), subject, part: part.slice(0, 80), scale: m.scale, score: m.score, max: m.max, mark: m.mark, comment: lineComment, raw, unsure, why, confirmed: false });
   }
   return { lines, period, teacherComment: comments.join(' ').slice(0, 1000), unparsed };
 }
 
 const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
+/** Een competentie begint meestal zo: "Ik kan …", "Kan …", "Kent …". */
+const RE_COMPETENCE_START = /^(ik kan|ik ken|ik weet|kan|kent|weet|leest|schrijft|rekent|herkent|gebruikt|past)\b/i;
 const subjectRe = (s: ReportSubject) => SUBJECT_KEYS.find(([k]) => k === s)![1];
 
 /** "Wiskunde - breuken" of "Wiskunde breuken" → "breuken"; "Spelling" → "" (vak zelf). */
@@ -532,7 +569,10 @@ export function analyzeReport(report: Pick<SchoolReport, 'lines' | 'teacherComme
     if (SENSITIVE_SUBJECTS.has(l.subject)) continue;
     const specific = topicsFor(`${l.part} ${l.comment ?? ''}`);
     if (l.part && specific.length) {
-      for (const t of specific) add({ topic: t, label: topicLabel(t), kind: 'gericht', reason: `Rapport: ${f.label} (${f.score}).` });
+      for (const t of specific) {
+        const tables = t.endsWith('tafels') ? tablesFromTitle(`${l.part} ${l.comment ?? ''}`) : [];
+        add({ topic: t, label: topicLabel(t), kind: 'gericht', reason: `Rapport: ${f.label} (${f.score}).`, tables: tables.length ? tables : undefined });
+      }
     } else {
       // Enkel een algemene vakscore: geen specifieke zwakte afleiden.
       const ex = EXPLORE[l.subject];

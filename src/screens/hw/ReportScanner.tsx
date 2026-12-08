@@ -13,6 +13,7 @@ import { checkOcrQuality } from '../../homework/analyze';
 import type { OcrResult } from '../../homework/types';
 import {
   analyzeReport,
+  COMP_MARKS,
   emptyLine,
   lineLabel,
   lineProblem,
@@ -29,6 +30,8 @@ import {
   type SchoolReport
 } from '../../homework/report';
 import { deleteReport, listReports, saveReport } from '../../homework/reportRepo';
+import { buildLearningPlan } from '../../homework/learningPlan';
+import { LearningPlanView, PrintPersonalReport, ProgressChart } from './ReportPlan';
 import { uid } from '../../domain/rng';
 import { localDay } from '../../domain/dates';
 
@@ -42,9 +45,11 @@ const SCALES: { id: ReportScale; label: string }[] = [
   { id: 'zg', label: 'ZG / G / V / O' },
   { id: 'letters', label: 'A / B / C / D' },
   { id: 'plusmin', label: '++ / + / +/- / -' },
+  { id: 'competentie', label: 'Beheerst / werkpunt' },
   { id: 'geen', label: 'Geen score' }
 ];
-const MARKS: Record<'zg' | 'letters' | 'plusmin', string[]> = { zg: ['ZG', 'G', 'V', 'O'], letters: ['A', 'B', 'C', 'D'], plusmin: ['++', '+', '+/-', '-', '--'] };
+const MARKS: Record<'zg' | 'letters' | 'plusmin' | 'competentie', string[]> = { zg: ['ZG', 'G', 'V', 'O'], letters: ['A', 'B', 'C', 'D'], plusmin: ['++', '+', '+/-', '-', '--'], competentie: COMP_MARKS };
+const MARK_LABEL: Record<string, string> = { ZG: 'ZG (zeer goed)', G: 'G (goed)', V: 'V (voldoende)', O: 'O (onvoldoende)', sterk: 'sterk beheerst', beheerst: 'beheerst', groeit: 'in ontwikkeling / gedeeltelijk', werkpunt: 'werkpunt', 'nog niet': 'nog niet beheerst' };
 
 export function ReportScanner({ child }: { child: ChildProfile }) {
   const [step, setStep] = useState<Step>('overzicht');
@@ -216,7 +221,7 @@ export function ReportScanner({ child }: { child: ChildProfile }) {
       )}
 
       {step === 'analyse' && draft && (
-        <AnalysisStep report={draft} all={reports} onChange={async (r) => { await saveReport(r); setDraft(r); reload(); }} onBack={() => setStep('overzicht')} />
+        <AnalysisStep child={child} report={draft} all={reports} onChange={async (r) => { await saveReport(r); setDraft(r); reload(); }} onBack={() => setStep('overzicht')} />
       )}
     </section>
   );
@@ -270,6 +275,7 @@ function ReviewStep(props: {
               return (
                 <li key={l.id} className={`grid gap-2 rounded-xl border-2 p-3 ${l.unsure && !l.confirmed ? 'border-dashed' : ''} ${problem ? 'border-red-600' : ''}`}>
                   {l.raw && <p className="text-xs">Herkend: <q>{l.raw}</q></p>}
+                  {l.unsure && !l.confirmed && <p className="text-sm font-bold" data-testid="onzeker">Onzeker{l.why ? `: ${l.why}` : ''} Vergelijk met het rapport.</p>}
                   <div className="grid gap-2 sm:grid-cols-4">
                     <label className="grid gap-1 text-sm font-bold">Vak
                       <select className={field} value={l.subject} onChange={(e) => setLine(l.id, { subject: e.target.value as ReportSubject, confirmed: false })}>
@@ -325,7 +331,7 @@ function ReviewStep(props: {
       {err && <p role="alert" className="card">{err}</p>}
       <div className="flex flex-wrap gap-2">
         <button className="btn text-xl" onClick={props.onSave}><Check aria-hidden /> Bewaar en analyseer</button>
-        <button className="btn btn-soft" onClick={() => setDraft({ ...draft, lines: draft.lines.map((l) => (lineProblem(l) ? l : { ...l, confirmed: true })) })}>Alles klopt</button>
+        <button className="btn btn-soft" onClick={() => setDraft({ ...draft, lines: draft.lines.map((l) => (lineProblem(l) || l.unsure ? l : { ...l, confirmed: true })) })}>{draft.lines.some((l) => l.unsure && !l.confirmed) ? 'Alle zekere regels kloppen' : 'Alles klopt'}</button>
         <button className="btn btn-ghost" onClick={props.onCancel}>Annuleren</button>
       </div>
     </div>
@@ -348,7 +354,7 @@ function ScoreInput({ line: l, onChange, index }: { line: ReportLine; onChange: 
     <label className="grid gap-1 text-sm font-bold">Beoordeling
       <select className={field} value={l.mark ?? ''} onChange={(e) => onChange({ mark: e.target.value || undefined })}>
         <option value="">Kies…</option>
-        {MARKS[l.scale].map((m) => <option key={m} value={m}>{m}</option>)}
+        {MARKS[l.scale].map((m) => <option key={m} value={m}>{MARK_LABEL[m] ?? m}</option>)}
       </select>
     </label>
   );
@@ -358,11 +364,13 @@ function ScoreInput({ line: l, onChange, index }: { line: ReportLine; onChange: 
 // Analyse en oefenvoorstel
 // ---------------------------------------------------------------------------
 
-function AnalysisStep({ report, all, onChange, onBack }: { report: SchoolReport; all: SchoolReport[]; onChange: (r: SchoolReport) => void; onBack: () => void }) {
+function AnalysisStep({ child, report, all, onChange, onBack }: { child: ChildProfile; report: SchoolReport; all: SchoolReport[]; onChange: (r: SchoolReport) => void; onBack: () => void }) {
   const prev = useMemo(() => previousReport(all, report), [all, report]);
   const a = useMemo(() => analyzeReport(report, prev), [report, prev]);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(report.plan?.status === 'geweigerd' ? [] : report.plan?.topics ?? a.recommendations.map((r) => r.topic)));
   const minutes = suggestedMinutesPerWeek(a.recommendations.filter((r) => chosen.has(r.topic)));
+  // Persoonlijk leerplan: enkel uit nagekeken regels, enkel leerstof van het eigen leerjaar.
+  const plan = useMemo(() => buildLearningPlan(report, all, child.grade, report.plan?.status === 'geweigerd' ? [] : [...chosen]), [report, all, child.grade, chosen]);
 
   function decide(status: 'goedgekeurd' | 'geweigerd') {
     const topics = status === 'geweigerd' ? [] : a.recommendations.map((r) => r.topic).filter((t) => chosen.has(t));
@@ -429,6 +437,20 @@ function AnalysisStep({ report, all, onChange, onBack }: { report: SchoolReport;
         )}
         {a.notes.length > 0 && <ul className="list-disc pl-6 text-sm">{a.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         {a.notAnalysed.length > 0 && <p className="text-sm">Zonder score (niet geanalyseerd): {a.notAnalysed.join(', ')}.</p>}
+      </section>
+      <section className="card grid gap-2" aria-labelledby="leerplan">
+        <h3 id="leerplan" className="text-xl font-bold">Persoonlijk leerplan</h3>
+        <p className="text-sm">{report.plan?.status === 'goedgekeurd' || report.plan?.status === 'aangepast' ? 'Dit plan heb je goedgekeurd.' : 'Voorstel op basis van de onderwerpen die hierboven aangevinkt zijn.'} Enkel nagekeken resultaten tellen mee.</p>
+        <LearningPlanView child={child} plan={plan} />
+      </section>
+      <section className="card grid gap-2" aria-labelledby="evolutie">
+        <h3 id="evolutie" className="text-xl font-bold">Voortgang over je rapporten</h3>
+        <ProgressChart reports={all} />
+      </section>
+      <section className="card grid gap-2" aria-labelledby="afdruk">
+        <h3 id="afdruk" className="text-xl font-bold">Afdrukken</h3>
+        <p className="text-sm">Een persoonlijk overzicht met het oefenplan, en een oefenblad met oefeningen uit de app voor de gekozen onderwerpen.</p>
+        <PrintPersonalReport child={child} report={report} all={all} plan={plan} />
       </section>
       <div><button className="btn btn-ghost" onClick={onBack}>Terug naar de rapporten</button></div>
     </div>

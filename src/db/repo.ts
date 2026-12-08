@@ -8,6 +8,7 @@ import { isGrade } from '../domain/grades';
 import { childReportRange } from '../homework/reportRepo';
 
 import { localDay } from '../domain/dates';
+import { sanitizeLook } from '../domain/avatar';
 const today = () => localDay();
 
 // ---------- Profielen ----------
@@ -414,7 +415,32 @@ function sanitizeParts(x: unknown): ChildProfile['avatar']['parts'] {
   if (!x || typeof x !== 'object') return undefined;
   const o = x as Record<string, unknown>;
   const n = (v: unknown, max: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < max ? (v as number) : 0);
-  return { skin: n(o.skin, 5), hair: n(o.hair, 8), hairColor: n(o.hairColor, 6), shirt: n(o.shirt, 8), eyes: n(o.eyes, 3) };
+  return { ...safeExtras(o, ['skin', 'hair', 'hairColor', 'shirt', 'eyes']), skin: n(o.skin, 5), hair: n(o.hair, 8), hairColor: n(o.hairColor, 6), shirt: n(o.shirt, 8), eyes: n(o.eyes, 3) } as ChildProfile['avatar']['parts'];
+}
+
+/**
+ * Audit 8/12: nieuwe avatarvelden (bv. van de 3D-avatarstudio) mogen niet
+ * verdwijnen bij synchronisatie of herstel. We laten onbekende velden door,
+ * maar enkel als eenvoudige, kleine JSON-waarden (tekst, getal, ja/nee, korte
+ * lijsten en één niveau objecten). Gekende velden worden hierna apart gecontroleerd.
+ */
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function safeValue(v: unknown, depth: number): unknown {
+  if (typeof v === 'string') return v.length <= 200 ? v : undefined;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+  if (typeof v === 'boolean') return v;
+  if (Array.isArray(v)) return v.length <= 50 ? v.map((x) => safeValue(x, depth + 1)).filter((x) => x !== undefined) : undefined;
+  if (v && typeof v === 'object' && depth < 2 && Object.getPrototypeOf(v) === Object.prototype) return safeExtras(v as Record<string, unknown>, [], depth + 1);
+  return undefined;
+}
+export function safeExtras(o: Record<string, unknown>, known: string[], depth = 0): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o).slice(0, 40)) {
+    if (known.includes(k) || BAD_KEYS.has(k) || k.length > 40) continue;
+    const sv = safeValue(v, depth);
+    if (sv !== undefined) out[k] = sv;
+  }
+  return out;
 }
 
 export function sanitizeProfile(p: ChildProfile): ChildProfile {
@@ -424,10 +450,13 @@ export function sanitizeProfile(p: ChildProfile): ChildProfile {
     a11y,
     avatar: p.avatar && typeof p.avatar.emoji === 'string'
       ? {
+          ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts']) as Partial<ChildProfile['avatar']>),
           kind: p.avatar.kind === 'jongen' || p.avatar.kind === 'meisje' ? p.avatar.kind : 'eigen',
           emoji: p.avatar.emoji.slice(0, 8),
           accessories: Array.isArray(p.avatar.accessories) ? p.avatar.accessories.filter((a): a is string => typeof a === 'string' && a.length <= 20).slice(0, 5) : [],
-          parts: sanitizeParts(p.avatar.parts)
+          parts: sanitizeParts(p.avatar.parts),
+          // 8.0: volledig uiterlijk; ongeldige waarden → veilige standaard, geen look → weggelaten.
+          ...((look) => (look ? { look } : {}))(sanitizeLook(p.avatar.look))
         }
       : { kind: 'eigen', emoji: '🙂', accessories: [] },
     pausedWeeks: Array.isArray(p.pausedWeeks) ? p.pausedWeeks.filter((n) => Number.isInteger(n)) : [],

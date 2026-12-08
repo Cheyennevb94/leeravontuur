@@ -38,6 +38,8 @@ export interface MathPlan {
   explainSteps: string[];
   /** Voor "1/4 van 12": de breuk. */
   fraction?: { n: number; d: number; whole: number };
+  /** Voor "Kleur 3/4 van de strook": een breuk kleuren (zonder getal als geheel). */
+  shade?: { n: number; d: number };
 }
 
 const tens = (n: number) => n - (n % 10);
@@ -170,6 +172,31 @@ export function planFraction(n: number, d: number, whole: number): MathPlan | nu
   };
 }
 
+/** "Kleur 3/4 van de figuur": in gelijke stukken verdelen en er een paar kleuren. */
+export function planShade(n: number, d: number): MathPlan | null {
+  if (d < 2 || d > 12 || n < 1 || n > d) return null;
+  const name = `${n}/${d}`;
+  return {
+    sum: { raw: `kleur ${name}`, a: n, op: ':', b: d },
+    strategy: 'een breuk tekenen',
+    intro: `Je moet ${name} kleuren. Het getal onder de streep zegt in hoeveel gelijke stukken je verdeelt. Het getal boven de streep zegt hoeveel stukken je kleurt. Probeer eerst zelf.`,
+    steps: [
+      { say: `Kijk naar ${name}. In hoeveel gelijke stukken verdeel je het geheel?`, hints: ['Kijk naar het getal ónder de streep.'], ask: { answer: d, hint: `Het onderste getal van ${name}.` } },
+      { say: `Goed! Hier is het geheel in ${d} gelijke stukken. Hoeveel stukken kleur je? Tik ze ook aan in de tekening.`, visual: { kind: 'breuk', parts: d, colored: 0 }, hints: ['Kijk nu naar het getal bóven de streep.'], ask: { answer: n, hint: `Het bovenste getal van ${name}.` } }
+    ],
+    answer: n,
+    workedOut: `Verdeel in ${d} gelijke stukken en kleur er ${n}.`,
+    explainSteps: [`Het onderste getal is ${d}: verdeel in ${d} gelijke stukken.`, `Het bovenste getal is ${n}: kleur ${n} stukken.`, `Dan heb je ${name} gekleurd.`],
+    shade: { n, d }
+  };
+}
+
+/** Zoekt "kleur 3/4" (zonder getal als geheel) in een opdracht. */
+export function findShade(text: string): { n: number; d: number } | null {
+  const m = text.match(/\b(?:kleur|teken|duid)\w*\b[^\n\d]{0,30}?\b(\d{1,2})\s*\/\s*(\d{1,2})\b(?!\s*van\s+\d)/i);
+  return m ? { n: Number(m[1]), d: Number(m[2]) } : null;
+}
+
 const WORD_FRACTIONS: [RegExp, number, number][] = [
   [/(?:^|\s)de helft van (\d{1,4})\b/i, 1, 2],
   [/(?:^|\s)(?:een|één) kwart van (\d{1,4})\b/i, 1, 4],
@@ -190,6 +217,16 @@ export function findFraction(text: string): { n: number; d: number; whole: numbe
 
 /** Maakt een gelijkaardige oefening bij een plan (som of breuk). */
 export function similarPlan(plan: MathPlan, seed: number): MathPlan | null {
+  if (plan.shade) {
+    const { n, d } = plan.shade;
+    const r = rng(hashString(plan.sum.raw) + seed);
+    for (let i = 0; i < 20; i++) {
+      const d2 = [2, 3, 4, 5, 6, 8][int(r, 0, 5)];
+      const n2 = int(r, 1, d2 - 1);
+      if (n2 !== n || d2 !== d) return planShade(n2, d2);
+    }
+    return null;
+  }
   if (plan.fraction) {
     const { n, d, whole } = plan.fraction;
     const r = rng(hashString(plan.sum.raw) + seed);
@@ -267,6 +304,9 @@ export function localIntro(text: string, _grade: Grade): { say: string; plan: Ma
   const f = findFraction(text);
   const fp = f && planFraction(f.n, f.d, f.whole);
   if (fp) return { say: fp.intro, plan: fp };
+  const sh = findShade(text);
+  const sp = sh && planShade(sh.n, sh.d);
+  if (sp) return { say: sp.intro, plan: sp };
   const sums = findSums(text);
   if (sums.length) {
     const plan = planSum(sums[0]);

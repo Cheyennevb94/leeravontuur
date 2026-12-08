@@ -9,7 +9,7 @@ import { Page, TopBar } from '../../components/ui';
 import { Lumi } from '../../components/art/Lumi';
 import { Celebration } from '../../components/Celebration';
 import { CoachVisual } from '../../coach/Visuals';
-import { localIntro, planSum, planFraction, findFraction, praise, similarPlan, stepHints, tryAgain, explainInstructions, type MathPlan } from '../../coach/localCoach';
+import { localIntro, planSum, planFraction, findFraction, findShade, planShade, praise, similarPlan, stepHints, tryAgain, explainInstructions, type MathPlan } from '../../coach/localCoach';
 import { findSums, solveSum, arabicInfo, type Sum } from '../../homework/analyze';
 import { getHw, putHw, rewardEffort } from '../../homework/hwRepo';
 import { useHwSettings } from '../../homework/useHwSettings';
@@ -43,9 +43,12 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
   /** Hoeveelste tip bij de huidige stap (tips gaan van klein naar groot). */
   const [hintLevel, setHintLevel] = useState(0);
   /** Uitleg die Lumi stap per stap toont; het kind tikt op "Volgende stap". */
-  const [walk, setWalk] = useState<{ lines: string[]; idx: number; after: 'echte-som' | 'klaar' } | null>(null);
+  const [walk, setWalk] = useState<{ lines: string[]; idx: number; after: 'echte-som' | 'klaar' | 'zelf' } | null>(null);
   const stats = useRef({ start: Date.now(), hints: 0, solo: 0, help: 0, ai: 0, spoken: false, id: uid() });
   const endRef = useRef<HTMLLIElement>(null);
+  // Hooks altijd vóór een vroege return (anders crasht React als het kind later geladen wordt).
+  const voiceTurn = useRef(false); // het kind sprak: de coach antwoordt ook mondeling
+  const [listenAgain, setListenAgain] = useState(0);
   const aiOn = cloudConfigured() && settings.aiConsent;
 
   useEffect(() => {
@@ -77,8 +80,6 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
 
   if (!child) return null;
 
-  const voiceTurn = useRef(false); // het kind sprak: de coach antwoordt ook mondeling
-  const [listenAgain, setListenAgain] = useState(0);
   function pushCoach(text: string, visual?: Msg['visual'], steps?: string[]) {
     setMsgs((m) => [...m, { id: uid(), from: 'coach', text, visual, steps }]);
     if (child!.a11y.readAloud || voiceTurn.current) {
@@ -130,7 +131,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     pushCoach(plan.steps[next].say, plan.steps[next].visual);
   }
 
-  function startWalk(lines: string[], after: 'echte-som' | 'klaar', lead: string, visual?: Msg['visual']) {
+  function startWalk(lines: string[], after: 'echte-som' | 'klaar' | 'zelf', lead: string, visual?: Msg['visual']) {
     if (!lines.length) return;
     setWalk({ lines, idx: 0, after });
     pushCoach(`${lead} ${lines[0]}`, visual);
@@ -147,7 +148,8 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if (walk.after === 'echte-som' && plan) {
       const step = plan.steps[stepIdx];
       pushCoach(`Nu jij weer met de echte som. ${step?.say ?? ''}`, step?.visual);
-    } else pushCoach('Probeer nu een gelijkaardige oefening. Die lukt vast!');
+    } else if (walk.after === 'zelf') pushCoach('Probeer het nu zelf. Typ je antwoord of je vraag hieronder. Lukt het niet? Vraag een tip.');
+    else pushCoach('Probeer nu een gelijkaardige oefening. Die lukt vast!');
   }
 
   function finishExercise(solved: boolean) {
@@ -171,7 +173,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
       if (!step?.ask) { pushCoach('Kijk goed naar de tekening. Druk dan op "Volgende stap".', step?.visual); return; }
       const hs = stepHints(step);
       const last = hintLevel >= hs.length - 1;
-      const fallback: Msg['visual'] = plan.fraction ? undefined : { kind: 'mab', numbers: [plan.sum.a, plan.sum.b].filter((x) => x < 1000) };
+      const fallback: Msg['visual'] = plan.fraction || plan.shade ? undefined : { kind: 'mab', numbers: [plan.sum.a, plan.sum.b].filter((x) => x < 1000) };
       pushCoach(`Tip: ${hs[Math.min(hintLevel, hs.length - 1)]}`, last || hintsHere >= 1 ? step.hintVisual ?? step.visual ?? fallback : undefined);
       setHintLevel((l) => l + 1);
       return;
@@ -212,7 +214,9 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if (!res.ok) { pushCoach(`${res.message}`); return; }
     const r = res.reply;
     if (r.safetyConcern) pushCoach('Dat is belangrijk. Vertel dit meteen aan een volwassene die je vertrouwt, zoals mama, papa of de juf.');
-    pushCoach(r.say, undefined, r.steps);
+    // Eén stap tegelijk: het kind tikt op "Volgende stap" en denkt telkens zelf mee.
+    if (r.steps.length > 1) startWalk(r.steps, 'zelf', r.say);
+    else pushCoach(r.steps.length ? `${r.say} ${r.steps[0]}` : r.say);
     if (r.similar.length) pushCoach(`Probeer deze eens: ${r.similar.join('   ')}`);
   }
 
@@ -237,7 +241,8 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if (intent === 'is-juist' && plan) { pushCoach('Typ of zeg je antwoord in het vakje "Jouw antwoord" en druk op Controleer. Dan kijk ik het na.'); return; }
     // Een getypte som kan altijd offline begeleid worden.
     const fr = !hw ? findFraction(t) : null;
-    const frPlan = fr && planFraction(fr.n, fr.d, fr.whole);
+    const sh = !hw && !fr ? findShade(t) : null;
+    const frPlan = (fr && planFraction(fr.n, fr.d, fr.whole)) || (sh && planShade(sh.n, sh.d));
     const sums = findSums(t.includes('=') ? t : `${t} =`);
     if (!hw && (frPlan || (sums.length && planSum(sums[0])))) {
       const p = frPlan || planSum(sums[0])!;
@@ -320,7 +325,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
             {walk && (
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Uitleg stap voor stap">
                 <span className="font-bold">Stap {walk.idx + 1} van {walk.lines.length}</span>
-                <button className="btn" onClick={nextWalk}><ArrowRight aria-hidden /> {walk.idx + 1 < walk.lines.length ? 'Volgende stap' : walk.after === 'echte-som' ? 'Terug naar mijn som' : 'Klaar'}</button>
+                <button className="btn" onClick={nextWalk}><ArrowRight aria-hidden /> {walk.idx + 1 < walk.lines.length ? 'Volgende stap' : walk.after === 'echte-som' ? 'Terug naar mijn som' : walk.after === 'zelf' ? 'Nu zelf proberen' : 'Klaar'}</button>
               </div>
             )}
             {!walk && plan && plan.steps[stepIdx] && !plan.steps[stepIdx].ask && stepIdx + 1 < plan.steps.length && (

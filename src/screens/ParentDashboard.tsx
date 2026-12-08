@@ -6,6 +6,8 @@ const ReportScanner = lazy(() => import('./hw/ReportScanner').then((m) => ({ def
 const ReligionReview = lazy(() => import('./religions/ReligionReview').then((m) => ({ default: m.ReligionReview })));
 const VoiceStudio = lazy(() => import('./VoiceStudio'));
 const InstallCenter = lazy(() => import('./InstallCenter'));
+// Audit 8/12: gezin, koppelen, apparaten en synchronisatie in een eigen tabblad.
+const FamilyDevices = lazy(() => import('./family/FamilyDevices'));
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileText, Printer, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../app/AppContext';
@@ -32,8 +34,8 @@ import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
 import { uid } from '../domain/rng';
 
-type Tab = 'overzicht' | 'huiswerk' | 'rapporten' | 'beloningen' | 'profielen' | 'arabisch' | 'levensbeschouwing' | 'ai & privacy' | 'stem' | 'app installeren' | 'testcentrum' | 'gegevens';
-const NO_CHILD_TABS: Tab[] = ['gegevens', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum'];
+type Tab = 'overzicht' | 'huiswerk' | 'rapporten' | 'beloningen' | 'profielen' | 'gezin & apparaten' | 'arabisch' | 'levensbeschouwing' | 'ai & privacy' | 'stem' | 'app installeren' | 'testcentrum' | 'gegevens';
+const NO_CHILD_TABS: Tab[] = ['gezin & apparaten', 'gegevens', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum'];
 type Period = 'dag' | 'week' | 'maand' | 'jaar';
 const PERIOD_DAYS: Record<Period, number> = { dag: 1, week: 7, maand: 31, jaar: 366 };
 
@@ -82,7 +84,7 @@ function TransitionBanner({ child }: { child: ChildProfile }) {
 export function ParentDashboard() {
   const { go, profiles, child, parentUnlocked } = useApp();
   // Gescande koppel-QR: meteen naar het koppelscherm.
-  const [tab, setTab] = useState<Tab>(() => { try { return sessionStorage.getItem('lv-koppelcode') ? 'ai & privacy' : 'overzicht'; } catch { return 'overzicht'; } });
+  const [tab, setTab] = useState<Tab>(() => { try { return sessionStorage.getItem('lv-koppelcode') ? 'gezin & apparaten' : 'overzicht'; } catch { return 'overzicht'; } });
   const [sel, setSel] = useState<string | null>(child?.id ?? profiles[0]?.id ?? null);
   useEffect(() => { if (!parentUnlocked) go({ name: 'parentGate', next: 'parent' }); }, [parentUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!parentUnlocked) return null;
@@ -93,7 +95,7 @@ export function ParentDashboard() {
       <TopBar title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
-          {(['overzicht', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
+          {(['overzicht', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'gezin & apparaten', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t === 'rapporten' ? 'Schoolrapporten' : t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
@@ -112,7 +114,8 @@ export function ParentDashboard() {
         {profiles.length === 0 && !NO_CHILD_TABS.includes(tab) && <p className="card">Nog geen profielen. <button className="btn btn-soft ml-2" onClick={() => go({ name: 'onboarding' })}>Profiel maken</button></p>}
         {tab === 'overzicht' && selected && <Overview child={selected} />}
         {tab === 'huiswerk' && selected && <HomeworkAdmin child={selected} />}
-        {tab === 'ai & privacy' && <AiPrivacyAdmin />}
+        {tab === 'ai & privacy' && <AiPrivacyAdmin onOpenFamily={() => setTab('gezin & apparaten')} />}
+        {tab === 'gezin & apparaten' && <Suspense fallback={<p>Even laden…</p>}><FamilyDevices /></Suspense>}
         {tab === 'testcentrum' && <Suspense fallback={<p>Even laden…</p>}><TestCenter /></Suspense>}
         {tab === 'beloningen' && <RewardsAdmin child={selected} />}
         {tab === 'profielen' && selected && <ProfileAdmin child={selected} />}
@@ -492,7 +495,9 @@ function DataAdmin() {
       <section className="card grid gap-2">
         <h2 className="text-xl font-bold">Privacy</h2>
         <ul className="list-disc pl-6">
-          <li>Alles blijft op dit toestel. De app stuurt geen kindgegevens naar het internet.</li>
+          <li>Zonder koppeling blijft alles op dit toestel en stuurt de app geen kindgegevens naar het internet.</li>
+          <li>Koppel je toestellen (tab “Gezin & apparaten”), dan gaan enkel de gegevens die daar staan naar jullie afgeschermde gezinsruimte (Supabase, Frankfurt). Volledige voortgang en schoolrapporten elk enkel als je dat zelf aanzet. Foto's, stemopnames, gesprekken, de pincode en het levensbeschouwelijk vak nooit.</li>
+          <li>De online AI-coach staat uit en het budget op € 0 tot jij iets anders kiest (maximum € 2 per maand).</li>
           <li>Geen advertenties, tracking, ranglijsten of sociale functies.</li>
           <li>We vragen enkel een voornaam of bijnaam, leeftijd en leerjaar.</li>
           <li>Voorlezen gebruikt de spraakfunctie van je toestel. Afhankelijk van het toestel kan die spraak via de dienst van de fabrikant lopen; zet "Voorlezen" uit als je dat niet wil.</li>

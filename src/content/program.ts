@@ -35,6 +35,19 @@ const dutchEval = (g: Grade): DutchTopic[] =>
   g === 1 ? ['klanken', 'technisch', 'begrijpend', 'woordenschat', 'zinsbouw', 'spelling'] : g <= 3 ? ['technisch', 'spelling', 'begrijpend', 'woordenschat', 'zinsbouw', 'grammatica'] : ['spelling', 'werkwoorden', 'begrijpend', 'woordenschat', 'zinsbouw', 'grammatica'];
 const WO_SEQ: WoTopic[] = ['seizoenen', 'lichaam', 'verkeer', 'dieren', 'gezondheid', 'natuur', 'tijd', 'ruimte', 'techniek', 'maatschappij'];
 
+/**
+ * Komt dit oefenonderwerp ('rekenen:tafels', 'nederlands:spelling', 'wo:verkeer')
+ * voor in het jaarprogramma van dit leerjaar? Gebruikt door het persoonlijke
+ * leerplan na een schoolrapport, zodat we enkel leerstof van het eigen leerjaar voorstellen.
+ */
+export function gradeHasTopic(g: Grade, key: string): boolean {
+  const [subject, topic] = key.split(':');
+  if (subject === 'rekenen') return (MATH_SEQ[g] as string[]).includes(topic);
+  if (subject === 'nederlands') return (dutchSeq(g) as string[]).includes(topic);
+  if (subject === 'wo') return (WO_SEQ as string[]).includes(topic);
+  return false;
+}
+
 function difficultyFor(week: number): 1 | 2 | 3 {
   return week <= 17 ? 1 : week <= 35 ? 2 : 3;
 }

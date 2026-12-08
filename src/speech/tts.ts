@@ -17,6 +17,36 @@ export function splitSentences(text: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Knipt een (te) lange zin in stukken van hoogstens `max` tekens, bij voorkeur
+ * na een komma, puntkomma of dubbelpunt, anders tussen twee woorden.
+ * Waarom: Chrome stopt een lange uitspraak soms na ongeveer 15 seconden
+ * zonder 'end'-signaal. Korte stukken vermijden dat, en pauzeren/hervatten
+ * herbegint dan enkel een kort stukje.
+ * De stukken samen (met een spatie) geven precies de oorspronkelijke zin.
+ */
+export function chunkForSpeech(sentence: string, max = 160): string[] {
+  const s = sentence.replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s ? [s] : [];
+  const out: string[] = [];
+  let rest = s;
+  while (rest.length > max) {
+    const window = rest.slice(0, max + 1);
+    let cut = -1;
+    for (const re of [/[,;:](?= )/g, / (?=[-–—] )/g]) {
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(window))) if (m.index >= max * 0.35) cut = m.index + 1;
+      if (cut > 0) break;
+    }
+    if (cut < 0) cut = window.lastIndexOf(' ');
+    if (cut <= 0) cut = max; // één heel lang woord: hard knippen
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
 // ── Stemkeuze ────────────────────────────────────────────────────────────
 // Rangschikking: (1) lokale stemmen eerst, tenzij de ouder online stemmen
 // toestaat (een online stem stuurt de voorgelezen tekst naar Google/Microsoft/
@@ -30,6 +60,8 @@ const ONLINE_NAME = /\bonline\b/i;
 const VENDOR = /(google|microsoft|apple|samsung|siri)/i;
 
 export type VoiceQuality = 'natuurlijk' | 'goed' | 'robot';
+/** Man of vrouw volgens de naam van de stem. 'onbekend' als de naam het niet zegt (we gokken niet). */
+export type VoiceGender = 'vrouw' | 'man' | 'onbekend';
 export interface RankedVoice {
   voice: SpeechSynthesisVoice;
   /** Taal komt exact overeen met de gevraagde (bv. nl-BE). */
@@ -38,19 +70,58 @@ export interface RankedVoice {
   quality: VoiceQuality;
   /** Stem werkt via internet: de tekst gaat naar de maker van de stem. */
   online: boolean;
+  gender: VoiceGender;
 }
 
-const normLang = (l: string) => l.replace('_', '-').toLowerCase();
+/**
+ * Taalcode gelijk maken: kleine letters, '-' i.p.v. '_' en drieletterige codes
+ * omzetten ('nl_BE', 'NL-be', 'nld-BEL' → 'nl-be'). Sommige Android-engines
+ * melden een stem zonder taalcode maar met "Nederlands" of "Dutch" in de naam:
+ * die tellen we ook als Nederlands.
+ */
+export function normLang(lang: string, name = ''): string {
+  let l = (lang || '').trim().replace(/_/g, '-').toLowerCase();
+  const [a = '', b = ''] = l.split('-');
+  const THREE: Record<string, string> = { nld: 'nl', dut: 'nl', fra: 'fr', fre: 'fr', ara: 'ar', eng: 'en', deu: 'de', ger: 'de' };
+  const REGION3: Record<string, string> = { bel: 'be', nld: 'nl', fra: 'fr', usa: 'us', gbr: 'gb', sau: 'sa' };
+  l = (THREE[a] ?? a) + (b ? `-${REGION3[b] ?? b}` : '');
+  if (!l) {
+    if (/vlaams|belgi|belgium|flemish/i.test(name) && /nederlands|dutch|vlaams|flemish/i.test(name)) return 'nl-be';
+    if (/nederlands|dutch/i.test(name)) return 'nl';
+  }
+  return l;
+}
+
+/** Is dit een Nederlandstalige stem (nl, nl-BE, nl-NL …)? Eén regel voor de hele app. */
+export const isDutchVoice = (v: Pick<SpeechSynthesisVoice, 'lang' | 'name'>) => normLang(v.lang, v.name).split('-')[0] === 'nl';
+
+// Gekende stemnamen (Microsoft Edge/Windows, Apple). Enkel namen die de maker
+// zelf als man- of vrouwenstem vermeldt; Google- en Samsung-stemmen op Android
+// hebben codenamen (bv. nl-be-x-bec-local) en blijven dus 'onbekend'. We gokken niet.
+const FEMALE_NAMES = /\b(dena|fenna|colette|hanna|ellen|claire|charline|denise|eloise|hortense|julie|am[eé]lie|audrey|hoda|zariyah|laila)\b/i;
+const MALE_NAMES = /\b(arnaud|maarten|frank|xander|gerard|henri|paul|thomas|naayf|hamed|shakir|maged|tarik)\b/i;
+
+export function voiceGender(v: Pick<SpeechSynthesisVoice, 'name' | 'voiceURI'>): VoiceGender {
+  const s = `${v.name} ${v.voiceURI ?? ''}`;
+  const female = /\b(female|vrouw|woman|vrouwenstem|femme|weiblich)\b/i.test(s);
+  const male = /\b(male|man|mannenstem|homme|männlich)\b/i.test(s);
+  if (female !== male) return female ? 'vrouw' : 'man';
+  const f = FEMALE_NAMES.test(s), m = MALE_NAMES.test(s);
+  if (f && !m) return 'vrouw';
+  if (m && !f) return 'man';
+  return 'onbekend';
+}
 
 export function describeVoice(v: SpeechSynthesisVoice, lang = 'nl-BE'): RankedVoice {
-  const l = normLang(v.lang);
+  const l = normLang(v.lang, v.name);
   const robot = ROBOT.test(v.name) || ROBOT.test(v.voiceURI);
   return {
     voice: v,
-    exact: l === lang.toLowerCase(),
+    exact: l === normLang(lang),
     region: l === 'nl-be' ? 'Vlaams' : l.startsWith('nl') ? 'Nederlands' : 'andere',
     quality: robot ? 'robot' : NATURAL.test(v.name) || (ONLINE_NAME.test(v.name) && VENDOR.test(v.name)) ? 'natuurlijk' : 'goed',
-    online: !v.localService
+    online: !v.localService,
+    gender: voiceGender(v)
   };
 }
 
@@ -69,8 +140,8 @@ function sortKey(r: RankedVoice, allowOnline: boolean): number[] {
 
 /** Alle stemmen voor deze taal (zelfde taalfamilie), de beste eerst. */
 export function rankVoices(voices: SpeechSynthesisVoice[], lang = 'nl-BE', o: { allowOnline?: boolean } = {}): RankedVoice[] {
-  const fam = lang.slice(0, 2).toLowerCase();
-  const list = voices.filter((v) => normLang(v.lang).startsWith(fam)).map((v) => describeVoice(v, lang));
+  const fam = normLang(lang).split('-')[0];
+  const list = voices.filter((v) => normLang(v.lang, v.name).split('-')[0] === fam).map((v) => describeVoice(v, lang));
   const allow = !!o.allowOnline;
   return list.sort((a, b) => {
     const ka = sortKey(a, allow), kb = sortKey(b, allow);
@@ -87,7 +158,7 @@ export function rankVoices(voices: SpeechSynthesisVoice[], lang = 'nl-BE', o: { 
 export function pickVoice(lang: string, voices: SpeechSynthesisVoice[], preferredURI?: string, allowOnline = false): SpeechSynthesisVoice | undefined {
   if (preferredURI) {
     const v = voices.find((x) => x.voiceURI === preferredURI);
-    if (v && normLang(v.lang).startsWith(lang.slice(0, 2).toLowerCase())) return v;
+    if (v && normLang(v.lang, v.name).split('-')[0] === normLang(lang).split('-')[0]) return v;
   }
   return rankVoices(voices, lang, { allowOnline })[0]?.voice;
 }
@@ -151,7 +222,57 @@ export function onVoicesChanged(cb: () => void): () => void {
 
 export function availableVoices(langPrefix = 'nl'): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
-  return window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(langPrefix));
+  const fam = normLang(langPrefix).split('-')[0];
+  return window.speechSynthesis.getVoices().filter((v) => normLang(v.lang, v.name).split('-')[0] === fam);
+}
+
+/**
+ * Wacht tot de browser zijn stemmen geladen heeft. Chrome (vooral op Android)
+ * geeft de eerste keer een lege lijst en meldt 'voiceschanged' soms laat of
+ * nooit; daarom luisteren we naar het signaal én kijken we zelf om de 250 ms.
+ * Geeft de lijst terug zodra er stemmen zijn, of de (mogelijk lege) lijst na
+ * `timeoutMs`.
+ */
+export function loadVoices(timeoutMs = 4000): Promise<SpeechSynthesisVoice[]> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return Promise.resolve([]);
+  const synth = window.speechSynthesis;
+  const now = synth.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      const v = synth.getVoices();
+      if (!v.length && Date.now() - t0 < timeoutMs) return;
+      done = true;
+      clearInterval(poll);
+      off();
+      resolve(v);
+    };
+    const t0 = Date.now();
+    const off = onVoicesChanged(finish);
+    const poll = setInterval(finish, 250);
+  });
+}
+
+/**
+ * Eén samenvatting voor alle schermen (Stemstudio, Testcentrum …), uit één en
+ * dezelfde lijst. Zo kan het ene scherm nooit "geen Nederlandse stem" melden
+ * terwijl het andere er wel een toont.
+ */
+export function dutchVoiceStatus(voices: SpeechSynthesisVoice[], prefs: Pick<VoicePrefs, 'voiceURI' | 'allowOnline'> = { allowOnline: false }) {
+  const ranked = rankVoices(voices, 'nl-BE', { allowOnline: prefs.allowOnline });
+  const chosen = pickVoice('nl-BE', voices, prefs.voiceURI, prefs.allowOnline);
+  return {
+    ranked,
+    /** De stem die de app nu echt gebruikt voor Nederlands. */
+    current: chosen,
+    hasDutch: ranked.length > 0,
+    hasFlemish: ranked.some((r) => r.region === 'Vlaams'),
+    hasLocal: ranked.some((r) => !r.online),
+    women: ranked.filter((r) => r.gender === 'vrouw').length,
+    men: ranked.filter((r) => r.gender === 'man').length
+  };
 }
 
 class Speaker {
@@ -213,7 +334,8 @@ class Speaker {
     if (!this.supported) return false;
     this.stop();
     this.once = { lang: o.lang, rate: o.rate, pitch: o.pitch, voiceURI: o.voiceURI, gapMs: Math.max(0, Math.min(3000, o.gapMs ?? 0)) };
-    this.sentences = Array.isArray(text) ? text : splitSentences(text);
+    // Lange zinnen in kortere stukken (Chrome stopt soms na ±15 s).
+    this.sentences = (Array.isArray(text) ? text : splitSentences(text)).flatMap((s) => chunkForSpeech(s));
     this.index = 0;
     this.playFrom(0);
     return true;
@@ -222,43 +344,81 @@ class Speaker {
   say(text: string, o: Partial<{ lang: string; rate: number; gapMs: number }> = {}) {
     return this.speak([text], o);
   }
-  private playFrom(i: number) {
+  /** Houdt de lopende uitspraak vast: anders ruimt Chrome ze soms op en komt 'end' nooit. */
+  /** @internal */ current: SpeechSynthesisUtterance | null = null;
+  private watchdog: ReturnType<typeof setInterval> | null = null;
+  private clearWatchdog() {
+    if (this.watchdog) clearInterval(this.watchdog);
+    this.watchdog = null;
+  }
+  private playFrom(i: number, retry = false) {
     const synth = window.speechSynthesis;
     const my = ++this.token;
+    this.clearWatchdog();
     this.index = i;
     if (i >= this.sentences.length) {
+      this.current = null;
       this.state = 'stil';
       this.emit();
       return;
     }
     const lang = /[؀-ۿ]/.test(this.sentences[i]) ? 'ar' : this.once.lang ?? this.opts.lang;
-    const u = new SpeechSynthesisUtterance(lang === 'ar' ? this.sentences[i] : spokenText(this.sentences[i], lang));
+    const text = lang === 'ar' ? this.sentences[i] : spokenText(this.sentences[i], lang);
+    const u = new SpeechSynthesisUtterance(text);
     u.lang = lang === 'ar' ? 'ar-SA' : lang;
     u.rate = this.once.rate ?? this.opts.rate;
     u.pitch = this.once.pitch ?? this.opts.pitch;
     u.volume = this.opts.volume;
-    const v = pickVoice(u.lang, synth.getVoices(), lang === 'ar' ? undefined : this.once.voiceURI ?? this.opts.voiceURI, this.opts.allowOnline);
+    const v = retry ? undefined : pickVoice(u.lang, synth.getVoices(), lang === 'ar' ? undefined : this.once.voiceURI ?? this.opts.voiceURI, this.opts.allowOnline);
     if (v) u.voice = v;
-    u.onend = () => {
-      if (my !== this.token || this.state === 'gepauzeerd') return;
+    let ended = false;
+    const next = () => {
+      if (ended || my !== this.token || this.state !== 'spreekt') return;
+      ended = true;
+      this.clearWatchdog();
       const gap = this.once.gapMs;
       if (gap && i + 1 < this.sentences.length) setTimeout(() => { if (my === this.token && this.state === 'spreekt') this.playFrom(i + 1); }, gap);
       else this.playFrom(i + 1);
     };
-    u.onerror = () => {
-      if (my !== this.token) return;
+    u.onend = next;
+    u.onerror = (e?: Event) => {
+      if (my !== this.token || ended) return;
+      const code = (e as SpeechSynthesisErrorEvent | undefined)?.error;
+      // 'interrupted'/'canceled' komen van onze eigen stop of pauze.
+      if (code === 'interrupted' || code === 'canceled') return;
+      // Stem niet beschikbaar (bv. online stem zonder internet): één keer opnieuw met de standaardstem.
+      if (!retry) { ended = true; this.playFrom(i, true); return; }
+      ended = true;
+      this.clearWatchdog();
       this.state = 'stil';
       this.emit();
     };
+    this.current = u;
     this.state = 'spreekt';
     this.emit();
+    // Chrome blijft soms in een 'gepauzeerde' toestand hangen; dan zwijgt speak().
+    if (synth.paused) synth.resume?.();
     synth.speak(u);
+    // Waakhond: komt 'end' niet (bekende fout in Chrome en sommige Android-
+    // engines), dan gaan we zelf verder zodra de stem stil is, of na een ruime tijd.
+    const started = Date.now();
+    const maxMs = 8000 + (text.length * 150) / Math.max(0.5, u.rate);
+    this.watchdog = setInterval(() => {
+      if (my !== this.token || ended) { this.clearWatchdog(); return; }
+      const silent = typeof synth.speaking === 'boolean' && !synth.speaking && !synth.pending;
+      if ((silent && Date.now() - started > 1500) || Date.now() - started > maxMs) next();
+    }, 1000);
   }
-  /** Pauzeert na de huidige zin (Android ondersteunt pause() niet betrouwbaar). */
+  /**
+   * Pauzeren = stoppen en onthouden waar we waren; 'Verder' begint opnieuw bij
+   * het huidige (korte) stuk. Bewust niet speechSynthesis.pause(): dat werkt op
+   * Android vaak niet, en in Chrome op een computer hangt het soms na ±15 s.
+   */
   pause() {
     if (this.state !== 'spreekt') return;
     this.state = 'gepauzeerd';
     this.token++;
+    this.clearWatchdog();
     window.speechSynthesis.cancel();
     this.emit();
   }
@@ -269,6 +429,7 @@ class Speaker {
   stop() {
     if (!this.supported) return;
     this.token++;
+    this.clearWatchdog();
     window.speechSynthesis.cancel();
     this.state = 'stil';
     this.emit();

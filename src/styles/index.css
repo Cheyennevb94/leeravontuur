@@ -294,6 +294,35 @@ h3 { font-family: 'Baloo 2', var(--font-sans); font-weight: 600; }
 @media print { .inst-banner { display: none; } }
 
 /* 7.0 fase 5: 3D-eiland */
-.adv-3d { position: relative; width: 100%; height: clamp(16rem, 52vw, 26rem); border-radius: 1rem; overflow: hidden; background: var(--w-sky, #e3f0fb); }
+.adv-3d-wrap { display: grid; gap: .5rem; padding: 0 .5rem; }
+.adv-3d { position: relative; width: 100%; height: clamp(22rem, 82vw, 36rem); border-radius: 1.2rem; overflow: hidden; background: var(--w-sky, #e3f0fb); isolation: isolate; }
 .adv-3d canvas { display: block; width: 100% !important; height: 100% !important; cursor: grab; }
 .adv-3d canvas:active { cursor: grabbing; }
+/* 7.0 fase 8: weeklabels boven de leerlocaties (vaste maat 92×34, zie camera.ts) */
+.adv-3d-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.adv-3d-label { position: absolute; left: 0; top: 0; width: 92px; height: 34px; display: flex; align-items: center; justify-content: center; gap: .3rem; border-radius: 99px; background: #fff; color: #1d2430; font-weight: 800; font-size: 15px; line-height: 1; white-space: nowrap; box-shadow: 0 3px 0 rgba(0,0,0,.18), 0 0 0 2px color-mix(in srgb, var(--w-accent) 55%, transparent); pointer-events: auto; cursor: pointer; user-select: none; will-change: transform; transform: translate(-200px, -200px); }
+.adv-3d-label::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; z-index: -1; }
+.adv-3d-label-ico { font-size: 13px; }
+.adv-3d-label[data-state='now'] { background: var(--w-accent); color: #fff; }
+.adv-3d-label[data-state='done'] { background: #ffe27a; }
+.adv-3d-label[data-selected='true'] { outline: 3px solid #1d2430; outline-offset: 1px; }
+.adv-3d-label.is-finale { width: 112px; background: #fff4d0; }
+.adv-3d-label.is-finale[data-open='true'] { background: #ffd34d; }
+.adv-3d-tools { position: absolute; left: .5rem; right: .5rem; top: .5rem; display: flex; gap: .4rem; pointer-events: none; }
+.adv-3d-btn { pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 48px; min-height: 48px; padding: 0 .7rem; border-radius: 99px; background: color-mix(in srgb, #fff 92%, transparent); color: #1d2430; font-weight: 800; font-size: .9rem; border: 2px solid color-mix(in srgb, #1d2430 15%, transparent); box-shadow: 0 2px 0 rgba(0,0,0,.12); cursor: pointer; }
+.adv-3d-btn[aria-pressed='true'] { background: var(--w-accent); color: #fff; }
+.adv-3d-btn:focus-visible, .adv-nav:focus-visible { outline: 3px solid #1d2430; outline-offset: 2px; }
+@media (max-width: 400px) { .adv-3d-sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+.adv-3d-loading { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); padding: .4rem .9rem; border-radius: 99px; background: #fff; color: #1d2430; font-weight: 700; }
+.adv-3d-mission { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-height: 4.5rem; padding: .6rem .9rem; border-radius: 1rem; background: color-mix(in srgb, #fff 92%, transparent); color: #1d2430; }
+.adv-3d-mission-kind { font-weight: 800; }
+.adv-3d-mission-kind::before { display: inline-block; margin-right: .35rem; }
+.adv-3d-mission-kind[data-kind='les']::before { content: '📘'; }
+.adv-3d-mission-kind[data-kind='herhaling']::before { content: '🔁'; }
+.adv-3d-mission-kind[data-kind='bonus']::before { content: '🎁'; }
+.adv-3d-mission-kind[data-kind='finale']::before { content: '🏆'; }
+.adv-nav { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; padding: 0 .3rem; border-radius: 99px; background: color-mix(in srgb, #fff 85%, transparent); color: #1d2430; border: 2px solid color-mix(in srgb, var(--w-accent) 40%, transparent); cursor: pointer; }
+.adv-nav-emoji { font-size: 1.1rem; }
+.adv-nav-spacer { flex: 0 0 48px; }
+@media (max-width: 360px) { .adv-nav-emoji { display: none; } }
+:root[data-high-contrast='true'] .adv-3d-label { box-shadow: 0 0 0 2px #000; }

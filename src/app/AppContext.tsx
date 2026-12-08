@@ -120,6 +120,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Zoals useApp, maar geeft null buiten de AppProvider (bv. in losse componenttests). */
+export function useAppOptional(): Ctx | null {
+  return useContext(AppCtx);
+}
+
 export function useApp() {
   const c = useContext(AppCtx);
   if (!c) throw new Error('useApp buiten AppProvider');

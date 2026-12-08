@@ -1,6 +1,9 @@
 // Budget en kostenoverzicht voor het AI-beheerpaneel (pure functies, getest).
 export type AiMode = 'zuinig' | 'gebalanceerd' | 'extra';
-export const BUDGET_PRESETS = [0, 5, 10, 15, 20] as const;
+/** Maximum per gezin per maand (beslissing eigenaar 8/12/2026; server: app_limits). */
+export const MAX_BUDGET_EUR = 2;
+/** Standaard € 0: geen betaalde AI tot de ouder zelf een bedrag kiest. */
+export const BUDGET_PRESETS = [0, 0.5, 1, 1.5, 2] as const;
 export const AI_MODE_INFO: Record<AiMode, { label: string; uitleg: string; perVraag: string }> = {
   zuinig: { label: 'Zuinig', uitleg: 'Altijd het goedkope model (Claude Haiku 5.5). Goed voor uitleg, spelling en eenvoudige vragen. Handschrift en Arabisch lezen zijn minder nauwkeurig.', perVraag: 'ongeveer € 0,001 per vraag' },
   gebalanceerd: { label: 'Gebalanceerd (aanbevolen)', uitleg: 'Meestal het goedkope model. Het sterke model (Claude Opus 5.5) enkel voor foto\'s, handschrift, Arabisch lezen of als je kind na 3 pogingen nog vastzit.', perVraag: 'meestal € 0,001, soms € 0,02–0,05' },

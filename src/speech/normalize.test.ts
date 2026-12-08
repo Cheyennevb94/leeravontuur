@@ -17,18 +17,20 @@ describe('getallen in woorden', () => {
   });
   it('breuken', () => {
     expect(fractionWords(1, 2)).toBe('een half');
-    expect(fractionWords(3, 4)).toBe('3 vierde');
+    expect(fractionWords(3, 4)).toBe('drie vierde');
     expect(fractionWords(1, 3)).toBe('één derde');
-    expect(fractionWords(5, 8)).toBe('5 achtste');
+    expect(fractionWords(5, 8)).toBe('vijf achtste');
+    expect(fractionWords(3, 2)).toBe('drie halve');
+    expect(fractionWords(25, 100)).toBe('25 honderdste'); // grote tellers blijven cijfers
   });
 });
 
 describe('spraaknormalisatie (Vlaams)', () => {
   it('rekentekens', () => {
-    expect(n('3 × 4')).toBe('3 maal 4');
-    expect(n('3 x 4 = 12')).toBe('3 maal 4 is 12');
-    expect(n('3x4=')).toBe('3 maal 4 is');
-    expect(n('5 * 3')).toBe('5 maal 3');
+    expect(n('3 × 4')).toBe('3 keer 4');
+    expect(n('3 x 4 = 12')).toBe('3 keer 4 is 12');
+    expect(n('3x4=')).toBe('3 keer 4 is');
+    expect(n('5 * 3')).toBe('5 keer 3');
     expect(n('12 : 3')).toBe('12 gedeeld door 3');
     expect(n('12 ÷ 4')).toBe('12 gedeeld door 4');
     expect(n('12/3 =')).toBe('12 gedeeld door 3 is');
@@ -41,7 +43,14 @@ describe('spraaknormalisatie (Vlaams)', () => {
   it('open plekken worden "hoeveel"', () => {
     expect(n('8 + 5 = ?')).toBe('8 plus 5 is hoeveel?');
     expect(n('8 + ___ = 13')).toBe('8 plus hoeveel is 13');
-    expect(n('6 x … = 24')).toBe('6 maal hoeveel is 24');
+    expect(n('6 x … = 24')).toBe('6 keer hoeveel is 24');
+  });
+  it('maaltafels klinken zoals kinderen ze opzeggen', () => {
+    expect(n('3 x 4')).toBe('3 keer 4');
+    expect(n('7 × 8 = 56')).toBe('7 keer 8 is 56');
+    expect(n('1 x 5 = 5, 2 x 5 = 10, 3 x 5 = 15')).toBe('1 keer 5 is 5, 2 keer 5 is 10, 3 keer 5 is 15');
+    expect(n('… × 6 = 42')).toBe('hoeveel keer 6 is 42');
+    expect(n('Oefen 3x per week.')).toBe('Oefen 3 keer per week.');
   });
   it('geld', () => {
     expect(n('€ 2,50')).toBe('2 euro 50');
@@ -51,10 +60,15 @@ describe('spraaknormalisatie (Vlaams)', () => {
     expect(n('3,20 euro')).toBe('3 euro 20');
     expect(n('€ 1.250,00')).toBe('1250 euro');
     expect(n('20 c')).toBe('20 cent');
+    expect(n('€2')).toBe('2 euro');
+    expect(n('2,50 €')).toBe('2 euro 50');
+    expect(n('Je betaalt € 5 en krijgt € 1,25 terug.')).toBe('Je betaalt 5 euro en krijgt 1 euro 25 terug.');
   });
   it('breuken', () => {
     expect(n('1/2 van de taart')).toBe('een half van de taart');
-    expect(n('3/4')).toBe('3 vierde');
+    expect(n('3/4')).toBe('drie vierde');
+    expect(n('Kleur 2/3 van de strook.')).toBe('Kleur twee derde van de strook.');
+    expect(n('1/4 van 12 = ?')).toBe('één vierde van 12 is hoeveel?');
     expect(n('½ + ¼')).toBe('een half plus één vierde');
     expect(n('2 1/2 liter')).toBe('2 en een half liter');
   });
@@ -69,6 +83,8 @@ describe('spraaknormalisatie (Vlaams)', () => {
     expect(n('om 14u30')).toBe('om 14 uur 30');
     expect(n('om 9u')).toBe('om 9 uur');
     expect(n('om 15:00')).toBe('om 15 uur');
+    expect(n('Het is 7:45.')).toBe('Het is 7 uur 45.');
+    expect(n('van 8.30 u tot 15.20 u')).toBe('van 8 uur 30 tot 15 uur 20');
   });
   it('maateenheden en procent', () => {
     expect(n('5 cm')).toBe('5 centimeter');
@@ -81,7 +97,7 @@ describe('spraaknormalisatie (Vlaams)', () => {
     expect(n('25%')).toBe('25 procent');
   });
   it('haakjes rond een berekening', () => {
-    expect(n('(3 + 4) × 2')).toBe('haakje openen 3 plus 4 haakje sluiten maal 2');
+    expect(n('(3 + 4) × 2')).toBe('haakje openen 3 plus 4 haakje sluiten keer 2');
     expect(n('Lees (stil) de tekst.')).toBe('Lees (stil) de tekst.');
   });
   it('datums', () => {

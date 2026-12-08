@@ -1,10 +1,9 @@
-// Ouderdelen voor 4.0: huiswerkoverzicht, woordenlijsten, toetsen, AI & privacy
-// en koppelen met de gsm. Gedeeld tussen de tablet (ouderdashboard) en de gsm.
-import { QrCode } from '../InstallCenter';
+// Ouderdelen voor 4.0: huiswerkoverzicht, woordenlijsten, toetsen en AI & privacy.
+// Gedeeld tussen de tablet (ouderdashboard) en de gsm. Koppelen en apparaten:
+// src/screens/family/FamilyDevices.tsx (tab "Gezin & apparaten").
 import { PREP_TOPICS } from '../../homework/testPrep';
-import { DevicesPanel, inRecovery, ParentAuth, SetPassword, SyncPanel } from '../family/FamilyCenter';
 import { useEffect, useState } from 'react';
-import { Camera, Cloud, Link2, ShieldCheck, Trash2 } from 'lucide-react';
+import { Camera, Cloud, ShieldCheck, Trash2 } from 'lucide-react';
 import type { ChildProfile } from '../../domain/types';
 import { CATEGORIES, type SpellingCategory } from '../../spelling/spelling';
 import { childSummary, type HwSummary } from '../../homework/hwStats';
@@ -13,8 +12,8 @@ import { useHwSettings } from '../../homework/useHwSettings';
 import type { DictationResult, HwSubject, PlannedTest, WordList } from '../../homework/types';
 import { DictationCheck } from './Dictation';
 import { isOpen } from '../../dictation/judge';
-import { cloudConfigured, cloudStatus, cloudUsageRows, ownerBudgetCap, createPairingCode, deleteCloudAccount, familySettings, pairDevice, parentSendCode, parentVerifyCode, saveFamilySettings, signOut, type CloudStatus, type FamilyCloud } from '../../ai/cloud';
-import { syncTablet, remoteChildren } from '../../sync/sync';
+import { cloudConfigured, cloudStatus, cloudUsageRows, ownerBudgetCap, familySettings, saveFamilySettings, type CloudStatus, type FamilyCloud } from '../../ai/cloud';
+import { remoteChildren } from '../../sync/sync';
 import { AiControls, CostOverview, type AiValues } from './AiPanel';
 import { WhisperSetup } from './WhisperSetup';
 import type { UsageRow } from '../../ai/budget';
@@ -183,7 +182,7 @@ export function HomeworkAdmin({ child }: { child: ChildProfile }) {
 }
 
 /** Ouderdashboard op de tablet: tab "AI & privacy". */
-export function AiPrivacyAdmin() {
+export function AiPrivacyAdmin({ onOpenFamily }: { onOpenFamily?: () => void } = {}) {
   const { settings, save } = useHwSettings();
   const { profiles } = useApp();
   const [rows, setRows] = useState<UsageRow[]>([]);
@@ -223,100 +222,44 @@ export function AiPrivacyAdmin() {
         <WhisperSetup />
         {msg && <p role="status">{msg}</p>}
       </section>
-      <CloudLink />
+      <FamilyAiCloud onOpenFamily={onOpenFamily} />
     </div>
   );
 }
 
-/** Koppelen met de gsm van de ouder (Supabase). */
-export function CloudLink({ phone }: { phone?: boolean }) {
+/**
+ * AI-instellingen voor het hele gezin (cloud). Koppelen, apparaten en
+ * synchronisatie staan sinds de audit van 8/12 in de tab "Gezin & apparaten"
+ * (src/screens/family/FamilyDevices.tsx).
+ */
+export function FamilyAiCloud({ onOpenFamily }: { onOpenFamily?: () => void }) {
   const [st, setSt] = useState<CloudStatus | null>(null);
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
-  // 7.0: koppelcode uit een gescande QR-code (?koppel=12345678) staat al klaar.
-  const [pairCode, setPairCode] = useState(() => { try { return sessionStorage.getItem('lv-koppelcode') ?? ''; } catch { return ''; } });
-  const fromQr = (() => { try { return !!sessionStorage.getItem('lv-koppelcode'); } catch { return false; } })();
-  const [msg, setMsg] = useState('');
-  const [fam, setFam] = useState<Awaited<ReturnType<typeof familySettings>>>(null);
+  const [fam, setFam] = useState<FamilyCloud | null>(null);
   const refresh = async () => {
     const s = await cloudStatus();
     setSt(s);
     if (s.role === 'ouder') setFam(await familySettings());
   };
   useEffect(() => { refresh(); }, []);
-  const run = (f: () => Promise<unknown>) => async () => { setMsg(''); try { await f(); await refresh(); } catch (e) { setMsg((e as Error).message); } };
-
   if (!cloudConfigured()) return (
     <section className="card grid gap-2">
-      <h2 className="display flex items-center gap-2 text-2xl"><Cloud aria-hidden /> Koppelen met de gsm</h2>
+      <h2 className="display flex items-center gap-2 text-2xl"><Cloud aria-hidden /> Gezin en cloud</h2>
       <p>Deze versie draait zonder cloud: alles blijft op dit toestel. Koppelen met de gsm en de online AI-coach worden actief zodra de app gebouwd is met een eigen Supabase-project (zie de handleiding).</p>
     </section>
   );
   if (!st) return <p>Even laden…</p>;
   return (
     <section className="card grid gap-3">
-      <h2 className="display flex items-center gap-2 text-2xl"><Cloud aria-hidden /> {phone ? 'Gezin' : 'Koppelen met de gsm'}</h2>
-      {!st.signedIn && !phone && (
-        <>
-          <p>Maak op je gsm een gezin aan (Leeravontuur openen → “Ouder op gsm”). Daar krijg je een koppelcode van 8 cijfers. Typ die cijfers hier.</p>
-          {fromQr && pairCode && <p className="rounded-xl bg-soft p-2 font-bold" role="status">De code van de QR-code is al ingevuld. Druk op “Koppel deze tablet”.</p>}
-          <div className="flex flex-wrap gap-2"><input className={`${field} text-2xl tracking-widest`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCorrect="off" spellCheck={false} value={pairCode} onChange={(e) => setPairCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="12345678" aria-label="Koppelcode (8 cijfers)" /><button className="btn" onClick={run(() => pairDevice(pairCode, 'Tablet'))}><Link2 aria-hidden /> Koppel deze tablet</button></div>
-        </>
+      <h2 className="display flex items-center gap-2 text-2xl"><Cloud aria-hidden /> AI voor het hele gezin</h2>
+      {st.role === 'ouder' && fam ? <FamilyCloudSettings fam={fam} onSaved={refresh} /> : (
+        <p>{st.role === 'toestel' ? 'Deze tablet is gekoppeld aan je gezin: de AI-instellingen beheer je als ouder op je gsm (Ouder op gsm).' : 'Nog niet gekoppeld. Koppelen, apparaten en synchronisatie vind je in het tabblad “Gezin & apparaten”.'}</p>
       )}
-      {!st.signedIn && phone && (
-        <ParentAuth onDone={refresh} fallback={<>
-          <p className="text-sm">Je krijgt een e-mail met een aanmeldlink. Open die op dit toestel.</p>
-          <input type="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jij@voorbeeld.be" aria-label="E-mailadres" autoComplete="email" />
-          {!sent ? <button className="btn" onClick={run(async () => { await parentSendCode(email); setSent(true); })}>Stuur mij een aanmeldlink</button> : (
-            <div className="grid gap-2">
-              <p className="rounded-xl bg-soft p-2" role="status">Kijk in je mailbox (ook bij spam). Open de link <b>op deze gsm</b>. Je komt dan vanzelf hier terug, aangemeld.</p>
-              <details><summary className="text-sm">Staat er een code van 6 cijfers in de e-mail?</summary>
-                <div className="mt-2 flex flex-wrap gap-2"><input className={field} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" aria-label="Code uit de e-mail" /><button className="btn" onClick={run(() => parentVerifyCode(email, code))}>Aanmelden</button></div>
-              </details>
-            </div>
-          )}
-        </>} />
-      )}
-      {st.signedIn && st.role === 'toestel' && (
-        <>
-          <p>Deze tablet is gekoppeld aan je gezin. Woordenlijsten, toetsen en een samenvatting worden gedeeld. Foto's, gesprekken en stem nooit.</p>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn" onClick={run(async () => { const r = await syncTablet(); setMsg(r ? `Gesynchroniseerd: ${r.pushed} verstuurd, ${r.pulled} ontvangen.` : 'Niet gekoppeld.'); })}>Nu synchroniseren</button>
-            <button className="btn btn-ghost" onClick={run(async () => { await signOut(); const { getHwSettings, saveHwSettings } = await import('../../homework/hwRepo'); await saveHwSettings({ ...(await getHwSettings()), cloudManaged: false }); })}>Ontkoppelen</button>
-          </div>
-          <SyncPanel role="toestel" />
-        </>
-      )}
-      {st.signedIn && st.role === 'ouder' && (
-        <>
-          <p>Aangemeld als ouder.</p>
-          {inRecovery() ? <SetPassword title="Kies je nieuwe wachtwoord" onDone={refresh} /> : <details><summary className="cursor-pointer font-bold">Wachtwoord instellen of wijzigen</summary><div className="mt-2"><SetPassword /></div></details>}
-          <SyncPanel role="ouder" />
-          <DevicesPanel />
-          <button className="btn btn-soft justify-self-start" onClick={run(async () => setPairCode(await createPairingCode()))}>Koppelcode voor de tablet maken</button>
-          {pairCode && <p className="text-4xl font-bold tracking-widest" aria-live="polite" data-testid="koppelcode">{pairCode.length === 8 ? `${pairCode.slice(0, 4)} ${pairCode.slice(4)}` : pairCode}</p>}
-          {pairCode && <p className="text-sm">Geldig voor 10 minuten, één keer bruikbaar.</p>}
-          {pairCode.length === 8 && (
-            <div className="grid justify-items-start gap-1">
-              <QrCode text={`${location.origin}/?koppel=${pairCode}`} label="QR-code om de tablet te koppelen" />
-              <p className="text-sm">Of scan deze QR-code met de camera van de tablet. Daarna opent de ouder op de tablet Voor ouders (pincode): de code staat dan al ingevuld.</p>
-            </div>
-          )}
-          {fam && <FamilyCloudSettings fam={fam} onSaved={refresh} />}
-          <div className="flex flex-wrap gap-2">
-            <button className="btn btn-ghost" onClick={run(signOut)}>Afmelden</button>
-            <button className="btn btn-ghost text-red-700" onClick={run(async () => { if (window.confirm?.('Alles van je gezin in de cloud wissen? Dit kan niet ongedaan gemaakt worden.') !== false) await deleteCloudAccount(); })}><Trash2 aria-hidden /> Gezin in de cloud wissen</button>
-          </div>
-        </>
-      )}
-      {st.signedIn && !st.role && <p>Aangemeld, maar nog niet aan een gezin gekoppeld.</p>}
-      {msg && <p role="status">{msg}</p>}
+      {onOpenFamily && <button className="btn btn-soft justify-self-start" onClick={onOpenFamily}>Naar Gezin & apparaten</button>}
     </section>
   );
 }
 
-function FamilyCloudSettings({ fam, onSaved }: { fam: FamilyCloud; onSaved: () => void }) {
+export function FamilyCloudSettings({ fam, onSaved }: { fam: FamilyCloud; onSaved: () => void }) {
   const [f, setF] = useState(fam);
   const [msg, setMsg] = useState('');
   const [rows, setRows] = useState<UsageRow[]>([]);

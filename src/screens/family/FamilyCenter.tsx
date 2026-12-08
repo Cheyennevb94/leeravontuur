@@ -1,10 +1,11 @@
 // 7.0: ouderaccount (wachtwoord, e-mailbevestiging, wachtwoord vergeten),
 // toestellen beheren en synchronisatie van voortgang tussen toestellen.
 import { useEffect, useState } from 'react';
-import { Cloud, CloudOff, KeyRound, Laptop, RefreshCw, Smartphone, Tablet, Trash2 } from 'lucide-react';
-import { listDevices, parentForgotPassword, parentSetPassword, parentSignIn, parentSignUp, PASSWORD_MIN, renameDevice, unlinkDevice, type DeviceRow } from '../../ai/cloud';
+import { Cloud, CloudOff, KeyRound, Laptop, Link2, RefreshCw, Smartphone, Tablet, Trash2 } from 'lucide-react';
+import { auditSchemaReady, createPairingCode, deleteCloudReports, listDevices, pairDevice, parentForgotPassword, parentSetPassword, parentSignIn, parentSignUp, PASSWORD_MIN, renameDevice, unlinkDevice, type DeviceRow } from '../../ai/cloud';
 import { getHwSettings, saveHwSettings } from '../../homework/hwRepo';
 import { readSyncState, syncNow, type SyncState } from '../../sync/sync';
+import { QrCode } from '../InstallCenter';
 
 const field = 'rounded-xl border-2 p-3 text-lg';
 
@@ -134,10 +135,14 @@ export function syncLabel(st: SyncState): string {
     case 'ok': return `Bewaard in de cloud (${fmt(st.at)})`;
     case 'bezig': return 'Bezig met synchroniseren…';
     case 'offline': return 'Geen internet: alles blijft op dit toestel bewaard en gaat later mee.';
-    case 'fout': return `Synchroniseren lukte nu niet. Je voortgang blijft veilig op dit toestel. (${st.message})`;
+    case 'fout': return `Synchroniseren lukte nu niet. ${st.message}${/veilig/.test(st.message) ? '' : ' Je voortgang blijft veilig op dit toestel.'}`;
     default: return 'Enkel op dit toestel bewaard.';
   }
 }
+
+/** Laatste geslaagde synchronisatie op dit toestel. */
+export const lastSyncAt = () => { try { return localStorage.getItem('leeravontuur-last-sync'); } catch { return null; } };
+export { fmt as formatSyncTime };
 
 /** Kleine statusregel, bv. onderaan het kinderscherm. */
 export function SyncBadge() {
@@ -146,28 +151,98 @@ export function SyncBadge() {
   return <p className="flex items-center gap-2 text-sm" role="status">{st.kind === 'ok' || st.kind === 'bezig' ? <Cloud aria-hidden size={16} /> : <CloudOff aria-hidden size={16} />} {syncLabel(st)}</p>;
 }
 
-/** Volledige synchronisatie aan/uit op dit toestel, nu synchroniseren, verder leren. */
+/** Volledige synchronisatie aan/uit op dit toestel, nu synchroniseren, schoolrapporten (apart, standaard uit). */
 export function SyncPanel({ role }: { role: 'ouder' | 'toestel' }) {
   const st = useSyncState();
   const [on, setOn] = useState<boolean | null>(null);
+  const [reports, setReports] = useState(false);
+  const [ready, setReady] = useState<boolean | null>(null);
   const [msg, setMsg] = useState('');
-  useEffect(() => { getHwSettings().then((s) => setOn(!!s.fullSync)); }, []);
+  useEffect(() => {
+    getHwSettings().then((s) => { setOn(!!s.fullSync); setReports(!!s.syncReports); });
+    auditSchemaReady().then(setReady).catch(() => setReady(false));
+  }, []);
+  const report = (r: Awaited<ReturnType<typeof syncNow>>) => setMsg(r ? `Klaar: ${r.pushed} verstuurd, ${r.pulled} ontvangen.` : '');
   async function toggle(v: boolean) {
     await saveHwSettings({ ...(await getHwSettings()), fullSync: v });
     setOn(v);
-    if (v) { const r = await syncNow(true); setMsg(r ? `Klaar: ${r.pushed} verstuurd, ${r.pulled} ontvangen.` : ''); }
+    if (v) report(await syncNow(true));
   }
+  async function toggleReports(v: boolean) {
+    if (v && window.confirm?.('Schoolrapporten zijn gevoelige gegevens. Ze gaan dan naar jullie afgeschermde gezinsruimte (Supabase, Frankfurt), zonder godsdienst/zedenleer en zonder de opmerking van de leerkracht. Aanzetten?') === false) return;
+    await saveHwSettings({ ...(await getHwSettings()), syncReports: v });
+    setReports(v);
+    if (v) { report(await syncNow(true)); return; }
+    if (role === 'ouder' && window.confirm?.('Ook de rapporten die al in de cloud staan wissen? (Op de toestellen zelf blijven ze staan.)') !== false) {
+      try { const n = await deleteCloudReports(); setMsg(`${n} rapport(en) uit de cloud gewist. Zet dit ook uit op je andere toestellen.`); } catch (e) { setMsg((e as Error).message); }
+    } else setMsg('Uit op dit toestel. Rapporten die al in de cloud staan, wis je als ouder op de gsm.');
+  }
+  const last = st.kind === 'ok' ? st.at : lastSyncAt();
   return (
     <section className="grid gap-2" aria-labelledby="sync-title">
       <h3 id="sync-title" className="text-xl font-bold">Voortgang op al je toestellen</h3>
       <label className="flex items-start gap-3">
         <input type="checkbox" className="mt-1 size-6" checked={!!on} disabled={on === null} onChange={(e) => toggle(e.target.checked)} />
-        <span><b>Voortgang synchroniseren op dit toestel.</b> Lessen, resultaten, XP, munten, badges, kledingkast, herhaling, spelling, dictees en instellingen van je kinderen gaan via een beveiligde verbinding naar jullie eigen afgeschermde gezinsruimte (Supabase, Frankfurt) en komen terug op elk gekoppeld toestel. Ook Arabisch-voortgang en die instelling gaan mee als ze aanstaan. Foto's, stemopnames, gesprekken, schoolrapporten en het levensbeschouwelijk vak nooit. Er wordt nooit iets gewist: de nieuwste versie wint en dubbele beloningen zijn onmogelijk.</span>
+        <span><b>Voortgang synchroniseren op dit toestel.</b> Lessen, resultaten, XP, munten, badges, avatar en kledingkast, herhaling, spelling, dictees, leesbeurten en instellingen van je kinderen gaan via een beveiligde verbinding naar jullie eigen afgeschermde gezinsruimte (Supabase, Frankfurt) en komen terug op elk gekoppeld toestel.{ready ? ' Ook huiswerk (enkel de tekst), beloningsaanvragen en je beloningenlijst.' : ''} Ook Arabisch-voortgang en die instelling gaan mee als ze aanstaan. Foto's, stemopnames, gesprekken, de pincode en het levensbeschouwelijk vak nooit. Er wordt nooit iets gewist: de nieuwste versie wint en dubbele beloningen zijn onmogelijk.</span>
       </label>
+      {ready === false && <p className="rounded-xl bg-soft p-2 text-sm">Huiswerk, beloningen, schoolrapporten en de apparatenlijst synchroniseren pas na de update van de database. Basisvoortgang (lessen, XP, munten, avatar) werkt nu al.</p>}
+      {ready && (
+        <label className="flex items-start gap-3">
+          <input type="checkbox" className="mt-1 size-6" checked={reports} disabled={!on} onChange={(e) => toggleReports(e.target.checked)} />
+          <span><b>Ook schoolrapporten synchroniseren</b> (standaard uit). Enkel de nagekeken punten en beoordelingen per vak, zodat je ze op je gsm ziet. Godsdienst/zedenleer, de opmerking van de leerkracht en de herkende tekst blijven altijd op het toestel. Foto's van rapporten worden nooit bewaard. Zet je dit uit, dan kan je de rapporten in de cloud wissen.</span>
+        </label>
+      )}
       {role === 'ouder' && <p className="text-sm">Op een nieuwe gsm, iPhone of pc: meld je aan, zet dit aan en de kinderprofielen verschijnen vanzelf. Een kind heeft geen eigen account nodig.</p>}
       <p className="text-sm" role="status">{syncLabel(st)}</p>
-      <button type="button" className="btn btn-soft justify-self-start" disabled={!on || st.kind === 'bezig'} onClick={async () => { const r = await syncNow(true); setMsg(r ? `Klaar: ${r.pushed} verstuurd, ${r.pulled} ontvangen.` : ''); }}><RefreshCw aria-hidden /> Nu synchroniseren</button>
+      <p className="text-sm">Laatste synchronisatie op dit toestel: <b>{fmt(last)}</b></p>
+      <button type="button" className="btn btn-soft justify-self-start" disabled={!on || st.kind === 'bezig'} onClick={async () => report(await syncNow(true))}><RefreshCw aria-hidden /> Nu synchroniseren</button>
       {msg && <p role="status" className="rounded-xl bg-soft p-2">{msg}</p>}
     </section>
+  );
+}
+
+/** Tablet/pc van het kind: koppelcode (8 cijfers) van de ouder-gsm ingeven. Ook na het scannen van de QR-code. */
+export function PairDeviceForm({ onDone }: { onDone: () => void }) {
+  const [pairCode, setPairCode] = useState(() => { try { return sessionStorage.getItem('lv-koppelcode') ?? ''; } catch { return ''; } });
+  const fromQr = (() => { try { return !!sessionStorage.getItem('lv-koppelcode'); } catch { return false; } })();
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function pair() {
+    setMsg('');
+    if (!/^\d{8}$/.test(pairCode)) return setMsg('Typ de 8 cijfers van de koppelcode.');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return setMsg('Geen internet. Maak verbinding met wifi en probeer opnieuw.');
+    setBusy(true);
+    try { await pairDevice(pairCode, 'Tablet'); onDone(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="grid gap-2">
+      <p>Maak op je gsm een gezin aan (Leeravontuur openen → “Ouder op gsm”). Daar krijg je een koppelcode van 8 cijfers en een QR-code. Typ de cijfers hier, of scan de QR-code met de camera van dit toestel.</p>
+      {fromQr && pairCode && <p className="rounded-xl bg-soft p-2 font-bold" role="status">De code van de QR-code is al ingevuld. Druk op “Koppel deze tablet”.</p>}
+      <div className="flex flex-wrap gap-2">
+        <input className={`${field} text-2xl tracking-widest`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCorrect="off" spellCheck={false} value={pairCode} onChange={(e) => setPairCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="12345678" aria-label="Koppelcode (8 cijfers)" />
+        <button className="btn" disabled={busy} onClick={pair}><Link2 aria-hidden /> {busy ? 'Even geduld…' : 'Koppel deze tablet'}</button>
+      </div>
+      {msg && <p role="alert" className="rounded-xl bg-soft p-2">{msg}</p>}
+    </div>
+  );
+}
+
+/** Ouder: tijdelijke koppelcode (10 minuten, één keer) + QR-code voor een nieuw toestel. */
+export function PairingCodeMaker() {
+  const [code, setCode] = useState('');
+  const [msg, setMsg] = useState('');
+  return (
+    <div className="grid gap-2">
+      <button className="btn btn-soft justify-self-start" onClick={async () => { setMsg(''); try { setCode(await createPairingCode()); } catch (e) { setMsg((e as Error).message); } }}>Koppelcode voor de tablet maken</button>
+      {code && <p className="text-4xl font-bold tracking-widest" aria-live="polite" data-testid="koppelcode">{code.length === 8 ? `${code.slice(0, 4)} ${code.slice(4)}` : code}</p>}
+      {code && <p className="text-sm">Geldig voor 10 minuten, één keer bruikbaar. Na 5 foute pogingen wacht het toestel 10 minuten.</p>}
+      {code.length === 8 && (
+        <div className="grid justify-items-start gap-1">
+          <QrCode text={`${location.origin}/?koppel=${code}`} label="QR-code om de tablet te koppelen" />
+          <p className="text-sm">Of scan deze QR-code met de camera van de tablet. Daarna opent een ouder op de tablet “Voor ouders” (pincode): de code staat dan al ingevuld.</p>
+        </div>
+      )}
+      {msg && <p role="alert">{msg}</p>}
+    </div>
   );
 }

@@ -1368,3 +1368,9 @@ Beide delen zijn nu compleet.
 Bewaar de volledige specificatie, controleer de huidige projectstatus en begin met fase 0. Werk daarna zelfstandig en gefaseerd verder binnen de gegeven toestemmingen.
 
 Geef mij uiteindelijk een duidelijk Nederlandstalig eindrapport met uitgevoerde werkzaamheden, gebruikte skills, testresultaten, mogelijke kosten, resterende beperkingen en noodzakelijke handmatige stappen.
+
+---
+
+# Deel 3 — Verbeterfase na onafhankelijke audit (ontvangen 8 december 2026, 17:25)
+
+Letterlijke tekst: zie AUDIT_FASE_8DEC.md (bericht van de eigenaar). Twee referentiebeelden (avatarstudio, kledingkast, winterkasteel-eiland, huisdieren) dienen enkel als stijlinspiratie; alle graphics zijn origineel.

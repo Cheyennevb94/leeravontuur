@@ -95,7 +95,7 @@ describe('stemkeuze (rangschikking)', () => {
     expect(sanitizePrefs(null).rate).toBe(0.85);
   });
   it('Nederlandse tekst wordt genormaliseerd, Arabisch en Frans niet', () => {
-    expect(spokenText('3 × 4 = ?', 'nl-BE')).toBe('3 maal 4 is hoeveel?');
+    expect(spokenText('3 × 4 = ?', 'nl-BE')).toBe('3 keer 4 is hoeveel?');
     expect(spokenText('3 × 4', 'fr-BE')).toBe('3 × 4');
     expect(spokenText('بَاب 3 + 4', 'nl-BE')).toBe('بَاب 3 + 4');
   });

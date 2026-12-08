@@ -30,8 +30,12 @@ export interface ChildProfile {
   name: string; // voornaam of bijnaam
   age: number;
   grade: Grade;
-  /** accessories: ids uit ACCESSORY_ART (v2). parts: SVG-avatar (v2). */
-  avatar: { kind: AvatarKind; emoji: string; accessories: string[]; parts?: { skin: number; hair: number; hairColor: number; shirt: number; eyes: number } };
+  /**
+   * accessories: ids uit ACCESSORY_ART (v2). parts: SVG-avatar (v2).
+   * look (v5, 8.0): volledig uiterlijk (3D/2D-avatar, kleren, kostuum, huisdier), zie domain/avatar.ts.
+   * De oude velden blijven staan; look is de bron zodra die bestaat. Geen look = emoji-avatar.
+   */
+  avatar: { kind: AvatarKind; emoji: string; accessories: string[]; parts?: { skin: number; hair: number; hairColor: number; shirt: number; eyes: number }; look?: import('./avatar').AvatarLook };
   practiceMode: PracticeMode;
   favoriteColors: string[];
   favoriteThemes: ThemeId[];

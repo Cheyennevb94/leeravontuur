@@ -2,10 +2,11 @@
 // voor met een Nederlandse stem (dat leert een verkeerde uitspraak aan).
 import { useEffect, useState } from 'react';
 import { speak } from '../../components/ui';
+import { availableVoices, loadVoices } from '../../speech/tts';
 
 export function hasVoice(langPrefix: string): boolean {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
-  return window.speechSynthesis.getVoices().some((v) => v.lang.toLowerCase().startsWith(langPrefix.toLowerCase()));
+  // Zelfde taalherkenning als de Stemstudio (fr_BE, FR-be … tellen mee).
+  return availableVoices(langPrefix).length > 0;
 }
 
 /** Leest Franse tekst voor met fr-BE (of een andere Franse stem). Geeft false als dat niet kan. */
@@ -20,9 +21,11 @@ export function useFrenchVoice(): boolean {
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const s = window.speechSynthesis;
-    const on = () => setOk(hasVoice('fr'));
+    let alive = true;
+    const on = () => { if (alive) setOk(hasVoice('fr')); };
     s.addEventListener?.('voiceschanged', on);
-    return () => s.removeEventListener?.('voiceschanged', on);
+    loadVoices(5000).then(on); // Android meldt 'voiceschanged' niet altijd
+    return () => { alive = false; s.removeEventListener?.('voiceschanged', on); };
   }, []);
   return ok;
 }

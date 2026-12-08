@@ -7,6 +7,8 @@
 //   nooit automatisch als afgewerkt getoond.
 // - Vakantieweken: oefenen mag, hoeft niet. Geen straf, geen verlies.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import type * as THREE from 'three';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { initialMapMode, MAP_MODE_KEY, supports3D, type MapMode, type StoneInfo } from './map3d/layout';
 
 // Three.js laadt pas als de 3D-kaart echt getoond wordt.
@@ -28,9 +30,14 @@ export interface AdventureMapProps {
   schoolDays?: Period[];
   /** Testbaar: datum van vandaag (YYYY-MM-DD). */
   today?: string;
+  /**
+   * Optioneel: persoonlijke 3D-avatar voor op het eiland, bv.
+   * `() => buildAvatarMesh(look)`. Zonder factory wandelt Lumi.
+   */
+  avatarFactory?: () => THREE.Object3D;
 }
 
-export function AdventureMap({ weeks, done, now, selected, onSelect, simple, schoolDays = [], today }: AdventureMapProps) {
+export function AdventureMap({ weeks, done, now, selected, onSelect, simple, schoolDays = [], today, avatarFactory }: AdventureMapProps) {
   const st = useMemo(() => schoolToday(today, schoolDays), [today, schoolDays]);
   const cal = useMemo(() => calendarWeeks(st.year), [st.year]);
   const nowMonth = cal[now - 1]?.month ?? st.month;
@@ -64,6 +71,17 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
     const complete = n >= w.lessons.length;
     return { week: w.week, state: complete ? 'done' : w.week === now ? 'now' : n > 0 ? 'busy' : 'todo', isNow: w.week === now, holiday: !!c.holiday };
   }), [month, now, doneKey, weeks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nextWeek = rows.find((c) => done(weeks[c.week - 1]) < weeks[c.week - 1].lessons.length)?.week ?? null;
+  const mi = SCHOOL_MONTH_ORDER.indexOf(month);
+  const prevMonth = mi > 0 ? SCHOOL_MONTH_ORDER[mi - 1] : null;
+  const nextMonth = mi < SCHOOL_MONTH_ORDER.length - 1 ? SCHOOL_MONTH_ORDER[mi + 1] : null;
+  // Buurwerelden alvast op de achtergrond laden (enkel in 3D).
+  useEffect(() => {
+    if (!show3D) return;
+    void import('./map3d/worlds').then((m) => {
+      for (const n of [prevMonth, nextMonth]) if (n !== null) m.prefetchWorld(worldForMonth(n).id);
+    }).catch(() => {});
+  }, [show3D, prevMonth, nextMonth]);
   const ROW = 6.25; // rem, vaste rijhoogte zodat het pad exact klopt
   const xOf = (i: number) => (i % 2 === 0 ? 15 : 85);
   let path = '';
@@ -102,17 +120,24 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
 
       <section className="adv-world" aria-label={`${world.name}, ${MONTHS[month]}`}>
         <header className="adv-banner">
+          {prevMonth !== null ? (
+            <button type="button" className="adv-nav" aria-label={`Wereld van ${MONTHS[prevMonth]}`} onClick={() => setMonth(prevMonth)}><ChevronLeft aria-hidden size={22} /><span className="adv-nav-emoji" aria-hidden>{worldForMonth(prevMonth).emoji}</span></button>
+          ) : <span className="adv-nav-spacer" aria-hidden />}
           <span className="adv-decor" aria-hidden>{world.decor.slice(0, 3).join(' ')}</span>
           <h3 className="display text-xl">{world.emoji} {world.name}</h3>
           <span className="adv-decor" aria-hidden>{world.decor.slice(3).join(' ')}</span>
+          {nextMonth !== null ? (
+            <button type="button" className="adv-nav" aria-label={`Wereld van ${MONTHS[nextMonth]}`} onClick={() => setMonth(nextMonth)}><span className="adv-nav-emoji" aria-hidden>{worldForMonth(nextMonth).emoji}</span><ChevronRight aria-hidden size={22} /></button>
+          ) : <span className="adv-nav-spacer" aria-hidden />}
         </header>
 
         {show3D && rows.length > 0 && (
-          <Suspense fallback={<div className="adv-3d grid place-items-center">3D-eiland laden…</div>}>
-            <Map3D world={world} stones={stones3d} selected={selected} onSelect={onSelect} reducedMotion={reducedMotion} chestOpen={chestOpen} />
+          <Suspense fallback={<div className="adv-3d-wrap"><div className="adv-3d grid place-items-center">3D-wereld laden…</div></div>}>
+            <Map3D world={world} stones={stones3d} now={now} selected={selected} onSelect={onSelect} reducedMotion={reducedMotion} chestOpen={chestOpen}
+              finale={{ text: world.finale, done: doneInMonth, total: lessonsInMonth, nextWeek }} avatarFactory={avatarFactory} />
           </Suspense>
         )}
-        {show3D && <p className="px-3 pt-2 text-sm">Draai het eiland met je vinger. Tik op een steen of op een week hieronder.</p>}
+        {show3D && <p className="px-3 pt-2 text-sm">Draai het eiland met je vinger. Tik op een week of op de eindmissie: je figuurtje wandelt erheen. Alle weken staan ook hieronder.</p>}
         <ol className={simple || show3D ? 'grid gap-2 p-3' : 'adv-trail'} style={simple || show3D ? undefined : { height: `${rows.length * ROW + 1}rem` }} aria-label={`Weken in ${MONTHS[month]}`}>
           {!simple && !show3D && rows.length > 0 && (
             <svg className="adv-path" viewBox={`0 0 100 ${vbH}`} preserveAspectRatio="none" aria-hidden style={{ height: `${(vbH / 10) * ROW}rem` }}>

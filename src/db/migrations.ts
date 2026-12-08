@@ -1,11 +1,12 @@
 import type { ChildProfile } from '../domain/types';
+import { lookFromLegacy, type LegacyParts } from '../domain/avatar';
 
 /**
  * Recordmigraties voor profielen. Verhoog PROFILE_SCHEMA_VERSION en voeg een
  * stap toe; oude stappen nooit wijzigen. Profielen worden bij het lezen
  * gemigreerd, zodat oude back-ups ook werken.
  */
-export const PROFILE_SCHEMA_VERSION = 4;
+export const PROFILE_SCHEMA_VERSION = 5;
 
 const EMOJI_TO_ACCESSORY: Record<string, string> = { '🧢': 'pet', '👑': 'kroon', '🕶️': 'bril', '🎀': 'strik', '⛑️': 'helm', '🎩': 'hoed', '🎖️': 'medaille', '🧣': 'sjaal', '🚀': 'raket', '🪄': 'toverstaf' };
 
@@ -48,6 +49,16 @@ export function migrateProfile(raw: ChildProfile | Record<string, unknown>): Chi
     // v3 → v4 (7.0): levensbeschouwelijk vak nog niet gekozen.
     p.schoolCourse ??= 'onbekend';
     p.schemaVersion = 4;
+  }
+  if ((p.schemaVersion as number) < 5) {
+    // v4 → v5 (8.0, audit punt 2): avatar.look = het volledige uiterlijk.
+    // Afgeleid van de oude SVG-onderdelen en accessoires; de oude velden
+    // (parts, accessories, emoji) blijven ongewijzigd staan. Een emoji-avatar
+    // zonder onderdelen blijft een emoji-avatar tot het kind iets kiest.
+    const av = { ...((p.avatar ?? { kind: 'eigen', emoji: '🙂', accessories: [] }) as { parts?: Partial<LegacyParts>; accessories?: string[]; look?: unknown }) };
+    if (!av.look && av.parts && typeof av.parts === 'object') av.look = lookFromLegacy(av.parts, av.accessories ?? []);
+    p.avatar = av;
+    p.schemaVersion = 5;
   }
   return p as unknown as ChildProfile;
 }

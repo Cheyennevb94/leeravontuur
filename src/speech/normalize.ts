@@ -1,11 +1,13 @@
 // Spraaknormalisatie: zet schrijfwijzen die een computerstem slecht of fout
 // uitspreekt om naar gewone Vlaamse spreektaal, vóór de tekst naar de stem gaat.
-//   3 × 4 = ?      → 3 maal 4 is hoeveel?
+//   3 × 4 = ?      → 3 keer 4 is hoeveel?   (maaltafels: "keer", zoals kinderen ze opzeggen)
 //   12 : 3, 12 ÷ 3 → 12 gedeeld door 3
 //   € 2,50         → 2 euro 50
-//   1/2, 3/4       → een half, 3 vierde
+//   1/2, 3/4       → een half, drie vierde
 //   2de leerjaar   → tweede leerjaar
-//   14:30          → 14 uur 30
+//   14:30          → 14 uur 30 (digitale tijd zoals hij er staat: eenduidig, geen
+//                    gok tussen "half drie" 's middags of 's nachts; analoge
+//                    klokvragen in de lessen staan al in woorden)
 //   5 cm, 2 kg     → 5 centimeter, 2 kilogram
 //   1.000 en 2,5   → 1000 en 2 komma 5 (Belgische notatie: punt = duizendtal, komma = decimaal)
 //   12/03/2026     → 12 maart 2026
@@ -46,10 +48,13 @@ export function ordinalWords(n: number): string {
   return `${cardinalWords(n)}ste`;
 }
 
-/** Breuk in spreektaal: 1/2 → een half, 3/4 → 3 vierde, 1/3 → één derde. */
+/** Teller van een breuk in woorden (1 → één, 3 → drie); grote tellers blijven cijfers. */
+const numeratorWords = (n: number) => (n === 1 ? 'één' : n <= 20 ? cardinalWords(n) : String(n));
+
+/** Breuk in spreektaal: 1/2 → een half, 3/4 → drie vierde, 1/3 → één derde, 3/2 → drie halve. */
 export function fractionWords(num: number, den: number): string {
-  if (den === 2) return num === 1 ? 'een half' : `${num} halve`;
-  return `${num === 1 ? 'één' : num} ${ordinalWords(den)}`;
+  if (den === 2) return num === 1 ? 'een half' : `${numeratorWords(num)} halve`;
+  return `${numeratorWords(num)} ${ordinalWords(den)}`;
 }
 
 const UNITS: Record<string, string> = {
@@ -133,10 +138,11 @@ export function normalizeForSpeech(input: string): string {
   // Rangtelwoorden: 1ste, 2de, 3e, 20ste
   t = t.replace(/\b(\d{1,4})(?:ste|de|e)\b/g, (_, n: string) => ordinalWords(Number(n)));
 
-  // Rekentekens
-  t = t.replace(new RegExp(`${L}\\s*[×*·]\\s*${R}`, 'g'), ' maal ');
-  t = t.replace(/(?<=\d)\s*[xX]\s*(?=\d|_|…|□|▢)/g, ' maal ');
-  t = t.replace(/\s*×\s*/g, ' maal ');
+  // Rekentekens (maal → "keer": zo zeggen kinderen de maaltafels op)
+  t = t.replace(new RegExp(`${L}\\s*[×*·]\\s*${R}`, 'g'), ' keer ');
+  t = t.replace(/(?<=\d)\s*[xX]\s*(?=\d|_|…|□|▢)/g, ' keer ');
+  t = t.replace(/\s*×\s*/g, ' keer ');
+  t = t.replace(/\b(\d+)\s?x(?=\s+\p{L})/gu, '$1 keer'); // 3x per week
   t = t.replace(/\s*÷\s*/g, ' gedeeld door ');
   t = t.replace(new RegExp(`${L}\\s+:\\s+${R}`, 'g'), ' gedeeld door ');
   t = t.replace(/(?<=\d):(?=\d)/g, ' gedeeld door '); // 12:3 (tijden zijn hierboven al omgezet)
@@ -154,12 +160,12 @@ export function normalizeForSpeech(input: string): string {
   t = t.replace(/\s*=\s*/g, ' is ');
 
   // Open plekken in een som: 8 plus 5 is ? → 8 plus 5 is hoeveel?
-  const OPW = '(?:plus|min|maal|door|is|dan)';
+  const OPW = '(?:plus|min|keer|maal|door|is|dan)';
   t = t.replace(new RegExp(`(?<=\\b${OPW} )${BLANK}`, 'g'), (b: string) => (b === '?' ? 'hoeveel?' : 'hoeveel'));
   t = t.replace(new RegExp(`${BLANK}(?= ${OPW}\\b)`, 'g'), 'hoeveel');
 
   // Haakjes rond een berekening
-  t = t.replace(/\(([^()]*\d[^()]*\b(?:plus|min|maal|gedeeld door)\b[^()]*)\)/g, ' haakje openen $1 haakje sluiten ');
+  t = t.replace(/\(([^()]*\d[^()]*\b(?:plus|min|keer|maal|gedeeld door)\b[^()]*)\)/g, ' haakje openen $1 haakje sluiten ');
 
   // Gemengde getallen en breuken: 2 1/2 → 2 en een half; 3/4 → 3 vierde
   t = t.replace(/\b(\d+) (\d{1,2})\/(\d{1,3})\b(?![/\d])/g, (m, w: string, n: string, d: string) => (Number(n) < Number(d) && Number(d) > 1 ? `${w} en ${fractionWords(Number(n), Number(d))}` : m));

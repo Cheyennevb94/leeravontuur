@@ -5,7 +5,8 @@ import { resetWatermarks } from '../sync/records';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CoachError, CoachRequest, CoachResponse } from '../../supabase/functions/_shared/contract.ts';
 import { logAiUsage } from '../homework/hwRepo';
-import { rowCost, type AiMode, type UsageRow } from './budget';
+import { MAX_BUDGET_EUR, rowCost, type AiMode, type UsageRow } from './budget';
+import { thisDevice, type Platform } from '../sync/device';
 
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
 const KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
@@ -126,6 +127,73 @@ export async function renameDevice(userId: string, label: string) {
   if (error) throw new Error('Naam wijzigen lukte niet.');
 }
 
+// ---------- Audit 8/12: tabel `devices` (één rij per installatie) ----------
+/**
+ * Kent de databank de audit-migratie (20261208180000)? Zolang die niet geplakt
+ * is, werkt alles zoals vroeger: geen apparatenlijst, geen nieuwe soorten.
+ * Uitkomst 5 minuten onthouden, zodat de app het oppikt zonder herstart.
+ */
+let schemaCache: { at: number; ok: boolean } | null = null;
+export async function auditSchemaReady(sb?: SupabaseClient): Promise<boolean> {
+  if (schemaCache && Date.now() - schemaCache.at < 5 * 60_000) return schemaCache.ok;
+  try {
+    const c = sb ?? (await supabase());
+    const { error } = await c.from('devices').select('device_id').limit(1);
+    // Netwerkfout: niets onthouden, volgende keer opnieuw proberen.
+    if (error && /fetch|network/i.test(error.message)) return false;
+    schemaCache = { at: Date.now(), ok: !error };
+  } catch {
+    return false;
+  }
+  return schemaCache.ok;
+}
+export function resetAuditSchemaCache() { schemaCache = null; }
+
+export interface FamilyDevice { device_id: string; user_id: string; name: string; platform: Platform; last_sync_at: string | null; created_at: string; isMe: boolean }
+/** Dit toestel meldt zich (naam, soort, laatste synchronisatie). Enkel de eigen rij (RLS). */
+export async function registerDevice(sb: SupabaseClient, familyId: string, synced: boolean): Promise<void> {
+  const d = thisDevice();
+  const row: Record<string, unknown> = { family_id: familyId, device_id: d.id, name: d.name, platform: d.platform };
+  if (synced) row.last_sync_at = new Date().toISOString(); // de server zet zelf de juiste tijd
+  const { error } = await sb.from('devices').upsert(row, { onConflict: 'family_id,device_id' });
+  if (error) throw new Error('Toestel registreren lukte niet.');
+}
+/** Ouder: alle toestellen van het gezin. null = databank nog niet bijgewerkt. */
+export async function listFamilyDevices(): Promise<FamilyDevice[] | null> {
+  const sb = await supabase();
+  if (!(await auditSchemaReady(sb))) return null;
+  const { data, error } = await sb.from('devices').select('device_id, user_id, name, platform, last_sync_at, created_at').order('created_at');
+  if (error) throw new Error('Kon de toestellen niet laden. Controleer je internet en probeer opnieuw.');
+  const me = thisDevice().id;
+  return ((data ?? []) as Omit<FamilyDevice, 'isMe'>[]).map((d) => ({ ...d, isMe: d.device_id === me }));
+}
+export async function renameFamilyDevice(deviceId: string, name: string) {
+  const sb = await supabase();
+  const clean = name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);
+  if (!clean) throw new Error('Geef een naam.');
+  const { error } = await sb.from('devices').update({ name: clean }).eq('device_id', deviceId);
+  if (error) throw new Error('Naam wijzigen lukte niet.');
+}
+/**
+ * Ouder verwijdert een toestel uit de lijst. Als dat toestel een eigen
+ * (tablet)aanmelding heeft, wordt het ook ontkoppeld. De voortgang blijft
+ * bewaard op het toestel en in de cloud.
+ */
+export async function removeFamilyDevice(d: Pick<FamilyDevice, 'device_id' | 'user_id'>) {
+  const sb = await supabase();
+  const { error } = await sb.from('devices').delete().eq('device_id', d.device_id);
+  if (error) throw new Error('Verwijderen lukte niet.');
+  const others = await sb.from('devices').select('device_id').eq('user_id', d.user_id).limit(1);
+  if (!others.error && (others.data ?? []).length === 0) await sb.from('family_members').delete().eq('user_id', d.user_id).eq('role', 'toestel');
+}
+/** Ouder: schoolrapporten in de cloud wissen (na het uitzetten). */
+export async function deleteCloudReports(): Promise<number> {
+  const sb = await supabase();
+  const { data, error } = await sb.rpc('delete_school_reports');
+  if (error) throw new Error('Wissen in de cloud lukte niet. Enkel een ouder kan dit, en de databank moet bijgewerkt zijn.');
+  return Number(data ?? 0);
+}
+
 export async function createPairingCode(): Promise<string> {
   const sb = await supabase();
   const { data, error } = await sb.rpc('create_pairing_code');
@@ -169,7 +237,7 @@ export interface FamilyCloud { id: string; ai_enabled: boolean; ai_consent_at: s
 export async function saveFamilySettings(id: string, s: Omit<FamilyCloud, 'id' | 'ai_consent_at'> & { ai_consent_at?: string | null }) {
   const sb = await supabase();
   const { ai_enabled, photos_to_ai, monthly_budget_eur, daily_ai_limit, ai_mode, online_speech } = s;
-  const { error } = await sb.from('families').update({ ai_enabled, photos_to_ai, monthly_budget_eur, daily_ai_limit, ai_mode, online_speech, ai_consent_at: ai_enabled ? s.ai_consent_at ?? new Date().toISOString() : null }).eq('id', id);
+  const { error } = await sb.from('families').update({ ai_enabled, photos_to_ai, monthly_budget_eur: Math.max(0, Math.min(MAX_BUDGET_EUR, Number(monthly_budget_eur) || 0)), daily_ai_limit, ai_mode, online_speech, ai_consent_at: ai_enabled ? s.ai_consent_at ?? new Date().toISOString() : null }).eq('id', id);
   if (error) throw new Error('Opslaan lukte niet (enkel een ouder kan dit).');
 }
 export async function cloudUsageRows(): Promise<UsageRow[]> {
@@ -241,7 +309,7 @@ export async function askCoach(req: CoachRequest, childId?: string): Promise<Coa
     const res = data as CoachResponse | CoachError;
     if (res.ok) {
       await logAiUsage({ childId, kind: req.mode, model: res.usage.model, inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens, costEur: res.usage.costEur });
-      localStorage.setItem('leeravontuur-ai-budget', JSON.stringify({ spent: res.usage.monthCostEur, budget: res.usage.monthBudgetEur, at: new Date().toISOString() }));
+      localStorage.setItem('leeravontuur-ai-budget', JSON.stringify({ spent: res.usage.monthCostEur, budget: Math.min(MAX_BUDGET_EUR, res.usage.monthBudgetEur), at: new Date().toISOString() }));
     } else localStorage.setItem('leeravontuur-ai-laatste-fout', JSON.stringify({ code: res.code, at: new Date().toISOString() }));
     return res;
   } catch {
