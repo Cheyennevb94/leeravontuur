@@ -176,6 +176,41 @@ test('nieuw schooljaar: ouder bevestigt de overgang, alles blijft bewaard en het
   await expect(page.getByRole('button', { name: 'Herhaal 3de leerjaar' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('3D-werelden: missiekaart, eindmissie, vorige/volgende wereld en geluid standaard uit', async ({ page }) => {
+  await fixDate(page);
+  await page.addInitScript(() => localStorage.setItem('lv-kaart-modus', '3d'));
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false, start: 'schooljaar' });
+  const map = page.getByTestId('kaart-3d');
+  await expect(map).toHaveAttribute('data-world', 'sneeuwrijk');
+  await expect(map).toHaveAttribute('data-loading', 'false', { timeout: 20000 });
+  // huidige week automatisch gekozen, missie van deze week
+  await expect(page.locator('.adv-3d-mission')).toContainText('Missie van deze week · week 15');
+  await expect(page.getByRole('button', { name: 'Geluid uit' })).toHaveAttribute('aria-pressed', 'false');
+  // weeklabels overlappen niet
+  const boxes = await map.locator('.adv-3d-label').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height })));
+  expect(boxes.length).toBeGreaterThanOrEqual(5);
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false);
+  }
+  // eerdere week: herhaalmissie, opent dezelfde week als de knoppen eronder
+  await map.locator('.adv-3d-label', { hasText: 'Week 14' }).click();
+  await expect(page.locator('.adv-3d-mission')).toContainText('Herhaalmissie · week 14');
+  await page.locator('.adv-3d-mission').getByRole('button', { name: 'Open week 14' }).click();
+  await expect(page.getByRole('button', { name: /^Week 14,/ })).toHaveAttribute('aria-pressed', 'true');
+  // eindmissie
+  await map.locator('.adv-3d-label.is-finale').click();
+  await expect(page.locator('.adv-3d-mission')).toContainText('Zet de sterren op de toren van het ijspaleis.');
+  // volgende wereld
+  await page.getByRole('button', { name: 'Wereld van januari' }).click();
+  await expect(map).toHaveAttribute('data-world', 'ruimte');
+  await expect(map).toHaveAttribute('data-loading', 'false', { timeout: 20000 });
+  await expect(page.getByRole('heading', { name: /Het ruimteavontuur/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Wereld van december' }).click();
+  await expect(map).toHaveAttribute('data-world', 'sneeuwrijk');
+});
+
 test('3D-eiland: laadt, toont de wereld van december en de weekknoppen blijven werken', async ({ page }) => {
   await fixDate(page);
   await page.addInitScript(() => localStorage.setItem('lv-kaart-modus', '3d'));

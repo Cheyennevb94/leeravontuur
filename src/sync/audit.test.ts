@@ -15,6 +15,7 @@ import { classifySyncError, fullSync, pushChild, storesFor, SyncError, toCloudRe
 import { platformFrom, thisDevice, setThisDeviceName } from './device';
 import { deletedIds } from './tombstones';
 import { fromCloudTest, toCloudTest } from './sync';
+import { DEFAULT_LOOK, HAIR_STYLES, OUTFITS, PETS, sanitizeLook } from '../domain/avatar';
 
 type Row = Record<string, unknown>;
 /** Nagebootste Supabase met dezelfde regels als de echte databank; `down` = geen internet. */
@@ -346,6 +347,19 @@ describe('overstap naar de cloud beschermt lokale gegevens', () => {
     expect(got.outfit).toEqual({ top: 'jas-rood', shoes: 'laarzen' });
     expect(got.colors).toEqual(['#ff0000']);
     expect((got.parts as Record<string, unknown>).eyeColor).toBe(2);
+  });
+  it('avatar.look (avatarstudio v5) gaat volledig mee naar een ander toestel', async () => {
+    const cloud = fakeCloud();
+    const kid = mk();
+    const look = { ...DEFAULT_LOOK, hair: HAIR_STYLES[HAIR_STYLES.length - 1].id, hairColor: 2, top: 'hoodie' as const, outfit: OUTFITS[0].id, pet: PETS[0].id, petName: 'Pluis', accessories: [] };
+    await repo.saveProfile({ ...kid, avatar: { ...kid.avatar, look } });
+    await fullSync(cloud.sb, FID, [kid.id], ALL);
+    await newDevice();
+    await fullSync(cloud.sb, FID, [], ALL);
+    expect((await repo.getProfile(kid.id))!.avatar.look).toEqual(sanitizeLook(look));
+    // Een ongeldige look (geen object) wordt nooit doorgelaten.
+    const bad = repo.sanitizeProfile({ ...kid, avatar: { ...kid.avatar, look: 'kapot' } } as never);
+    expect(bad.avatar.look).toBeUndefined();
   });
   it('gevaarlijke of te grote avatarvelden worden niet doorgelaten', () => {
     const p = repo.sanitizeProfile({ ...mk(), avatar: { kind: 'eigen', emoji: '🙂', accessories: [], fn: () => 1, big: 'x'.repeat(5000), ['__proto__']: { hack: true } } as never });

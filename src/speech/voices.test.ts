@@ -1,6 +1,6 @@
 // Stemmen laden, herkennen en betrouwbaar voorlezen (fictieve nepstemmen).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chunkForSpeech, dutchVoiceStatus, isDutchVoice, loadVoices, normLang, rankVoices, voiceGender } from './tts';
+import { chunkForSpeech, dictationSpeech, dutchVoiceStatus, rateLabel, isDutchVoice, loadVoices, normLang, rankVoices, voiceGender } from './tts';
 
 const V = (name: string, lang: string, local = true) => ({ name, lang, localService: local, voiceURI: name, default: false }) as SpeechSynthesisVoice;
 
@@ -24,6 +24,7 @@ describe('man of vrouw (eerlijk: onbekend als de naam het niet zegt)', () => {
     expect(voiceGender(V('Microsoft Arnaud Online (Natural) - Dutch (Belgium)', 'nl-BE'))).toBe('man');
     expect(voiceGender(V('Ellen (Enhanced)', 'nl-BE'))).toBe('vrouw');
     expect(voiceGender(V('Xander', 'nl-NL'))).toBe('man');
+    expect(voiceGender(V('Microsoft Bart - Dutch (Belgium)', 'nl-BE'))).toBe('man');
     expect(voiceGender(V('Dutch Female', 'nl-NL'))).toBe('vrouw');
     expect(voiceGender(V('Dutch Male', 'nl-NL'))).toBe('man');
   });
@@ -190,5 +191,32 @@ describe('betrouwbaar voorlezen', () => {
     synth.finish();
     expect(spoken).toHaveLength(2);
     speaker.stop();
+  });
+});
+
+describe('dictee: voorlezen met voorbeeldzin en instelbare snelheid', () => {
+  const w = { text: 'boterham', sentence: 'Ik eet een boterham met kaas.' };
+  it('woord – voorbeeldzin – woord, met een stilte ertussen', () => {
+    expect(dictationSpeech(w, 'zinnen-met-woord', 0.85)).toEqual({ parts: ['boterham.', 'Ik eet een boterham met kaas.', 'boterham.'], rate: 0.85, gapMs: 800 });
+    expect(dictationSpeech({ text: 'kaas' }, 'zinnen-met-woord', 0.85).parts).toEqual(['kaas.', 'kaas.']);
+    expect(dictationSpeech(w, 'volledige-zinnen', 0.85).parts).toEqual(['Ik eet een boterham met kaas.']);
+  });
+  it('de schuifknop werkt over het hele bereik (ook sneller dan 0,8)', () => {
+    expect(dictationSpeech(w, 'woorden', 1.1).rate).toBe(1.1);
+    expect(dictationSpeech(w, 'woorden', 0.6).rate).toBe(0.6);
+    expect(dictationSpeech(w, 'woorden', 3).rate).toBe(1.3);
+    expect(dictationSpeech(w, 'woorden', Number.NaN).rate).toBe(0.85);
+  });
+  it('trager = 0,2 trager, nooit onder 0,5, met een langere stilte', () => {
+    expect(dictationSpeech(w, 'woorden', 0.85, { slow: true })).toMatchObject({ rate: 0.65, gapMs: 1200 });
+    expect(dictationSpeech(w, 'woorden', 0.55, { slow: true }).rate).toBe(0.5);
+  });
+  it('enkel het woord of enkel de voorbeeldzin herhalen', () => {
+    expect(dictationSpeech(w, 'zinnen-met-woord', 0.85, { only: 'woord' }).parts).toEqual(['boterham.']);
+    expect(dictationSpeech(w, 'woorden', 0.85, { only: 'zin' }).parts).toEqual(['Ik eet een boterham met kaas.']);
+    expect(dictationSpeech({ text: 'kaas' }, 'woorden', 0.85, { only: 'zin' }).parts).toEqual(['kaas.', 'kaas.']);
+  });
+  it('snelheid in kindertaal', () => {
+    expect([0.5, 0.8, 0.85, 1.0, 1.2].map(rateLabel)).toEqual(['heel traag', 'traag', 'gewoon', 'gewoon', 'snel']);
   });
 });

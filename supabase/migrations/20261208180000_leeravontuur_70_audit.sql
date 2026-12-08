@@ -5,7 +5,8 @@
 --  * wist geen rijen en geen kolommen;
 --  * vervangt enkel de check-constraint op child_records.store door een
 --    ruimere lijst (bestaande rijen blijven geldig);
---  * past bestaande budgetten NIET aan (dat deed 20261208160000_budget_2eur.sql al).
+--  * past bestaande budgetten van gezinnen NIET aan; zet enkel de bovengrens in
+--    app_limits op hoogstens € 2 (zoals 20261208160000_budget_2eur.sql).
 -- De app werkt ook zonder deze migratie: ze detecteert de tabel `devices` en
 -- synchroniseert de nieuwe soorten gegevens pas daarna.
 
@@ -101,6 +102,9 @@ grant update (name, platform, last_sync_at) on public.devices to authenticated;
 -- Bestaande gezinnen behouden hun bedrag (al begrensd op € 2).
 alter table public.families alter column monthly_budget_eur set default 0;
 alter table public.app_limits alter column max_monthly_eur set default 2;
+-- Bovengrens € 2 (beslissing eigenaar), ook als 20261208160000_budget_2eur.sql nog niet geplakt is.
+-- Verlaagt enkel; wijzigt geen budgetten van gezinnen (de server neemt altijd het kleinste).
+update public.app_limits set max_monthly_eur = least(max_monthly_eur, 2);
 
 -- Als de rij in app_limits ooit ontbreekt, gold vroeger € 5 als bovengrens.
 -- Nu: € 0 (veilig). Verder identiek aan 4.1.

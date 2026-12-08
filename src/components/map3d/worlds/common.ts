@@ -88,9 +88,28 @@ export function begin(ctx: ThemeCtx, o: BaseOpts) {
   return api;
 }
 
+/**
+ * Mag hier iets hoogs staan (boom, toren)? Vooraan, tussen camera en pad,
+ * houden we het laag zodat de leerlocaties zichtbaar blijven.
+ */
+export function tallOk(p: Pt): boolean {
+  return p.z < 2.2 || Math.abs(p.x) > 4.9;
+}
+
 /** Laat een dier in een cirkel vliegen/zwemmen (kijkt in de bewegingsrichting). */
 export function orbit(obj: THREE.Object3D, t: number, o: { r: number; y: number; speed: number; cx?: number; cz?: number; bob?: number; phase?: number }) {
   const a = t * o.speed + (o.phase ?? 0);
   obj.position.set((o.cx ?? 0) + Math.cos(a) * o.r, o.y + Math.sin(t * 1.7 + (o.phase ?? 0)) * (o.bob ?? 0.2), (o.cz ?? 0) + Math.sin(a) * o.r);
   obj.rotation.y = o.speed > 0 ? -a : Math.PI - a;
+}
+
+/**
+ * Zoals orbit, maar heen en weer langs de achterkant en de zijkanten van het
+ * eiland: grote dingen (ballon, schotel, draak) komen nooit voor het pad.
+ */
+export function drift(obj: THREE.Object3D, t: number, o: { r: number; y: number; speed: number; bob?: number; phase?: number }) {
+  const u = t * o.speed + (o.phase ?? 0);
+  const a = Math.PI * 0.95 + (0.5 + 0.5 * Math.sin(u)) * Math.PI * 1.1;
+  obj.position.set(Math.cos(a) * o.r, o.y + Math.sin(t * 1.3 + (o.phase ?? 0)) * (o.bob ?? 0.2), Math.sin(a) * o.r);
+  obj.rotation.y = Math.cos(u) >= 0 ? -a : Math.PI - a;
 }

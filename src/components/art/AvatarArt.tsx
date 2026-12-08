@@ -251,11 +251,20 @@ function Pet2D({ id }: { id: string }) {
   );
 }
 
+/** Los huisdier (2D), bv. voor de knoppen in de kledingkast. */
+export function PetArt({ id, size = 64, label }: { id: string; size?: number; label?: string }) {
+  return (
+    <svg viewBox="-46 -50 92 100" width={size} height={size} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} className="shrink-0">
+      <Pet2D id={id} />
+    </svg>
+  );
+}
+
 /**
  * Statische 2D-avatar (SVG). `framing="portret"` = hoofd en schouders (rond icoon),
  * `volledig` = heel het figuur met huisdier.
  */
-export function LookArt({ look, size = 96, label, framing = 'portret', round = true }: { look: AvatarLook; size?: number; label?: string; framing?: 'portret' | 'volledig'; round?: boolean }) {
+export function LookArt({ look, size = 96, label, framing = 'portret', round = true }: { look: AvatarLook; size?: number; label?: string; framing?: 'portret' | 'volledig' | 'buste'; round?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const skin = LS[look.skin]?.hex ?? LS[3].hex;
   const hair = LH[look.hairColor]?.hex ?? LH[1].hex;
@@ -267,7 +276,7 @@ export function LookArt({ look, size = 96, label, framing = 'portret', round = t
   const headAcc = look.accessories.some((a) => ['pet', 'helm', 'kroon', 'hoed', 'muts', 'zonnehoed', 'koptelefoon', 'tiara'].includes(a));
   const ex = (k: string) => f.extras.has(k) && !(headAcc && ['crown', 'tiara', 'explorerhat', 'wizardhat', 'bandana', 'cap', 'beanie', 'strawhat'].includes(k));
   const pet = framing === 'volledig' && look.pet !== 'geen';
-  const vb = framing === 'portret' ? '38 8 124 124' : pet ? '10 0 250 250' : '0 0 200 250';
+  const vb = framing === 'portret' ? '38 8 124 124' : framing === 'buste' ? '22 10 156 156' : pet ? '10 0 250 250' : '0 0 200 250';
   const rx = look.face === 'breed' ? 60 : look.face === 'ovaal' ? 50 : 55;
   const ry = look.face === 'ovaal' ? 57 : look.face === 'breed' ? 50 : 53;
   const HX = 100, HY = 74;

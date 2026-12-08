@@ -11,7 +11,7 @@ export const AZIMUTH = 0;
 /** Hoogte waarop het weeklabel hangt (boven de leerlocatie). */
 export const LABEL_Y = 1.25;
 /** Labelmaat in pixels (moet overeenkomen met .adv-3d-label in de CSS). */
-export const LABEL_W = 84;
+export const LABEL_W = 92;
 export const LABEL_H = 34;
 export const FINALE_LABEL_W = 112;
 
@@ -26,8 +26,8 @@ export function fitDistance(aspect: number): number {
 
 /** Waar de camera bij het openen naar kijkt: een beetje richting de huidige week. */
 export function focusTarget(p: Pt | undefined): THREE.Vector3 {
-  if (!p) return new THREE.Vector3(0, 0, 0.4);
-  return new THREE.Vector3(p.x * 0.3, 0, 0.4 + (p.z - 0.4) * 0.3);
+  if (!p) return new THREE.Vector3(0, 0, -0.2);
+  return new THREE.Vector3(p.x * 0.25, 0, -0.2 + (p.z - 0.4) * 0.3);
 }
 
 export function placeCamera(cam: THREE.PerspectiveCamera, target: THREE.Vector3, distance: number, polar = POLAR, azimuth = AZIMUTH) {

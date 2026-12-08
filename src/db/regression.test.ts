@@ -140,3 +140,24 @@ describe('codereview 3.1', () => {
     expect(r?.avatar).toEqual({ kind: 'eigen', emoji: '🦊', accessories: ['pet'], parts: { skin: 0, hair: 2, hairColor: 0, shirt: 0, eyes: 1 } });
   });
 });
+
+describe('avatarstudio 8.0: kostuums en huisdieren kopen', () => {
+  it('koopt een huisdier en een kostuum met munten via dezelfde unlocks; XP blijft gelijk', async () => {
+    const { ownership, PETS, OUTFITS } = await import('../domain/avatar');
+    const p = mk();
+    await repo.saveProfile(p);
+    await repo.addLedger([
+      { id: 'x1', childId: p.id, kind: 'xp', amount: 100, reason: 't', at: new Date().toISOString() },
+      { id: 'c1', childId: p.id, kind: 'coins', amount: 190, reason: 't', at: new Date().toISOString() }
+    ]);
+    const draak = PETS.find((x) => x.id === 'draak')!;
+    const ridder = OUTFITS.find((x) => x.id === 'ridder')!;
+    expect(await repo.buyAccessory(p.id, draak.id, draak.price!, draak.title)).toBe('gekocht');
+    expect(await repo.buyAccessory(p.id, ridder.id, ridder.price!, ridder.title)).toBe('gekocht');
+    expect(await repo.buyAccessory(p.id, draak.id, draak.price!, draak.title)).toBe('al-van-jou');
+    const unlocked = (await repo.byChild('unlocks', p.id)).map((u) => u.itemId);
+    expect(ownership(draak, 1, unlocked)).toEqual({ owned: true });
+    expect(ownership(ridder, 1, unlocked)).toEqual({ owned: true });
+    expect(await repo.balances(p.id)).toEqual({ xp: 100, coins: 0 });
+  });
+});

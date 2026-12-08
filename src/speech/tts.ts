@@ -99,7 +99,7 @@ export const isDutchVoice = (v: Pick<SpeechSynthesisVoice, 'lang' | 'name'>) => 
 // zelf als man- of vrouwenstem vermeldt; Google- en Samsung-stemmen op Android
 // hebben codenamen (bv. nl-be-x-bec-local) en blijven dus 'onbekend'. We gokken niet.
 const FEMALE_NAMES = /\b(dena|fenna|colette|hanna|ellen|claire|charline|denise|eloise|hortense|julie|am[eé]lie|audrey|hoda|zariyah|laila)\b/i;
-const MALE_NAMES = /\b(arnaud|maarten|frank|xander|gerard|henri|paul|thomas|naayf|hamed|shakir|maged|tarik)\b/i;
+const MALE_NAMES = /\b(arnaud|bart|maarten|frank|xander|gerard|henri|paul|thomas|naayf|hamed|shakir|maged|tarik)\b/i;
 
 export function voiceGender(v: Pick<SpeechSynthesisVoice, 'name' | 'voiceURI'>): VoiceGender {
   const s = `${v.name} ${v.voiceURI ?? ''}`;
@@ -451,3 +451,30 @@ class Speaker {
 }
 
 export const speaker = new Speaker();
+
+/**
+ * Wat er bij een dicteewoord voorgelezen wordt, en hoe snel.
+ * - `rate` volgt de schuifknop (0,5 – 1,3); "trager" gaat er 0,2 onder (min. 0,5).
+ *   Vroeger werd alles boven 0,8 afgekapt, waardoor de schuifknop sneller niets deed.
+ * - Met voorbeeldzin: woord – zin – woord, met een korte stilte ertussen.
+ * - 'woord' of 'zin' leest enkel dat deel (knoppen "Enkel het woord", "Voorbeeldzin").
+ */
+export function dictationSpeech(
+  w: { text: string; sentence?: string },
+  mode: 'woorden' | 'zinnen-met-woord' | 'volledige-zinnen' | string,
+  settingRate: number,
+  o: { slow?: boolean; only?: 'woord' | 'zin' } = {}
+): { parts: string[]; rate: number; gapMs: number } {
+  const base = Math.max(0.5, Math.min(1.3, Number.isFinite(settingRate) ? settingRate : 0.85));
+  const rate = o.slow ? Math.max(0.5, Math.round((base - 0.2) * 100) / 100) : base;
+  const gapMs = o.slow ? 1200 : 800;
+  const s = w.sentence?.trim();
+  if (o.only === 'woord') return { parts: [`${w.text}.`], rate, gapMs };
+  if (o.only === 'zin' && s) return { parts: [s], rate, gapMs };
+  if (mode === 'volledige-zinnen' && s) return { parts: [s], rate, gapMs };
+  if (mode === 'zinnen-met-woord' && s) return { parts: [`${w.text}.`, s, `${w.text}.`], rate, gapMs };
+  return { parts: [`${w.text}.`, `${w.text}.`], rate, gapMs };
+}
+
+/** Kort woord bij de snelheid, voor kinderen. */
+export const rateLabel = (r: number) => (r < 0.7 ? 'heel traag' : r < 0.85 ? 'traag' : r <= 1.05 ? 'gewoon' : 'snel');

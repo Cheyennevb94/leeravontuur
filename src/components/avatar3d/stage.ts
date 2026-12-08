@@ -32,8 +32,8 @@ export function setupLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
 /** Camera zo zetten dat het hele figuur (en het huisdier) of enkel hoofd en schouders past. */
 export function frameCamera(camera: THREE.PerspectiveCamera, framing: Framing, hasPet: boolean, zoom = 1): THREE.Vector3 {
   const aspect = camera.aspect || 1;
-  const target = framing === 'portret' ? new THREE.Vector3(0, 2.15, 0) : new THREE.Vector3(hasPet ? 0.35 : 0, 1.55, 0);
-  const h = framing === 'portret' ? 2.15 : 3.55;
+  const target = framing === 'portret' ? new THREE.Vector3(0, 2.15, 0) : new THREE.Vector3(hasPet ? 0.35 : 0, 1.78, 0);
+  const h = framing === 'portret' ? 2.15 : 4.5;
   const w = framing === 'portret' ? 2.1 : hasPet ? 3.4 : 2.4;
   const fov = THREE.MathUtils.degToRad(camera.fov);
   const dH = h / 2 / Math.tan(fov / 2);
@@ -96,7 +96,7 @@ export function snapshotAvatar(look: AvatarLook, px: number, framing: Framing): 
   s.camera.updateProjectionMatrix();
   const g = buildAvatarMesh(look, { pet: framing === 'volledig', shadow: framing === 'volledig', detail: size < 140 ? 'laag' : 'normaal' });
   s.scene.add(g);
-  frameCamera(s.camera, framing, framing === 'volledig' && look.pet !== 'geen');
+  frameCamera(s.camera, framing, framing === 'volledig' && look.pet !== 'geen', framing === 'volledig' ? 1.15 : 1);
   s.renderer.render(s.scene, s.camera);
   const url = s.renderer.domElement.toDataURL('image/png');
   s.scene.remove(g);

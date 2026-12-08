@@ -264,3 +264,20 @@ export function checkBudget(s: BudgetState, req: CoachRequest, worstEur: number)
   if (s.monthCostEur + worstEur > s.monthBudgetEur) return { ok: false, code: 'budget-op', message: 'Het maandbudget voor de online coach is bereikt. Een ouder kan het aanpassen.' };
   return { ok: true };
 }
+
+/**
+ * Begin van de huidige maand in Europe/Brussels, als ISO-tijd (UTC).
+ * Zelfde grens als reserve_ai_call in de databank, zodat het getoonde
+ * maandverbruik en de budgetcontrole dezelfde maand bedoelen.
+ */
+export function monthStartBrussels(now: Date = new Date()): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit' }).formatToParts(now).map((p) => [p.type, p.value]));
+  const y = Number(parts.year), m = Number(parts.month);
+  // Middernacht lokaal = 23:00 of 22:00 UTC de dag ervoor; de offset bepalen we op dat moment zelf.
+  const guess = Date.UTC(y, m - 1, 1, 0, 0, 0);
+  const offsetMin = (d: number) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(d)).map((x) => [x.type, x.value]));
+    return (Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute)) - d) / 60_000;
+  };
+  return new Date(guess - offsetMin(guess - 2 * 3_600_000) * 60_000).toISOString();
+}

@@ -6,6 +6,7 @@ import { auditSchemaReady, createPairingCode, deleteCloudReports, listDevices, p
 import { getHwSettings, saveHwSettings } from '../../homework/hwRepo';
 import { readSyncState, syncNow, type SyncState } from '../../sync/sync';
 import { QrCode } from '../InstallCenter';
+import { thisDevice } from '../../sync/device';
 
 const field = 'rounded-xl border-2 p-3 text-lg';
 
@@ -212,7 +213,7 @@ export function PairDeviceForm({ onDone }: { onDone: () => void }) {
     if (!/^\d{8}$/.test(pairCode)) return setMsg('Typ de 8 cijfers van de koppelcode.');
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return setMsg('Geen internet. Maak verbinding met wifi en probeer opnieuw.');
     setBusy(true);
-    try { await pairDevice(pairCode, 'Tablet'); onDone(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    try { await pairDevice(pairCode, thisDevice().name); onDone(); void syncNow(true); /* toestel verschijnt meteen in de apparatenlijst */ } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   }
   return (
     <div className="grid gap-2">

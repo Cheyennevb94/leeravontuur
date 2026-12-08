@@ -14,7 +14,7 @@ import { builtinFor } from '../../spelling/builtinLists';
 import { CATEGORIES, classifyError, dueSpelling, updateSpelling, type SpellingCategory } from '../../spelling/spelling';
 import { cleanWords, deleteHw, expiryFor, getHw, isoWeek, listHw, newWordList, putHw, rewardEffort } from '../../homework/hwRepo';
 import { useHwSettings } from '../../homework/useHwSettings';
-import { speaker } from '../../speech/tts';
+import { dictationSpeech, rateLabel, speaker } from '../../speech/tts';
 import { recognize } from '../../ocr/ocr';
 import { blobToCanvas, canvasToBlob, crop } from '../../ocr/image';
 import { askCoach, cloudConfigured } from '../../ai/cloud';
@@ -264,15 +264,11 @@ export function DictationRun({ listId, mode, support, method, order }: { listId:
   const w = words[i];
   const target = (x: WordItem) => (mode === 'volledige-zinnen' && x.sentence ? x.sentence : x.text);
 
-  const sayCurrent = (slow = false) => {
+  const sayCurrent = (slow = false, only?: 'woord' | 'zin') => {
     if (!w) return;
-    // Dicteewoorden altijd rustig en met een korte stilte tussen woord en zin, zodat elk woord duidelijk klinkt.
-    const base = Math.min(settings.speechRate, 0.8);
-    const rate = slow ? Math.max(0.5, base - 0.2) : base;
-    const gapMs = slow ? 1200 : 800;
-    if (mode === 'volledige-zinnen' && w.sentence) speaker.speak([w.sentence], { rate });
-    else if (mode === 'zinnen-met-woord' && w.sentence) speaker.speak([w.text + '.', w.sentence, w.text + '.'], { rate, gapMs });
-    else speaker.speak([w.text + '.', w.text + '.'], { rate, gapMs });
+    // Met een korte stilte tussen woord en zin, zodat elk woord duidelijk klinkt. De snelheid volgt de schuifknop.
+    const { parts, rate, gapMs } = dictationSpeech(w, mode, settings.speechRate, { slow, only });
+    speaker.speak(parts, { rate, gapMs });
   };
   useEffect(() => { if (phase === 'bezig' && w) setTimeout(() => sayCurrent(), 300); }, [i, w?.id, phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -419,8 +415,11 @@ export function DictationRun({ listId, mode, support, method, order }: { listId:
             <div className="flex flex-wrap gap-2">
               <button className="btn text-xl" onClick={() => sayCurrent()}><Ear aria-hidden /> Nog eens horen</button>
               <button className="btn btn-soft" onClick={() => sayCurrent(true)}><Turtle aria-hidden /> Trager</button>
+              {mode !== 'woorden' && w?.sentence && <button className="btn btn-soft" onClick={() => sayCurrent(false, 'woord')}>Enkel het woord</button>}
+              {w?.sentence && mode !== 'volledige-zinnen' && <button className="btn btn-soft" onClick={() => sayCurrent(false, 'zin')}><BookOpen aria-hidden /> Voorbeeldzin</button>}
               <label className="flex items-center gap-2 text-sm font-bold"><Snail aria-hidden size={18} /> Snelheid
-                <input type="range" min={0.5} max={1.3} step={0.05} value={settings.speechRate} onChange={(e) => save({ speechRate: Number(e.target.value) })} />
+                <input type="range" min={0.5} max={1.3} step={0.05} value={settings.speechRate} aria-valuetext={rateLabel(settings.speechRate)} onChange={(e) => save({ speechRate: Number(e.target.value) })} />
+                <span aria-hidden>{rateLabel(settings.speechRate)}</span>
               </label>
             </div>
             {support === 'oefen' && (

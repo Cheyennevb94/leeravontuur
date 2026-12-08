@@ -2,7 +2,9 @@ import { Volume2 } from 'lucide-react';
 import { speaker } from '../speech/tts';
 import type { ReactNode } from 'react';
 import type { ChildProfile } from '../domain/types';
-import { ACCESSORY_ART, AvatarArt } from './art/AvatarArt';
+import { ACCESSORY_ART } from './art/AvatarArt';
+import { lookOf } from '../domain/avatar';
+import { AvatarView } from './avatar3d/AvatarView';
 
 export function speak(text: string, lang = 'nl-BE') {
   // 7.0: via de centrale voorleesstem (gekozen stem, tempo, uitspraak van ×, €, breuken).
@@ -18,13 +20,9 @@ export function SpeakButton({ text, label = 'Lees voor', lang }: { text: string;
 }
 
 export function Avatar({ child, size = 56 }: { child: Pick<ChildProfile, 'avatar' | 'name'>; size?: number }) {
-  if (child.avatar.parts) {
-    return (
-      <span className="inline-grid place-items-center rounded-full bg-soft" style={{ width: size, height: size }}>
-        <AvatarArt parts={child.avatar.parts} accessories={child.avatar.accessories.filter((a) => Object.hasOwn(ACCESSORY_ART, a))} size={size} label={`Avatar van ${child.name}`} />
-      </span>
-    );
-  }
+  // 8.0: het volledige uiterlijk (3D waar het kan, anders 2D). Oude SVG-onderdelen worden omgezet.
+  const look = lookOf(child.avatar);
+  if (look) return <AvatarView look={look} size={size} label={`Avatar van ${child.name}`} />;
   const acc = child.avatar.accessories.find((a) => !Object.hasOwn(ACCESSORY_ART, a));
   return (
     <span className="relative inline-grid place-items-center rounded-full bg-soft" style={{ width: size, height: size, fontSize: size * 0.55 }} aria-label={`Avatar van ${child.name}`} role="img">

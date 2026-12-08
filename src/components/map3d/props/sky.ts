@@ -37,20 +37,29 @@ export function cloudRing(seed: number, count: number, radius: number, y: number
     const k = new Kit();
     cloud(k, 0, 0, 0, size * (0.8 + rnd() * 0.6), color, rnd);
     const m = k.build('wolk');
+    // Wolken drijven heen en weer langs de achterkant en de zijkanten,
+    // nooit vlak voor de camera (daar zouden ze het pad verbergen).
     const a = (i / count) * Math.PI * 2 + rnd();
     const r = radius + rnd() * 3;
-    m.position.set(Math.cos(a) * r, y + (rnd() - 0.5) * 2.5, Math.sin(a) * r);
     m.userData.a = a; m.userData.r = r; m.userData.speed = 0.015 + rnd() * 0.02;
+    m.position.y = y + (rnd() - 0.5) * 2.5;
+    placeCloud(m);
     g.add(m);
   }
   return g;
 }
 
+/** Hoek op de achterste boog (van links via achter naar rechts), heen en weer. */
+function placeCloud(m: THREE.Object3D) {
+  const back = Math.PI * 0.92 + (0.5 + 0.5 * Math.sin(m.userData.a)) * Math.PI * 1.16;
+  m.position.x = Math.cos(back) * m.userData.r;
+  m.position.z = Math.sin(back) * m.userData.r;
+}
+
 export function tickClouds(g: THREE.Group, dt: number) {
   for (const m of g.children) {
-    m.userData.a += m.userData.speed * dt;
-    m.position.x = Math.cos(m.userData.a) * m.userData.r;
-    m.position.z = Math.sin(m.userData.a) * m.userData.r;
+    m.userData.a += m.userData.speed * dt * 0.5;
+    placeCloud(m);
   }
 }
 

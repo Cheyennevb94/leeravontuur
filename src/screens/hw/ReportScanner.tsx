@@ -1,7 +1,7 @@
 // Fase 7: "Mijn schoolrapporten" voor de ouder. Foto/PDF → tekst lokaal
 // herkennen → nakijken en corrigeren (naast de foto) → analyse met grafiek →
 // oefenvoorstel dat de ouder goedkeurt, aanpast of weigert.
-// Alles blijft op dit toestel: geen cloud-AI, geen sync. Foto's worden niet
+// Standaard blijft alles op dit toestel. Enkel als de ouder "rapporten synchroniseren" aanzet, gaan enkel de nagekeken punten per vak mee naar de eigen gezinscloud (nooit foto's, opmerkingen of herkende tekst).
 // bewaard, enkel de door de ouder nagekeken resultaten.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Camera, Check, FileText, ImagePlus, Keyboard, Loader2, Plus, ScanText, Trash2 } from 'lucide-react';
@@ -154,7 +154,7 @@ export function ReportScanner({ child }: { child: ChildProfile }) {
       <h2 id="rap-title" className="text-2xl font-bold">Schoolrapporten van {child.name}</h2>
       {step === 'overzicht' && (
         <>
-          <p>Scan of fotografeer een rapport, of vul de resultaten zelf in. Je kijkt alles na vóór het bewaard wordt. Alles blijft op dit toestel.</p>
+          <p>Scan of fotografeer een rapport, of vul de resultaten zelf in. Je kijkt alles na vóór het bewaard wordt. Alles blijft op dit toestel, tenzij je bij Gezin &amp; apparaten zelf "Ook schoolrapporten synchroniseren" aanzet.</p>
           <div><button className="btn" onClick={() => { setPages([]); setErr(''); setStep('bron'); }}><Plus aria-hidden /> Nieuw rapport</button></div>
           {reports.length === 0 ? <p className="card">Nog geen rapporten bewaard.</p> : (
             <ul className="grid gap-2">

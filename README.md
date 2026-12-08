@@ -16,7 +16,7 @@ Zonder deze stappen werkt de app volledig lokaal (OCR, voorlezen, rekencoach, di
 2. Edge Functions `coach` en `account` uitrollen: `npx supabase functions deploy coach account --project-ref <ref>`.
 3. Secrets (enkel server-side, nooit in de app): `ANTHROPIC_API_KEY` (zet je zelf), optioneel `COACH_MODEL` (standaard `claude-opus-5-5`; `claude-haiku-5-5` is ± 40× goedkoper), `ALLOWED_ORIGINS` (bv. `https://jouw-app.vercel.app`), `USD_TO_EUR` (bv. `0.92`), `AI_PROVIDER` (`anthropic` of `mock`).
 4. Bouwen met `VITE_SUPABASE_URL` en `VITE_SUPABASE_ANON_KEY` (publieke sleutel) in `.env.production`, dan `npm run build` en `dist/` hosten (bv. Vercel, gratis Hobby-plan).
-5. Op de gsm: app openen › "Ouder op gsm" › aanmelden met e-mail › koppelcode maken. Op de tablet: Voor ouders › AI & privacy › code invullen.
+5. Op de gsm: app openen › "Ouder op gsm" › aanmelden met e-mail › koppelcode maken. Op de tablet: Voor ouders › Gezin & apparaten › code invullen (of scan de QR-code).
 Budget en daglimiet stel je in als ouder; de server weigert vragen boven het budget.
 
 ## Werkboeken als PDF

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Kit } from './props/kit';
 
 /** Hoogte van de avatar op de kaart (wereldeenheden). */
-export const AVATAR_HEIGHT = 1.1;
+export const AVATAR_HEIGHT = 1.35;
 
 export function placeholderAvatar(): THREE.Group {
   const k = new Kit();

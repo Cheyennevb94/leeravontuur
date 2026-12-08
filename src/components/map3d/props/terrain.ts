@@ -100,7 +100,8 @@ export function floatingRocks(o: IslandOpts, count = 5): THREE.Group {
   g.name = 'zwevende-rotsjes';
   for (let i = 0; i < count; i++) {
     const k = new Kit();
-    const a = (i / count) * Math.PI * 2 + rnd() * 0.6;
+    // niet vooraan (tussen camera en eiland), wel achter en opzij
+    const a = Math.PI * 0.9 + (i / Math.max(1, count - 1)) * Math.PI * 1.2 + (rnd() - 0.5) * 0.3;
     const r = o.radius + 1.6 + rnd() * 1.6;
     const s = 0.35 + rnd() * 0.45;
     const rock = lumpy(new THREE.ConeGeometry(s * 1.3, s * 2.4, 7, 1), 0.15, rnd);

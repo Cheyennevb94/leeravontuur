@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPrepLesson, prepPlan, prepTopic, tablesFromTitle } from './testPrep';
+import { buildPrepLesson, prepPlan, prepTopic, startTarget, tablesFromTitle } from './testPrep';
 import { isCorrect } from '../content/helpers';
 import type { PlannedTest } from './types';
 
@@ -49,5 +49,21 @@ describe('toetsvoorbereiding', () => {
   it('oefenplan in de kerstvakantie zegt dat oefenen mag, niet moet', () => {
     const p = prepPlan('2026-12-28', '2027-01-05');
     expect(p[0].note).toContain('Kerstvakantie');
+  });
+});
+
+describe('Start oefenen bij elke geplande toets', () => {
+  const o = { subject: 'rekenen', hasLesson: false, hasWordList: false, hasHomework: false };
+  it('kiest les, dictee, huiswerk in die volgorde', () => {
+    expect(startTarget({ ...o, hasLesson: true, hasWordList: true })).toBe('les');
+    expect(startTarget({ ...o, subject: 'nederlands', hasWordList: true, hasHomework: true })).toBe('dictee');
+    expect(startTarget({ ...o, hasHomework: true })).toBe('huiswerk');
+  });
+  it('zonder leerstof: eerst leerstof kiezen; vak zonder eigen oefeningen: de coach', () => {
+    expect(startTarget(o)).toBe('kies-leerstof');
+    expect(startTarget({ ...o, subject: 'frans' })).toBe('coach');
+  });
+  it('een toets met tafels in de titel heeft altijd een oefenles', () => {
+    expect(startTarget({ ...o, hasLesson: !!buildPrepLesson(base, 2, 'oefen', '2026-12-08') })).toBe('les');
   });
 });

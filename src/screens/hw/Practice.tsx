@@ -4,7 +4,7 @@ import { coachGrade } from '../../domain/grades';
 import { CalendarDays, ClipboardCheck, Ear, Play, Plus, Volume2 } from 'lucide-react';
 import * as repo from '../../db/repo';
 import type { LessonResult } from '../../domain/types';
-import { buildPrepLesson, prepPlan, PREP_TOPICS, tablesFromTitle, type PrepDay } from '../../homework/testPrep';
+import { buildPrepLesson, prepPlan, PREP_TOPICS, startTarget, tablesFromTitle, type PrepDay } from '../../homework/testPrep';
 import { TopicPicker } from './ParentHw';
 import { useApp } from '../../app/AppContext';
 import { Page, TopBar, Meter } from '../../components/ui';
@@ -288,13 +288,17 @@ export function TestPrep() {
           const tables = t.tables?.length ? t.tables : tablesFromTitle(t.title);
           const dLeft = daysUntil(t.date);
           const plan = prepPlan(today, t.date, others.filter((o) => o.title !== t.title), child.schoolDays ?? []).slice(0, 8);
-          const start = oefen
+          // Elke toets heeft een "Start oefenen"-knop (zie startTarget in testPrep.ts).
+          const target = startTarget({ subject: t.subject, hasLesson: !!oefen, hasWordList: !!l, hasHomework: !!hw[0] });
+          const start = target === 'les' && oefen
             ? () => go({ name: 'lesson', lesson: oefen })
-            : l
+            : target === 'dictee' && l
               ? () => go({ name: 'dicteeRun', listId: l.id, mode: 'zinnen-met-woord', support: dLeft <= 1 ? 'proef' : 'oefen', method: 'papier', order: 'willekeurig' })
-              : hw[0]
+              : target === 'huiswerk' && hw[0]
                 ? () => go({ name: 'coach', homeworkId: hw[0].id })
-                : null;
+                : target === 'coach'
+                  ? () => go({ name: 'coach' })
+                  : null;
           return (
             <section key={t.id} className="card grid gap-3" aria-labelledby={`t-${t.id}`}>
               <div className="flex flex-wrap items-start gap-2">
@@ -309,15 +313,15 @@ export function TestPrep() {
               </dl>
               {t.note && <p className="text-sm">{t.note}</p>}
 
-              {start ? (
-                <button className="btn btn-start text-2xl" onClick={start}><Play aria-hidden /> Start oefenen</button>
-              ) : (
+              {target === 'kies-leerstof' && (
                 <div className="grid gap-2 rounded-2xl bg-soft p-3">
-                  <p className="font-bold">Wat moet je kennen voor deze toets?</p>
+                  <p className="font-bold">Wat moet je kennen voor deze toets? Kies het hier, dan kan je meteen starten.</p>
                   <TopicPicker subject={t.subject} value={t.topic} onChange={(v) => setTopic(t, v)} className={field} />
-                  {!PREP_TOPICS.some((x) => x.subject === t.subject) && <p className="text-sm">Voor dit vak maak ik nog geen oefeningen. Scan je les of vraag hulp aan je coach.</p>}
                 </div>
               )}
+              <button className="btn btn-start text-2xl" onClick={start ?? undefined} disabled={!start} aria-describedby={!start ? `start-help-${t.id}` : undefined}><Play aria-hidden /> Start oefenen</button>
+              {!start && <p id={`start-help-${t.id}`} className="text-sm">Kies eerst de leerstof hierboven.</p>}
+              {target === 'coach' && <p className="text-sm">Voor dit vak maak ik nog geen eigen oefeningen. Je coach helpt je: typ wat je moet kennen, of scan je les.</p>}
 
               <div className="flex flex-wrap gap-2">
                 {proef && <button className="btn btn-soft" onClick={() => go({ name: 'lesson', lesson: proef })}><ClipboardCheck aria-hidden /> Proeftoets</button>}

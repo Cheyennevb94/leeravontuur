@@ -282,7 +282,7 @@ function buildHead(k: Kit, look: AvatarLook, rig: Partial<AvatarRig>): THREE.Gro
     }
     // wenkbrauw
     const brow = mesh(k.capsule(0.022, 0.1), k.mat(shade(HAIR_COLORS[look.hairColor].hex, -0.08)), undefined, 1);
-    onFace(brow, surf(s * 0.31, 0.25), 0.01, Math.PI / 2 - s * 0.18);
+    onFace(brow, surf(s * 0.31, 0.25), 0.01, Math.PI / 2 + s * 0.1);
     head.add(brow);
     // blosjes
     const blush = ell(k, k.mat('#ff8fa3', { opacity: 0.5, rough: 0.9 }), [0, 0, 0], [0.13, 0.075, 0.02]);

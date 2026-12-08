@@ -34,7 +34,9 @@ test('screenshots van alle thema’s en schermen', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Kledingkast' }).click();
-  await page.getByRole('button', { name: 'Krullen' }).click();
+  // 8.0: avatarstudio met tabs; kapsels staan onder Haar.
+  await page.getByRole('tab', { name: 'Haar' }).click();
+  await page.getByRole('button', { name: 'Krullen', exact: true }).click();
   await page.screenshot({ path: `screenshots/${info.project.name}-07-kledingkast.png`, fullPage: true });
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Verzameling' }).click();

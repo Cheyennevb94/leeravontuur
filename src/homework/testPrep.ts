@@ -127,3 +127,20 @@ export function prepPlan(today: string, testDate: string, others: { date: string
   }
   return out;
 }
+
+/**
+ * Waar brengt de knop "Start oefenen" het kind naartoe? Elke geplande toets
+ * krijgt die knop (audit 8/12, punt 8), ook als er nog geen leerstof gekozen is:
+ * - 'les': een oefenles uit de bestaande generatoren (tafels of gekozen leerstof)
+ * - 'dictee': een woordenlijst hoort bij de toets
+ * - 'huiswerk': gescand huiswerk van hetzelfde vak, met de coach
+ * - 'kies-leerstof': de app kan oefeningen maken voor dit vak, maar weet nog niet welke leerstof
+ * - 'coach': vak zonder eigen oefeningen (bv. Frans): de coach helpt met wat het kind intypt
+ */
+export type StartTarget = 'les' | 'dictee' | 'huiswerk' | 'kies-leerstof' | 'coach';
+export function startTarget(o: { subject: string; hasLesson: boolean; hasWordList: boolean; hasHomework: boolean }): StartTarget {
+  if (o.hasLesson) return 'les';
+  if (o.hasWordList) return 'dictee';
+  if (o.hasHomework) return 'huiswerk';
+  return PREP_TOPICS.some((x) => x.subject === o.subject) ? 'kies-leerstof' : 'coach';
+}

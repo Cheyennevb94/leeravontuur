@@ -79,7 +79,7 @@ export async function syncTablet(): Promise<SyncReport | null> {
     for (const r of rmap.values()) {
       if (goneLists.has(r.id)) continue; // lokaal gewist: niet terughalen
       const local = await getHw('wordLists', r.id);
-      if (r.deleted) { if (local) { await deleteHw('wordLists', r.id); pulled++; } continue; }
+      if (r.deleted) { if (local) { await deleteHw('wordLists', r.id, { fromCloud: true }); pulled++; } continue; }
       if (!local || local.updatedAt < r.updated_at) { await putHw('wordLists', fromCloudList(r)); pulled++; }
     }
     for (const l of await listHw('wordLists', p.id)) {
@@ -93,7 +93,7 @@ export async function syncTablet(): Promise<SyncReport | null> {
     for (const r of tmap.values()) {
       if (goneTests.has(r.id)) continue; // lokaal gewist: niet terughalen
       const local = await getHw('tests', r.id);
-      if (r.deleted) { if (local) { await deleteHw('tests', r.id); pulled++; } continue; }
+      if (r.deleted) { if (local) { await deleteHw('tests', r.id, { fromCloud: true }); pulled++; } continue; }
       if (!local || local.updatedAt < r.updated_at) { await putHw('tests', fromCloudTest(r)); pulled++; }
     }
     for (const t of await listHw('tests', p.id)) {
@@ -104,7 +104,7 @@ export async function syncTablet(): Promise<SyncReport | null> {
     const { data: hw } = await sb.from('homework_items').select('*').eq('child_id', p.id);
     for (const r of (hw ?? []) as Row[]) {
       const local = await getHw('homework', r.id);
-      if (r.deleted) { if (local) await deleteHw('homework', r.id); continue; }
+      if (r.deleted) { if (local) await deleteHw('homework', r.id, { fromCloud: true }); continue; }
       if (!local) { await putHw('homework', fromCloudHw(r)); pulled++; }
     }
     // Samenvatting voor de gsm

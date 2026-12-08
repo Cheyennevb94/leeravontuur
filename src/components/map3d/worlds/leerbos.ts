@@ -1,7 +1,7 @@
 // September: het magische leerbos. Dennen, paddenstoelen, een rivier met brug,
 // een waterval over de rand, vuurvliegjes en de wijze uil in de grote boom.
 import { Kit } from '../props/kit';
-import { begin, orbit } from './common';
+import { begin, orbit, tallOk } from './common';
 import { bigTree, bush, fern, flower, mushroom, pine, rock, roundTree } from '../props/nature';
 import { bridge, chest, house, lantern } from '../props/buildings';
 import { river, waterFlow, waterfall } from '../props/water';
@@ -44,9 +44,10 @@ const build: ThemeBuilder = (ctx) => {
   const fin = b.place(fk.build('eindmissie'), 0, 0, 0);
 
   // Bos: veel bomen in vrije plekken
-  for (const p of b.spots(26, { spacing: 1.0, clearance: 1.4 })) {
+  for (const p of b.spots(28, { spacing: 1.0, clearance: 1.5 })) {
     const r = rnd();
-    if (r < 0.55) pine(k, p.x, p.z, 0.8 + rnd() * 0.5, rnd() < 0.5 ? '#2f7d4a' : '#3b8f55');
+    if (!tallOk(p)) bush(k, p.x, p.z, 0.9 + rnd() * 0.3, rnd() < 0.5 ? '#4f9a45' : '#6fb04f', rnd() < 0.5 ? '#f7a8c8' : '#ffffff');
+    else if (r < 0.55) pine(k, p.x, p.z, 0.8 + rnd() * 0.5, rnd() < 0.5 ? '#2f7d4a' : '#3b8f55');
     else roundTree(k, p.x, p.z, 0.75 + rnd() * 0.35, rnd() < 0.5 ? '#5fae4e' : '#e3a73b', '#7a4b2a', rnd() < 0.3 ? '#e2493b' : null);
   }
   for (const p of b.spots(14, { spacing: 0.5, clearance: 0.9, seed: 4 })) {

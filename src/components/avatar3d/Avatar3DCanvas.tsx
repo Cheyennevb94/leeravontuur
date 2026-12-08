@@ -188,7 +188,15 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
       camera.aspect = width() / height();
       camera.updateProjectionMatrix();
       renderer.setSize(width(), height());
-      if (!controls) frameCamera(camera, framing, framing === 'volledig' && lookRef.current.pet !== 'geen');
+      // Nieuwe maat (bv. na het laden of draaien van het scherm): opnieuw kadreren.
+      target = frameCamera(camera, framing, framing === 'volledig' && lookRef.current.pet !== 'geen');
+      if (controls) {
+        const d = camera.position.distanceTo(target);
+        controls.target.copy(target);
+        controls.minDistance = d * 0.45;
+        controls.maxDistance = d * 1.5;
+        controls.update();
+      }
       kick();
     });
     ro.observe(el);

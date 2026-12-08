@@ -17,6 +17,8 @@ import type { Week } from '../domain/types';
 import { Lumi } from './art/Lumi';
 import { calendarWeeks, MONTHS, SCHOOL_MONTH_ORDER, schoolToday, shortDate, type Period } from '../domain/schoolCalendar';
 import { worldForMonth } from '../domain/worlds';
+import { lookOf } from '../domain/avatar';
+import { useAppOptional } from '../app/AppContext';
 
 type State = 'done' | 'now' | 'busy' | 'todo';
 
@@ -32,12 +34,15 @@ export interface AdventureMapProps {
   today?: string;
   /**
    * Optioneel: persoonlijke 3D-avatar voor op het eiland, bv.
-   * `() => buildAvatarMesh(look)`. Zonder factory wandelt Lumi.
+   * `() => buildAvatarMesh(look)`. Zonder factory wandelt de avatar van het
+   * actieve kind (uit de kleerkast); heeft het kind enkel een emoji, dan Lumi.
    */
   avatarFactory?: () => THREE.Object3D;
 }
 
 export function AdventureMap({ weeks, done, now, selected, onSelect, simple, schoolDays = [], today, avatarFactory }: AdventureMapProps) {
+  const app = useAppOptional();
+  const avatarLook = useMemo(() => lookOf(app?.child?.avatar), [app?.child?.avatar]);
   const st = useMemo(() => schoolToday(today, schoolDays), [today, schoolDays]);
   const cal = useMemo(() => calendarWeeks(st.year), [st.year]);
   const nowMonth = cal[now - 1]?.month ?? st.month;
@@ -134,7 +139,7 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
         {show3D && rows.length > 0 && (
           <Suspense fallback={<div className="adv-3d-wrap"><div className="adv-3d grid place-items-center">3D-wereld laden…</div></div>}>
             <Map3D world={world} stones={stones3d} now={now} selected={selected} onSelect={onSelect} reducedMotion={reducedMotion} chestOpen={chestOpen}
-              finale={{ text: world.finale, done: doneInMonth, total: lessonsInMonth, nextWeek }} avatarFactory={avatarFactory} />
+              finale={{ text: world.finale, done: doneInMonth, total: lessonsInMonth, nextWeek }} avatarFactory={avatarFactory} avatarLook={avatarLook} key={avatarLook ? JSON.stringify(avatarLook) : 'lumi'} />
           </Suspense>
         )}
         {show3D && <p className="px-3 pt-2 text-sm">Draai het eiland met je vinger. Tik op een week of op de eindmissie: je figuurtje wandelt erheen. Alle weken staan ook hieronder.</p>}

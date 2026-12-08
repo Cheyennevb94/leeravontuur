@@ -8,8 +8,8 @@ import type { AvatarKind, Grade, ThemeId } from '../domain/types';
 import { Page, TopBar } from '../components/ui';
 import { GRADES, gradeLabel, MAX_AGE, MIN_AGE } from '../domain/grades';
 import { ParentGate } from './ParentGate';
-import { AvatarBuilder } from './Wardrobe';
-import { AvatarArt, DEFAULT_PARTS, type AvatarParts } from '../components/art/AvatarArt';
+import { AvatarStage, AvatarStudio } from './Wardrobe';
+import { DEFAULT_LOOK, type AvatarLook } from '../domain/avatar';
 
 const AVATARS: Record<AvatarKind, string[]> = {
   jongen: ['👦', '👦🏽', '👦🏿', '🧒'],
@@ -29,7 +29,8 @@ export function Onboarding() {
   const [age, setAge] = useState(7);
   const [grade, setGrade] = useState<Grade>(2);
   const [figure, setFigure] = useState(true);
-  const [parts, setParts] = useState<AvatarParts>(DEFAULT_PARTS);
+  const [look, setLook] = useState<AvatarLook>(DEFAULT_LOOK);
+  const noUnlocks = useState(() => new Set<string>())[0];
   const [emoji, setEmoji] = useState('🦊');
   const [colors, setColors] = useState<string[]>([]);
   const [themes, setThemes] = useState<ThemeId[]>([]);
@@ -45,7 +46,7 @@ export function Onboarding() {
   const canNext = step === 0 ? name.trim().length >= 1 && name.trim().length <= 20 : step === 3 ? themes.length >= 1 : true;
 
   async function finish() {
-    const p = repo.newProfile({ name: name.trim(), age, grade, avatar: figure ? { kind: 'eigen', emoji, accessories: [], parts } : { kind: 'eigen', emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
+    const p = repo.newProfile({ name: name.trim(), age, grade, avatar: figure ? { kind: 'eigen', emoji, accessories: [], look } : { kind: 'eigen', emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
     p.weekMode = weekMode;
     await repo.saveProfile(p);
     await reloadProfiles();
@@ -105,9 +106,9 @@ export function Onboarding() {
                 <button type="button" className="option" aria-pressed={!figure} onClick={() => setFigure(false)}>Dier of gezichtje</button>
               </div>
               {figure ? (
-                <div className="grid items-start gap-4 sm:grid-cols-[auto_1fr]">
-                  <AvatarArt parts={parts} size={150} label="Jouw avatar" />
-                  <AvatarBuilder parts={parts} onChange={setParts} />
+                <div className="grid items-start gap-4 md:grid-cols-[minmax(0,18rem)_1fr]">
+                  <AvatarStage look={look} label="Jouw avatar" compact />
+                  <AvatarStudio look={look} onChange={setLook} level={1} unlocked={noUnlocks} initialTab="haar" />
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">

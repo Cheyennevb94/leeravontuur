@@ -450,7 +450,7 @@ export function sanitizeProfile(p: ChildProfile): ChildProfile {
     a11y,
     avatar: p.avatar && typeof p.avatar.emoji === 'string'
       ? {
-          ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts']) as Partial<ChildProfile['avatar']>),
+          ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts', 'look']) as Partial<ChildProfile['avatar']>),
           kind: p.avatar.kind === 'jongen' || p.avatar.kind === 'meisje' ? p.avatar.kind : 'eigen',
           emoji: p.avatar.emoji.slice(0, 8),
           accessories: Array.isArray(p.avatar.accessories) ? p.avatar.accessories.filter((a): a is string => typeof a === 'string' && a.length <= 20).slice(0, 5) : [],

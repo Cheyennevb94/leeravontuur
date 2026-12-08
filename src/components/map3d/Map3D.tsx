@@ -11,6 +11,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import { Crosshair, Minus, Plus, Volume2, VolumeX } from 'lucide-react';
 import type { MonthWorld } from '../../domain/worlds';
+import type { AvatarLook } from '../../domain/avatar';
+import { animateAvatar, ANIMATION_SECONDS, buildAvatarMesh, resetPose } from '../avatar3d/buildAvatar';
 import { initialMapSound, MAP_SOUND_KEY, missionFor, trailLayout, type StoneInfo } from './layout';
 import { MapEngine, type Pick } from './engine';
 import { loadWorld } from './worlds';
@@ -38,17 +40,33 @@ export interface Map3DProps {
   /**
    * Optioneel: maakt de persoonlijke avatar (bv. () => buildAvatarMesh(look)).
    * Wordt één keer per kaart aangeroepen; de kaart schaalt de figuur naar
-   * ±1,1 eenheden hoog, zet hem op de grond en ruimt hem op bij het sluiten.
-   * Zonder factory: een eenvoudige Lumi.
+   * ±1,35 eenheden hoog, zet hem op de grond en ruimt hem op bij het sluiten.
+   * Zonder factory: de persoonlijke avatar uit `avatarLook`, anders Lumi.
    */
   avatarFactory?: () => THREE.Object3D;
+  /** Uiterlijk van het kind (lookOf(child.avatar)); undefined = Lumi wandelt. */
+  avatarLook?: AvatarLook;
+}
+
+/** Persoonlijke 3D-avatar (zelfde figuur als in de kleerkast), zonder huisdier, weinig polygonen. */
+function lookFactory(look: AvatarLook) {
+  return () => buildAvatarMesh(look, { pet: false, shadow: true, detail: 'laag' });
+}
+
+// Stapanimatie van de kleerkast-avatar; loopt in een lus zolang de wandeling duurt.
+const STEP_LOOP = (Math.PI * 2 / 8) * 3;
+function walkPose(fig: THREE.Object3D, t: number | null) {
+  if (!fig.userData.rig) return;
+  if (t === null) { resetPose(fig); return; }
+  const tt = t < 0.3 ? t : 0.3 + ((t - 0.3) % STEP_LOOP);
+  animateAvatar(fig, 'wandelen', Math.min(tt, ANIMATION_SECONDS.wandelen - 0.31));
 }
 
 type Focus = { kind: 'week'; week: number } | { kind: 'finale' } | null;
 
 const STATE_ICON: Record<StoneInfo['state'], string> = { done: '★', now: '●', busy: '◐', todo: '○' };
 
-export default function Map3D({ world, stones, now, selected, onSelect, reducedMotion, chestOpen, finale, avatarFactory }: Map3DProps) {
+export default function Map3D({ world, stones, now, selected, onSelect, reducedMotion, chestOpen, finale, avatarFactory, avatarLook }: Map3DProps) {
   const host = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<MapEngine | null>(null);
@@ -59,7 +77,7 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
   const voiceRef = useRef<{ base: number; wave: OscillatorType }>({ base: 523.25, wave: 'sine' });
   const [loading, setLoading] = useState(true);
   const [focus, setFocus] = useState<Focus>(null);
-  const factoryRef = useRef(avatarFactory);
+  const factoryRef = useRef(avatarFactory ?? (avatarLook ? lookFactory(avatarLook) : undefined));
 
   const play = useCallback((name: SfxName) => {
     if (!soundRef.current) return;
@@ -81,6 +99,7 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
       engine = new MapEngine(el, {
         reducedMotion,
         avatarFactory: factoryRef.current,
+        avatarAnimate: walkPose,
         labels,
         onPick: (p: Pick) => {
           play('tik');
@@ -191,7 +210,7 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
       <div className="adv-3d-mission" aria-live="polite">
         {focus?.kind === 'finale' ? (
           <>
-            <div className="min-w-0 flex-1">
+            <div className="adv-3d-mission-text">
               <p className="adv-3d-mission-kind" data-kind="finale">Eindmissie</p>
               <p className="font-bold">{finale.text}</p>
               <p className="text-sm">{chestOpen ? 'Alles gedaan. De schat is van jou!' : `${finale.done} van ${finale.total} lessen gedaan.`}</p>
@@ -204,7 +223,7 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
           </>
         ) : focusStone && mission ? (
           <>
-            <div className="min-w-0 flex-1">
+            <div className="adv-3d-mission-text">
               <p className="adv-3d-mission-kind" data-kind={mission.kind}>{mission.title} · week {focusStone.week}</p>
               <p className="text-sm">{mission.text}</p>
             </div>

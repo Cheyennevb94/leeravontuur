@@ -16,7 +16,10 @@ import { localDay } from '../domain/dates';
 import { WorldScene } from '../components/art/WorldScene';
 import { LumiSays } from '../components/art/Lumi';
 import { AdventureMap } from '../components/AdventureMap';
+import { AvatarView } from '../components/avatar3d/AvatarView';
+import { lookOf } from '../domain/avatar';
 import { SyncBadge } from './family/FamilyCenter';
+import { useLastLesson } from '../sync/resume';
 
 const SUBJECT_LABEL = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' } as const;
 const SUBJECT_ICON = { rekenen: '🔢', nederlands: '📖', wo: '🌍', arabisch: '🌙' } as const;
@@ -44,6 +47,7 @@ export function ChildHome() {
   const [viewWeek, setViewWeek] = useState<number | null>(null);
   // 7.0 fase 4b: lessen van een vorig leerjaar blijven te herhalen.
   const [viewGrade, setViewGrade] = useState<Grade | null>(null);
+  const resume = useLastLesson(child?.id, child?.grade);
 
   useEffect(() => {
     if (!child) return;
@@ -71,6 +75,9 @@ export function ChildHome() {
   const todayIdx = weekdayIndex();
   const isNow = shownWeek === nowWeek && viewGrade === null;
   const upNext = nextLesson(plan, done, isNow ? todayIdx : 0);
+  // Verder waar je was (ook als die les op een ander toestel begonnen werd en via sync binnenkwam).
+  const resumeLesson = resume && resume.kind === 'bezig' && resume.grade === child.grade && isNow
+    ? getProgram(child.grade)[resume.week - 1]?.lessons[resume.lesson - 1] ?? null : null;
 
   /** Vakknop: volgende les van dat vak in deze week (of de eerste). */
   function openSubject(s: 'rekenen' | 'nederlands' | 'wo') {
@@ -95,7 +102,15 @@ export function ChildHome() {
       <section className={`hero px-5 pt-5 ${simple ? "pb-5" : "pb-36 sm:pb-40"}`} aria-labelledby="hallo">
         {!simple && <div className="hero-scene"><WorldScene theme={child.theme} /></div>}
         <div className="relative flex flex-wrap items-center gap-4">
-          <Avatar child={child} size={84} />
+          {/* 8.0: de eigen avatar, ten voeten uit (3D waar het kan); tikken opent de kledingkast. */}
+          {(() => {
+            const look = lookOf(child.avatar);
+            return look ? (
+              <button type="button" className="avatar-hero rounded-3xl" onClick={() => go({ name: 'wardrobe' })} aria-label="Mijn avatar aanpassen">
+                <AvatarView look={look} framing="volledig" size={simple ? 96 : 124} label={`Avatar van ${child.name}`} />
+              </button>
+            ) : <Avatar child={child} size={84} />;
+          })()}
           <div className="min-w-48 flex-1">
             <p id="hallo" className="display text-3xl">Hoi {child.name}!</p>
             <p className="font-bold">Level {lvl.level}: {lvl.name}</p>
@@ -116,8 +131,13 @@ export function ChildHome() {
               ? isNow ? `Zin in de volgende les? We gaan verder met ${SUBJECT_LABEL[upNext.subject].toLowerCase()}.` : `Je kijkt naar week ${shownWeek}.`
               : weekDone === week.lessons.length ? 'Alle lessen van deze week zijn klaar. Knap! Speel een spelletje of herhaal iets.' : 'Kies een les hieronder.'}
           </LumiSays>
-          {upNext && (
-            <button className="btn justify-self-start text-xl" aria-label={`Start de volgende les: ${upNext.title}`} onClick={() => go({ name: 'lesson', lesson: upNext })}>
+          {resumeLesson && (
+            <button className="btn justify-self-start text-xl" aria-label={`Verder waar je was: ${resumeLesson.title}`} onClick={() => go({ name: 'lesson', lesson: resumeLesson })}>
+              <Play aria-hidden /> <span>Verder waar je was: {resumeLesson.title}</span>
+            </button>
+          )}
+          {upNext && upNext.id !== resumeLesson?.id && (
+            <button className={`btn justify-self-start text-xl ${resumeLesson ? 'btn-soft' : ''}`} aria-label={`Start de volgende les: ${upNext.title}`} onClick={() => go({ name: 'lesson', lesson: upNext })}>
               <Play aria-hidden /> <span>{upNext.title}</span>
             </button>
           )}

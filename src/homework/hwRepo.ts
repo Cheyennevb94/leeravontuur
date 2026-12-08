@@ -20,11 +20,12 @@ export async function getHw<S extends HwStore>(store: S, id: string): Promise<Le
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ((await getDB()) as any).get(store, id);
 }
-export async function deleteHw(store: HwStore, id: string): Promise<void> {
+/** fromCloud = de cloud meldde zelf dat het gewist is: dan niets meer terugmelden. */
+export async function deleteHw(store: HwStore, id: string, opts: { fromCloud?: boolean } = {}): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await ((await getDB()) as any).delete(store, id);
   // Audit 8/12: onthouden tot de cloud het weet (anders komt het terug bij de volgende synchronisatie).
-  if (store === 'tests' || store === 'wordLists') markDeleted(store, id);
+  if (!opts.fromCloud && (store === 'tests' || store === 'wordLists')) markDeleted(store, id);
 }
 
 // ---------- Instellingen ----------

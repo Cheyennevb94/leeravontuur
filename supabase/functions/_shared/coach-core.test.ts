@@ -120,3 +120,14 @@ describe('4.1: modelkeuze, handschrift, fouten', () => {
     expect(reserveError('limiet-dag').code).toBe('limiet');
   });
 });
+
+describe('coach-server: maandgrens Europe/Brussels', () => {
+  it('maand begint om middernacht Belgische tijd (winter en zomer)', async () => {
+    const { monthStartBrussels } = await import('./coach-core.ts');
+    expect(monthStartBrussels(new Date('2026-12-08T12:00:00Z'))).toBe('2026-11-30T23:00:00.000Z');
+    // 1 december 00:30 in Brussel = 30 november 23:30 UTC: al de nieuwe maand
+    expect(monthStartBrussels(new Date('2026-11-30T23:30:00Z'))).toBe('2026-11-30T23:00:00.000Z');
+    expect(monthStartBrussels(new Date('2026-11-30T22:30:00Z'))).toBe('2026-10-31T23:00:00.000Z');
+    expect(monthStartBrussels(new Date('2026-07-15T10:00:00Z'))).toBe('2026-06-30T22:00:00.000Z');
+  });
+});

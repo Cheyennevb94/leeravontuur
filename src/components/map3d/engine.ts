@@ -22,6 +22,11 @@ export type Pick = { kind: 'week'; week: number } | { kind: 'finale' };
 export interface EngineOpts {
   reducedMotion: boolean;
   avatarFactory?: () => THREE.Object3D;
+  /**
+   * Optioneel: laat de figuur stappen tijdens het wandelen
+   * (t = seconden sinds de start van de wandeling, null = rusthouding).
+   */
+  avatarAnimate?: (fig: THREE.Object3D, t: number | null) => void;
   onPick: (p: Pick) => void;
   onSound: (name: SfxName) => void;
   onFail: () => void;
@@ -44,6 +49,7 @@ export class MapEngine {
   private markers: THREE.Group | null = null;
   private theme: WorldTheme | null = null;
   private avatar: THREE.Group;
+  private fig: THREE.Object3D | null = null;
   private ring: THREE.Mesh | null = null;
   private curve: THREE.CatmullRomCurve3 | null = null;
   private pts: Pt[] = [];
@@ -53,7 +59,6 @@ export class MapEngine {
   private reacts: { obj: THREE.Object3D; start: number; y: number; ry: number; custom?: (t: number) => void }[] = [];
   private raf = 0;
   private needs = true;
-  private lastFrame = 0;
   private lastAmbient = 0;
   private t0 = performance.now();
   private lastTouch = performance.now();
@@ -86,8 +91,9 @@ export class MapEngine {
     this.avatar = new THREE.Group();
     this.avatar.name = 'avatar';
     let fig: THREE.Object3D | null = null;
-    try { fig = o.avatarFactory ? fitAvatar(o.avatarFactory()) : null; } catch { fig = null; }
-    this.avatar.add(fig ?? placeholderAvatar());
+    try { fig = o.avatarFactory ? o.avatarFactory() : null; } catch { fig = null; }
+    this.fig = fig;
+    this.avatar.add(fig ? fitAvatar(fig) : placeholderAvatar());
     this.scene.add(this.avatar);
 
     this.controls = new OrbitControls(this.camera, c);
@@ -245,6 +251,7 @@ export class MapEngine {
     c.removeEventListener('webglcontextlost', this.onLost);
     if (this.themeRoot) disposeTree(this.themeRoot);
     if (this.markers) disposeTree(this.markers);
+    try { (this.fig?.userData.dispose as (() => void) | undefined)?.(); } catch { /* al opgeruimd */ }
     disposeTree(this.avatar);
     this.bg?.dispose();
     this.renderer.dispose();
@@ -290,8 +297,6 @@ export class MapEngine {
   private loop = (now: number) => {
     this.raf = 0;
     if (this.disposed) return;
-    const dt = Math.min(0.1, (now - (this.lastFrame || now)) / 1000);
-    this.lastFrame = now;
     const t = (now - this.t0) / 1000;
     let busy = false;
 
@@ -310,6 +315,7 @@ export class MapEngine {
         this.avatar.rotation.y = Math.atan2(tan.x * dir, tan.z * dir);
       }
       this.followCamera(0.06);
+      if (this.fig && this.o.avatarAnimate) this.o.avatarAnimate(this.fig, p >= 1 ? null : (now - w.start) / 1000);
       if (p >= 1) { this.walk = null; this.avatar.rotation.y = 0; this.o.onSound('aangekomen'); }
       busy = true;
     }
