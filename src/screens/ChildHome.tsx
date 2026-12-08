@@ -1,3 +1,4 @@
+import { gradeLabel } from '../domain/grades';
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Coins, Gamepad2, Gift, Moon, Play, Repeat, Settings, Shirt, Sparkles, Star, Users, HeartHandshake, Languages } from 'lucide-react';
 import { useApp, type Route } from '../app/AppContext';
@@ -9,7 +10,7 @@ import { resolveQuestion } from '../content/resolve';
 import { levelForXp } from '../domain/gamification';
 import { dueReviews } from '../domain/adaptive';
 import { DAY_LABELS, nextLesson, weekPlan, weekdayIndex } from '../domain/planning';
-import type { Lesson, LessonResult, ReviewItem } from '../domain/types';
+import type { Grade, Lesson, LessonResult, ReviewItem } from '../domain/types';
 import { Avatar, Meter, Page } from '../components/ui';
 import { localDay } from '../domain/dates';
 import { WorldScene } from '../components/art/WorldScene';
@@ -41,6 +42,8 @@ export function ChildHome() {
   const [results, setResults] = useState<LessonResult[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [viewWeek, setViewWeek] = useState<number | null>(null);
+  // 7.0 fase 4b: lessen van een vorig leerjaar blijven te herhalen.
+  const [viewGrade, setViewGrade] = useState<Grade | null>(null);
 
   useEffect(() => {
     if (!child) return;
@@ -48,7 +51,8 @@ export function ChildHome() {
     repo.dueReviewItems(child.id).then(setReviews);
   }, [child]);
 
-  const program = useMemo(() => (child ? getProgram(child.grade) : []), [child]);
+  const earlierGrades = useMemo(() => (child ? [...new Set(child.gradeHistory.map((g) => g.grade))].filter((g) => g < child.grade).sort() : []), [child]);
+  const program = useMemo(() => (child ? getProgram(viewGrade ?? child.grade) : []), [child, viewGrade]);
   if (!child) return null;
   const nowWeek = childWeek(child);
   const st = schoolToday(undefined, child.schoolDays ?? []);
@@ -65,12 +69,12 @@ export function ChildHome() {
   const simple = child.a11y.simpleScreens;
   const plan = weekPlan(week, { arabicEnabled: child.arabicEnabled, lessonDays: child.plan?.lessonDays, arabicDays: child.plan?.arabicDays });
   const todayIdx = weekdayIndex();
-  const isNow = shownWeek === nowWeek;
+  const isNow = shownWeek === nowWeek && viewGrade === null;
   const upNext = nextLesson(plan, done, isNow ? todayIdx : 0);
 
   /** Vakknop: volgende les van dat vak in deze week (of de eerste). */
   function openSubject(s: 'rekenen' | 'nederlands' | 'wo') {
-    const w = program[nowWeek - 1];
+    const w = getProgram(child!.grade)[nowWeek - 1];
     const ls = w.lessons.filter((l) => l.subject === s);
     const l = ls.find((x) => !done.has(x.id)) ?? ls[0];
     if (l) go({ name: 'lesson', lesson: l });
@@ -189,6 +193,13 @@ export function ChildHome() {
       {/* Avonturenkaart */}
       <section className="card mt-6" aria-labelledby="trailtitle">
         <h2 id="trailtitle" className="display text-2xl">Jouw avonturenkaart</h2>
+        {earlierGrades.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Leerjaar op de kaart">
+            {[...earlierGrades, child.grade].map((g) => (
+              <button key={g} className="option !min-h-11" aria-pressed={(viewGrade ?? child.grade) === g} onClick={() => { setViewGrade(g === child.grade ? null : g); setViewWeek(null); }}>{g === child.grade ? 'Dit leerjaar' : `Herhaal ${gradeLabel(g)}`}</button>
+            ))}
+          </div>
+        )}
         <p className="mb-3 text-sm">{goals[week.month - 1].goal} Tik op een steen om die week te bekijken. Eerdere weken kan je altijd nog oefenen.</p>
         <AdventureMap weeks={program} done={(w) => w.lessons.filter((l) => done.has(l.id)).length} now={nowWeek} selected={shownWeek} onSelect={(w) => { setViewWeek(w); document.getElementById('weektitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth', block: 'start' }); }} simple={simple} schoolDays={child.schoolDays} />
       </section>

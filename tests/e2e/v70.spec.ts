@@ -153,3 +153,20 @@ test('rapportanalyse: ouder vult een rapport zelf in, niets bewaard zonder beves
   await page.getByRole('button', { name: 'Bewaar en analyseer' }).click();
   await expect(page.getByRole('heading', { name: 'Oefenvoorstel' })).toBeVisible();
 });
+
+test('nieuw schooljaar: ouder bevestigt de overgang, alles blijft bewaard en het vorige leerjaar blijft te herhalen', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-06-20T10:00:00+02:00'));
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false });
+  await page.getByRole('button', { name: 'Voor ouders' }).click();
+  await page.getByLabel('Pincode', { exact: true }).fill(PIN);
+  await page.getByRole('button', { name: 'Openen' }).click();
+  const banner = page.getByRole('region', { name: 'Nieuw schooljaar voor Mila' });
+  await expect(banner.getByText('Gaat Mila na de zomer naar het 4de leerjaar?')).toBeVisible();
+  await banner.getByRole('button', { name: 'Ja, naar het 4de leerjaar' }).click();
+  await expect(banner).toHaveCount(0);
+  await page.getByRole('button', { name: 'Terug' }).first().click();
+  await expect(page.getByRole('button', { name: 'Herhaal 3de leerjaar' })).toBeVisible();
+  await page.getByRole('button', { name: 'Herhaal 3de leerjaar' }).click();
+  await expect(page.getByRole('button', { name: 'Herhaal 3de leerjaar' })).toHaveAttribute('aria-pressed', 'true');
+});

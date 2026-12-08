@@ -48,6 +48,8 @@ export interface ChildProfile {
   schoolDays?: import('./schoolCalendar').Period[];
   /** v4 (7.0): levensbeschouwelijk vak op school. Gevoelig (AVG art. 9): blijft op het toestel, nooit in sync of AI. Islamitische kaartjes volgen arabicEnabled. */
   schoolCourse?: import('../content/religions/courses').CourseChoice;
+  /** 7.0: afgesloten schooljaren (overgang bevestigd door de ouder). */
+  schoolYears?: import('./transition').ArchivedYear[];
   /** v3.1, optioneel: weekplanning door ouder gekozen (0 = maandag). */
   plan?: { lessonDays: number[]; arabicDays: number[] };
   /** v3.1, optioneel: stickerbord. Sleutel = plek 0..11, waarde = stickerindex. */

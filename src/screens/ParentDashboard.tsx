@@ -23,6 +23,8 @@ import { THEMES } from '../themes/themes';
 import { ARABIC_LEVELS } from '../content/arabicData';
 import { calendarWeekSince, childWeek, getProgram, WEEKS } from '../content/program';
 import { SchoolDaysEditor } from './SchoolCalendarSettings';
+import { applyTransition, transitionDue, transitionText } from '../domain/transition';
+import { brusselsDay } from '../domain/schoolCalendar';
 import { CHOICE_LABEL, SCHOOL_COURSES, type CourseChoice } from '../content/religions/courses';
 import { Avatar, Page, TopBar } from '../components/ui';
 import { GRADES, gradeLabel, MAX_AGE, MIN_AGE } from '../domain/grades';
@@ -50,6 +52,31 @@ const csvCell = (v: unknown) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
+/** 7.0 fase 4b: einde schooljaar. De ouder kiest; er gebeurt nooit iets vanzelf en er wordt niets gewist. */
+function TransitionBanner({ child }: { child: ChildProfile }) {
+  const { reloadProfiles } = useApp();
+  const [later, setLater] = useState(false);
+  const year = transitionDue(child, brusselsDay());
+  if (year === null || later) return null;
+  const t = transitionText(child, year);
+  const choose = async (choice: 'over' | 'blijft') => {
+    await repo.saveProfile(applyTransition(child, year, choice));
+    await reloadProfiles();
+  };
+  return (
+    <section className="card mb-4 grid gap-2" aria-label={`Nieuw schooljaar voor ${child.name}`}>
+      <h2 className="text-xl font-bold">{t.title}</h2>
+      <p>{t.question}</p>
+      <p className="text-sm">Alles blijft bewaard: resultaten, XP, munten, badges, kleding, rapporten en beloningen. Eerdere lessen blijven te herhalen. Arabisch volgt zijn eigen niveau. Je kan het leerjaar later altijd aanpassen bij Profielen.</p>
+      <div className="flex flex-wrap gap-2">
+        {t.next ? <button className="btn" onClick={() => choose('over')}>Ja, naar het {t.next}</button> : <button className="btn" onClick={() => choose('over')}>Afsluiten en alles bewaren</button>}
+        {t.next && <button className="btn btn-soft" onClick={() => choose('blijft')}>Blijft in het {gradeLabel(child.grade)}</button>}
+        <button className="btn btn-ghost" onClick={() => setLater(true)}>Later</button>
+      </div>
+    </section>
+  );
+}
+
 export function ParentDashboard() {
   const { go, profiles, child, parentUnlocked } = useApp();
   const [tab, setTab] = useState<Tab>('overzicht');
@@ -68,6 +95,7 @@ export function ParentDashboard() {
           ))}
         </div>
         <div className="-mt-2 mb-4"><button className="btn btn-soft" onClick={() => go({ name: 'print' })}><Printer aria-hidden /> Werkboeken</button></div>
+        {profiles.map((p) => <TransitionBanner key={p.id} child={p} />)}
         {profiles.length > 0 && !NO_CHILD_TABS.includes(tab) && (
           <div className="mb-4 flex flex-wrap gap-2" aria-label="Kind kiezen">
             {profiles.map((p) => (

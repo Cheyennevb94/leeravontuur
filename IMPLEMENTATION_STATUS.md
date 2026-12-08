@@ -18,7 +18,7 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D1 §10 3D-avonturenkaart | Gepland (fase 5); 2D-kaart per maand is de terugval | – | – |
 | D1 §11 Twaalf maandwerelden | Geïmplementeerd (kaart en kleuren); eigen landschappen/missies in 3D: gepland | `domain/worlds.ts` | `schoolCalendar.test.ts` |
 | D1 §12 Vlaamse schoolkalender, vakanties, studiedagen | Automatisch getest (2026–27, 2027–28 gecontroleerd) | `domain/schoolCalendar.ts`, `screens/SchoolCalendarSettings.tsx`, `SCHOOL_CALENDAR.md` | `schoolCalendar.test.ts` |
-| D1 §13 Schooljaarovergang | Gepland (fase 4b) | – | – |
+| D1 §13 Schooljaarovergang | Automatisch getest: ouder bevestigt vanaf 15 juni, archief per schooljaar, niets gewist, vorig leerjaar te herhalen op de kaart | `domain/transition.ts`, `ParentDashboard.tsx`, `ChildHome.tsx` | unit, `v70.spec.ts` |
 | D1 §14–15 Leerjaar 1 t.e.m. 6 | Automatisch getest: 6 × 52 weken × 4 lessen × 6 vragen (7.488); 2de/3de bewezen onveranderd (hash); menselijke inhoudscontrole vereist. AI-coach behandelt 1 als 2 en 4–6 als 3 (Edge Function nog aan te passen) | `content/*Grades*.ts`, `domain/grades.ts`, `CURRICULUM_SOURCES.md` | `content.test.ts`, `snapshot.test.ts`, `v70.spec.ts` |
 | D1 §16 Adaptieve motor | Gedeeltelijk (Leitner, moeilijke doelen) | `domain/adaptive.ts` | unit |
 | D1 §17–18 Rapportscanner en -analyse | Automatisch getest (fictieve rapporten); lokaal, nakijken verplicht, godsdienstscore nooit in voorstel; niet getest met een echt rapport | `homework/report.ts`, `screens/hw/ReportScanner.tsx`, `REPORT_ANALYSIS.md` | unit, `v70.spec.ts` |
