@@ -39,6 +39,7 @@ export function RemoteParent() {
               {kids.map((k) => <button key={k.id} className="option !min-h-12" aria-pressed={sel === k.id} onClick={() => setSel(k.id)}>{k.display_name} ({gradeOrdinal(k.grade)} lj.)</button>)}
             </div>
             {sel && <RemoteChild key={sel} childId={sel} />}
+            <p className="card text-sm"><b>Schoolrapport toevoegen?</b> Dat doe je op het toestel van je kind (bv. de tablet): tik op “Voor ouders”, geef de pincode in en kies “Schoolrapport toevoegen”. Rapporten blijven op dat toestel en gaan nooit naar de cloud.</p>
             {sel && (
               <details className="card">
                 <summary className="cursor-pointer font-bold">Dit kind uit de cloud wissen</summary>

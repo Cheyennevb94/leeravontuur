@@ -94,10 +94,13 @@ export function ParentDashboard() {
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
           {(['overzicht', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+            <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t === 'rapporten' ? 'Schoolrapporten' : t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
-        <div className="-mt-2 mb-4"><button className="btn btn-soft" onClick={() => go({ name: 'print' })}><Printer aria-hidden /> Werkboeken</button></div>
+        <div className="-mt-2 mb-4 flex flex-wrap gap-2">
+          <button className="btn btn-soft" onClick={() => go({ name: 'print' })}><Printer aria-hidden /> Werkboeken</button>
+          {profiles.length > 0 && <button className="btn btn-soft" onClick={() => setTab('rapporten')}><FileText aria-hidden /> Schoolrapport toevoegen</button>}
+        </div>
         {profiles.map((p) => <TransitionBanner key={p.id} child={p} />)}
         {profiles.length > 0 && !NO_CHILD_TABS.includes(tab) && (
           <div className="mb-4 flex flex-wrap gap-2" aria-label="Kind kiezen">

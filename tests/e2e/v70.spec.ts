@@ -138,7 +138,8 @@ test('rapportanalyse: ouder vult een rapport zelf in, niets bewaard zonder beves
   await page.getByRole('button', { name: 'Voor ouders' }).click();
   await page.getByLabel('Pincode', { exact: true }).fill(PIN);
   await page.getByRole('button', { name: 'Openen' }).click();
-  await page.getByRole('tab', { name: 'Rapporten' }).click();
+  await page.getByRole('button', { name: 'Schoolrapport toevoegen' }).click();
+  await expect(page.getByRole('tab', { name: 'Schoolrapporten' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Nieuw rapport' }).click();
   await page.getByRole('button', { name: /Zelf invullen/ }).click();
   await expect(page.getByRole('heading', { name: 'Kijk de resultaten na' })).toBeVisible();
