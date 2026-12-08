@@ -77,3 +77,44 @@ Uniciteit (3.0-meting): leerjaar 2 had ±680 en leerjaar 3 ±800 verschillende v
 - `src/spelling/builtinLists.ts`: 9 eigen oefenlijsten (2de lj.: korte/lange klanken, ei-ij, au-ou, verkleinwoorden; 3de lj.: dubbele medeklinkers, d/t, meervoud, hoofdletters), elk woord met voorbeeldzin. Status: **concept, leerkrachtcontrole nodig**.
 - `src/spelling/spelling.ts`: korte regels per categorie in kindertaal. Status: concept.
 - Rekencoach (`src/coach/localCoach.ts`): strategieën brug over het tiental, splitsen in T en E, terugtellen, maal via 5×, delen via de tafel.
+
+## 7.0 leerjaar 1-6
+Status: **automatisch gevalideerd, nog niet nagekeken door een leerkracht.** Bronnen en datums staan in `CURRICULUM_SOURCES.md`. De verdeling over de leerjaren is een eigen keuze (deel B).
+
+- Elk leerjaar (1 tot 6) heeft 52 weken × 4 lessen × 6 vragen, dus 208 lessen en 1.248 vragen. In totaal zijn dat 7.488 vragen.
+- **2de en 3de leerjaar zijn ongewijzigd.** Ze gebruiken dezelfde generatoren (`math.ts`, `dutch.ts`, `woQuestion`). Een hash van het volledige programma (lokale test, niet ingecheckt) bevestigt dit.
+- Nieuwe code:
+  - rekenen: `src/content/mathGrades.ts`
+  - taal: `dutchGrades.ts` en `dutchGradesData.ts`
+  - WO: `woGrades.ts`
+  - leerjaarhulpjes: `src/domain/grades.ts`
+- Doelen: `g1-*`, `g4-*`, `g5-*` en `g6-*` (rek, ned, wo), met hetzelfde patroon als hierboven.
+
+| Leerjaar | Rekenen | Nederlands | WO |
+|---|---|---|---|
+| 1ste | getallen tot 20, splitsen, + en − tot 20 (ook over 10 in niveau 3), geld tot 20 euro, klok (uur, half), meten, vormen, kalender, wegen, eenvoudige vraagstukken, helften | klanken hakken en plakken, technisch lezen (korte klankzuivere woorden), luisteren, rijmen, meervoud, eenvoudige zinnen, korte leesteksten | eigen feiten 1ste leerjaar (seizoenen, lichaam, verkeer, dieren, natuur, tijd, ruimte, techniek, samenleving) |
+| 4de | getallen tot 10 000, tafels en deeltafels, deling met rest, cijferen, breuken (gelijke noemers, deel van een getal), kommagetallen (tienden), oppervlakte van een rechthoek, inhoud (l/dl/cl), delers en deelbaarheid, klok tot op 5 min | spelling (ei/ij, au/ou, lettergrepen), werkwoordspelling tegenwoordige tijd (stam + t), woordenschat, woordsoorten, zinsdelen (pv, ow), leesteksten | feiten 3de en 4de leerjaar |
+| 5de | getallen tot 1 000 000 en een miljard, kommagetallen (honderdsten), breuken (gelijknamig maken), procenten (inleiding), cijferend vermenigvuldigen en delen, oppervlakte, inhoud, schaal (inleiding), gemiddelde, priemgetallen | werkwoorden: verleden tijd en voltooid deelwoord ('t kofschip), sterke werkwoorden, synoniemen, uitdrukkingen, voegwoorden, leesteksten | feiten 4de en 5de leerjaar |
+| 6de | grote getallen, bewerkingen met breuken, kommagetallen en procenten, schaal, inhoud en volume, gemiddelde, ggd/kgv, cijferen | werkwoordspelling met inversie, alle tijden, zinsontleding, woordenschat, langere leesteksten | feiten 4de tot 6de leerjaar |
+
+**Validatie (`src/content/content.test.ts`):**
+- Alle zes leerjaren worden getest.
+- Rekenen: antwoorden worden opnieuw berekend, met aparte blokken voor kommagetallen, breuken, procenten, "deel van" en priemgetallen.
+- Nederlands:
+  - de 't kofschip-regel bij zwakke werkwoorden
+  - klanken die samen het woord vormen
+  - unieke plaatjes
+  - spellingparen
+  - rijmgroepen
+  - minstens 6 leesteksten per nieuw leerjaar
+- WO: minstens 5 feiten per onderwerp, zonder religieuze inhoud.
+- Elk doel heeft een label.
+
+**Beperkingen:**
+- Het 1ste leerjaar heeft minder unieke vragen (ongeveer 650 van de 1.248).
+- WO in het 4de leerjaar gebruikt ook de feiten van het 3de leerjaar.
+- Geschiedenis en aardrijkskunde komen maar kort aan bod.
+- Frans valt buiten dit jaarprogramma (aparte module vanaf het 3de leerjaar).
+- De AI-coach (Edge Function) aanvaardt nog alleen leerjaar 2 en 3. De app stuurt daarom leerjaar 1 door als 2 en leerjaar 4–6 als 3 (`coachGrade`). De Edge Function moet nog aangepast worden.
+
+**Werkboeken:** rekenen en Nederlands voor het 1ste, 4de, 5de en 6de leerjaar (`rek1`…`ned6`) staan in `src/print/WorkbookDocument.tsx` en `scripts/make-pdfs.mjs`, samen 16 werkboeken. De PDF's zijn nog niet opnieuw gemaakt (geen build in deze fase).

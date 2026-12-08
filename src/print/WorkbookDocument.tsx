@@ -20,7 +20,16 @@ export const WORKBOOKS: Book[] = [
   { id: 'rek3', title: 'Rekenen – 3de leerjaar', grade: 3, subject: 'rekenen', theme: 'geometrie' },
   { id: 'ned3', title: 'Nederlands – 3de leerjaar', grade: 3, subject: 'nederlands', theme: 'oceaan' },
   { id: 'wo3', title: 'Wereldoriëntatie – 3de leerjaar', grade: 3, subject: 'wo', theme: 'dino' },
-  { id: 'ar2', title: 'Arabisch en Koranvoorbereiding – vervolgniveau', subject: 'arabisch', arabicLevels: [7, 8, 9, 10, 11, 12, 13, 14], theme: 'regenboog' }
+  { id: 'ar2', title: 'Arabisch en Koranvoorbereiding – vervolgniveau', subject: 'arabisch', arabicLevels: [7, 8, 9, 10, 11, 12, 13, 14], theme: 'regenboog' },
+  // 7.0: rekenen en Nederlands voor het 1ste, 4de, 5de en 6de leerjaar.
+  { id: 'rek1', title: 'Rekenen – 1ste leerjaar', grade: 1, subject: 'rekenen', theme: 'regenboog' },
+  { id: 'ned1', title: 'Nederlands – 1ste leerjaar', grade: 1, subject: 'nederlands', theme: 'vlinder' },
+  { id: 'rek4', title: 'Rekenen – 4de leerjaar', grade: 4, subject: 'rekenen', theme: 'ruimte' },
+  { id: 'ned4', title: 'Nederlands – 4de leerjaar', grade: 4, subject: 'nederlands', theme: 'natuur' },
+  { id: 'rek5', title: 'Rekenen – 5de leerjaar', grade: 5, subject: 'rekenen', theme: 'geometrie' },
+  { id: 'ned5', title: 'Nederlands – 5de leerjaar', grade: 5, subject: 'nederlands', theme: 'oceaan' },
+  { id: 'rek6', title: 'Rekenen – 6de leerjaar', grade: 6, subject: 'rekenen', theme: 'voetbal' },
+  { id: 'ned6', title: 'Nederlands – 6de leerjaar', grade: 6, subject: 'nederlands', theme: 'dino' }
 ];
 
 export interface Sheet { key: string; badge: string; heading: string; sub: string; goals: string[]; questions: Question[]; creative?: string }
@@ -157,7 +166,7 @@ export function WorkbookDocument({ book, from, to }: { book: Book; from: number;
           <li>Per week staan er oefeningen met ruimte om te schrijven. Zoveel als het kind aankan is genoeg.</li>
           <li>De oplossingen staan apart achteraan, zodat het kind ze niet meteen ziet.</li>
           <li>Achteraan zitten beloningskaartjes om uit te knippen: voor inzet, niet voor een perfecte score.</li>
-          <li>De leerdoelen volgen een eigen verdeling naar de Vlaamse minimumdoelen (einde 4de leerjaar). Stem af met het leerplan van de school.</li>
+          <li>De leerdoelen volgen een eigen verdeling naar de Vlaamse minimumdoelen (ankerpunten einde 4de en 6de leerjaar). Stem af met het leerplan van de school.</li>
           {book.subject === 'arabisch' && <li><strong>Arabisch:</strong> dit werkboek bevat geen Koranttekst. De oefeningen zijn nog niet nagekeken door een bevoegde Arabisch- of Koranleerkracht.</li>}
         </ul>
       </section>

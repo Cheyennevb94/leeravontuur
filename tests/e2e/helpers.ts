@@ -4,7 +4,7 @@ import type { Question } from '../../src/domain/types';
 
 export const PIN = '2580';
 
-export async function createProfile(page: Page, name: string, grade: 2 | 3 = 2, opts: { firstTime?: boolean; theme?: string; arabic?: boolean; start?: 'schooljaar' | 'eigen' } = {}) {
+export async function createProfile(page: Page, name: string, grade: 1 | 2 | 3 | 4 | 5 | 6 = 2, opts: { firstTime?: boolean; theme?: string; arabic?: boolean; start?: 'schooljaar' | 'eigen' } = {}) {
   await page.getByRole('button', { name: 'Nieuw profiel' }).click();
   const pin = page.getByLabel('Pincode', { exact: true });
   await pin.fill(PIN);
@@ -12,7 +12,7 @@ export async function createProfile(page: Page, name: string, grade: 2 | 3 = 2, 
   await page.getByRole('button', { name: opts.firstTime ? 'Pincode bewaren' : 'Openen' }).click();
   await page.getByLabel(/Hoe noemen we je/).fill(name);
   await page.getByRole('button', { name: 'Volgende' }).click();
-  await page.getByRole('button', { name: `${grade}de leerjaar` }).click();
+  await page.getByRole('button', { name: `${grade}${grade === 1 ? 'ste' : 'de'} leerjaar`, exact: true }).click();
   await page.getByRole('button', { name: 'Volgende' }).click();
   await page.getByRole('button', { name: 'Volgende' }).click();
   await page.getByRole('button', { name: opts.theme ?? 'Oceaanwereld' }).click();

@@ -1,6 +1,7 @@
 // Huiswerkcoach: stap voor stap, hints, tekeningen, voorbeelden, vergelijkbare
 // oefeningen, vragen stellen (typen of praten) en nakijken zonder voorzeggen.
 import { BREAK_TEXT, detectIntent } from '../../coach/intents';
+import { coachGrade } from '../../domain/grades';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, HelpCircle, Lightbulb, Plus, Send, Shuffle, Volume2 } from 'lucide-react';
 import { useApp } from '../../app/AppContext';
@@ -201,7 +202,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     const names = profiles.map((p) => p.name);
     const history: CoachTurn[] = msgs.slice(-10).map((m) => ({ role: m.from, text: maskPII(m.text, names).text }));
     const res = await askCoach({
-      mode, grade: child!.grade, subject: hw?.subject ?? 'onbekend',
+      mode, grade: coachGrade(child!.grade), subject: hw?.subject ?? 'onbekend',
       exerciseText: maskPII(ex?.text ?? '', names).text,
       childMessage: childMessage ? maskPII(childMessage, names).text : undefined,
       history, attempts

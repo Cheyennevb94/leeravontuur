@@ -157,7 +157,7 @@ const ITEMS = [{ n: 'appel', e: '🍎' }, { n: 'boek', e: '📕' }, { n: 'bal', 
 function ShopGame({ seed, onDone }: { seed: string; onDone: () => void }) {
   const { child } = useApp();
   const r = useMemo(() => rng(hashString(seed)), [seed]);
-  const rounds = useMemo(() => Array.from({ length: 5 }, () => ({ item: ITEMS[int(r, 0, ITEMS.length - 1)], price: child!.grade === 2 ? int(r, 2, 20) * 10 : int(r, 7, 99) * 5 })), [r, child]);
+  const rounds = useMemo(() => Array.from({ length: 5 }, () => ({ item: ITEMS[int(r, 0, ITEMS.length - 1)], price: child!.grade === 1 ? int(r, 1, 10) * 10 : child!.grade === 2 ? int(r, 2, 20) * 10 : int(r, 7, 99) * 5 })), [r, child]);
   const [i, setI] = useState(0);
   const [paid, setPaid] = useState<number[]>([]);
   const sum = paid.reduce((a, b) => a + b, 0);

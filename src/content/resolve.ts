@@ -1,5 +1,5 @@
 // Centrale resolver voor alle lesidentificaties.
-//   Schoollessen:  g2-w03-l1     vragen: g2-w03-l1-q4
+//   Schoollessen:  g2-w03-l1     vragen: g2-w03-l1-q4   (leerjaar 1–6)
 //   Arabisch:      ar-l03-2      vragen: ar-l03-2-q4
 //   Herhaling:     review-YYYY-MM-DD (samengesteld, niet opvraagbaar)
 import type { Lesson, Question } from '../domain/types';
@@ -10,7 +10,7 @@ import { ARABIC_LEVELS } from './arabicData';
 export type LessonKind = 'school' | 'arabisch' | 'herhaling' | 'onbekend';
 
 export function lessonKind(id: string): LessonKind {
-  if (/^g[23]-w\d{2}-l[1-4]$/.test(id)) return 'school';
+  if (/^g[1-6]-w\d{2}-l[1-4]$/.test(id)) return 'school';
   if (/^ar-l\d{2}-\d+$/.test(id)) return 'arabisch';
   if (id.startsWith('review-')) return 'herhaling';
   return 'onbekend';

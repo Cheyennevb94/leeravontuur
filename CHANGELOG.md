@@ -1,6 +1,10 @@
 # Changelog
 
 
+
+## 7.0.0-alpha.3 (8 december 2026, testversie)
+- Leerjaar 1 tot 6: elk een volledig jaarprogramma (rekenen, Nederlands, WO) en werkboeken. 2de en 3de leerjaar ongewijzigd.
+- Rapportscanner: rapport fotograferen of zelf invullen, verplicht nakijken, analyse en oefenvoorstel. Blijft op het toestel.
 ## 7.0.0-alpha.2 (8 december 2026, testversie)
 - Installatiecentrum voor Android, iPhone/iPad en Windows met QR-code; updates wachten tot er geen les bezig is.
 - Natuurlijkere voorleesstem: juiste uitspraak van ×, :, €, breuken en tijden; Stemstudio voor ouders.

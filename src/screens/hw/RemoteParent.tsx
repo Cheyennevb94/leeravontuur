@@ -10,6 +10,7 @@ import { remoteAddHomework, remoteChildren, remoteDeleteList, remoteLists, remot
 import type { HwSummary } from '../../homework/hwStats';
 import type { HwSubject, PlannedTest, WordList } from '../../homework/types';
 import { CloudLink, HwSummaryView, SUBJECT_NAMES, TestForm, WordListForm } from './ParentHw';
+import { gradeOrdinal } from '../../domain/grades';
 
 export function RemoteParent() {
   const { go } = useApp();
@@ -34,7 +35,7 @@ export function RemoteParent() {
         {st?.role === 'ouder' && kids.length > 0 && (
           <>
             <div className="flex flex-wrap gap-2" aria-label="Kind kiezen">
-              {kids.map((k) => <button key={k.id} className="option !min-h-12" aria-pressed={sel === k.id} onClick={() => setSel(k.id)}>{k.display_name} ({k.grade}de lj.)</button>)}
+              {kids.map((k) => <button key={k.id} className="option !min-h-12" aria-pressed={sel === k.id} onClick={() => setSel(k.id)}>{k.display_name} ({gradeOrdinal(k.grade)} lj.)</button>)}
             </div>
             {sel && <RemoteChild key={sel} childId={sel} />}
           </>

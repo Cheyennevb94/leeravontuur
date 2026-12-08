@@ -4,7 +4,8 @@ import type { ClockQuestion, Grade, NumberLineQuestion, Question } from '../doma
 import { int, pick, sample, type Rand } from '../domain/rng';
 import { choice, input, nearby, order } from './helpers';
 
-export type MathTopic =
+/** Onderwerpen van het 2de en 3de leerjaar (bevroren inhoud, zie snapshot.test.ts). */
+export type CoreMathTopic =
   | 'getallen'
   | 'plusmin'
   | 'tafels'
@@ -21,6 +22,10 @@ export type MathTopic =
   | 'vraagstukken'
   | 'logisch';
 
+/** Fase 8: extra onderwerpen voor het 1ste, 4de, 5de en 6de leerjaar (src/content/mathGrades.ts). */
+export type ExtraMathTopic = 'splitsen' | 'kommagetallen' | 'procenten' | 'oppervlakte' | 'inhoud' | 'schaal' | 'gemiddelde' | 'delers';
+export type MathTopic = CoreMathTopic | ExtraMathTopic;
+
 export const MATH_TOPIC_NAMES: Record<MathTopic, string> = {
   getallen: 'Getallenkennis',
   plusmin: 'Optellen en aftrekken',
@@ -36,10 +41,18 @@ export const MATH_TOPIC_NAMES: Record<MathTopic, string> = {
   wegen: 'Wegen',
   meetkunde: 'Meetkunde',
   vraagstukken: 'Vraagstukken',
-  logisch: 'Logisch denken'
+  logisch: 'Logisch denken',
+  splitsen: 'Splitsen',
+  kommagetallen: 'Kommagetallen',
+  procenten: 'Procenten',
+  oppervlakte: 'Oppervlakte',
+  inhoud: 'Inhoud en volume',
+  schaal: 'Schaal en verhoudingen',
+  gemiddelde: 'Gemiddelde en tabellen',
+  delers: 'Delers en veelvouden'
 };
 
-type Gen = (r: Rand, g: Grade, id: string, d: 1 | 2 | 3) => Question;
+export type Gen = (r: Rand, g: Grade, id: string, d: 1 | 2 | 3) => Question;
 const S = 'rekenen' as const;
 
 const maxFor = (g: Grade, d: number) => (g === 2 ? [20, 50, 100][d - 1] : [100, 500, 1000][d - 1]);
@@ -189,7 +202,7 @@ const breuken: Gen = (r, g, id, d) => {
   return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Teller: gekleurde delen. Noemer: alle delen.', explain: `${filled} van de ${n} delen zijn gekleurd: ${filled}/${n}.`, visual: pie }, 'Welke breuk is gekleurd?', `${filled}/${n}`, [`${n - filled}/${n}`, `${filled}/${n + 1}`, `${n}/${filled}`]);
 };
 
-const euro = (c: number) => (c % 100 === 0 ? `€ ${c / 100}` : `€ ${(c / 100).toFixed(2).replace('.', ',')}`);
+export const euro = (c: number) => (c % 100 === 0 ? `€ ${c / 100}` : `€ ${(c / 100).toFixed(2).replace('.', ',')}`);
 
 const geld: Gen = (r, g, id, d) => {
   const goal = `g${g}-rek-geld`;
@@ -251,9 +264,9 @@ const klok: Gen = (r, g, id, d) => {
   return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Het getal voor de dubbele punt is het uur.', explain: `${dig} is ${label}.` }, `De digitale klok toont ${dig}. Hoe zeg je dat?`, label, others);
 };
 
-const DAYS = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
-const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
-const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export const DAYS = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+export const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+export const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 const kalender: Gen = (r, g, id, d) => {
   const goal = `g${g}-rek-kalender`;
@@ -345,7 +358,7 @@ const wegen: Gen = (r, g, id, d) => {
   return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Zwaar: kilogram. Licht: gram.', explain: `${item.t} weeg je in ${item.a}.` }, `${item.t} weeg je in …`, item.a, item.w);
 };
 
-const SHAPES = [
+export const SHAPES = [
   { n: 'driehoek', c: 3, e: '🔺' },
   { n: 'vierkant', c: 4, e: '🟥' },
   { n: 'rechthoek', c: 4, e: '▬' },
@@ -374,7 +387,7 @@ const meetkunde: Gen = (r, g, id, d) => {
   return input({ id, subject: S, goal, difficulty: d, hint: 'Omtrek: tel alle zijden samen.', explain: `${a} + ${b} + ${a} + ${b} = ${per} cm.` }, `Een rechthoek is ${a} cm lang en ${b} cm breed. Hoe groot is de omtrek in cm?`, per);
 };
 
-const NAMES = ['Lina', 'Adam', 'Noor', 'Milan', 'Yasmine', 'Lars', 'Amira', 'Finn', 'Sara', 'Ilias', 'Emma', 'Nora'];
+export const NAMES = ['Lina', 'Adam', 'Noor', 'Milan', 'Yasmine', 'Lars', 'Amira', 'Finn', 'Sara', 'Ilias', 'Emma', 'Nora'];
 
 const vraagstukken: Gen = (r, g, id, d) => {
   const goal = `g${g}-rek-vraagstukken`;
@@ -462,6 +475,7 @@ const logisch: Gen = (r, g, id, d) => {
   return input({ id, subject: S, goal, difficulty: d, hint: 'Welk getal plus het eerste geeft het totaal?', explain: `${a} + ${b} = ${a + b}, dus het ontbrekende getal is ${b}.` }, `${a} + ? = ${a + b}`, b);
 };
 
-export const MATH_GENERATORS: Record<MathTopic, Gen> = {
+/** Generatoren voor het 2de en 3de leerjaar. Andere leerjaren: mathQuestion() in mathGrades.ts. */
+export const MATH_GENERATORS: Record<CoreMathTopic, Gen> = {
   getallen, plusmin, tafels, deeltafels, hoofdrekenen, cijferen, breuken, geld, klok, kalender, meten, wegen, meetkunde, vraagstukken, logisch
 };

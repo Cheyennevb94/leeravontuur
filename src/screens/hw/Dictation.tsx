@@ -1,6 +1,7 @@
 // Woordendictee: lijsten per schoolweek, ingebouwde lijsten (offline),
 // verschillende modi, antwoorden typen, op de tablet of op papier.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { coachGrade } from '../../domain/grades';
 import { BookOpen, Camera, Check, ChevronRight, Ear, Keyboard, PenLine, Plus, Snail, Trash2, Turtle, Volume2 } from 'lucide-react';
 import { useApp } from '../../app/AppContext';
 import { Page, TopBar } from '../../components/ui';
@@ -191,7 +192,7 @@ function ListEditor({ list, onDone }: { list: WordList; onDone: (l: WordList | n
   const setWord = (i: number, patch: Partial<WordItem>) => setL({ ...l, words: l.words.map((w, j) => (j === i ? { ...w, ...patch } : w)) });
   async function makeSentences() {
     setBusy('Lumi maakt voorbeeldzinnen…');
-    const res = await askCoach({ mode: 'voorbeeldzinnen', grade: child!.grade, subject: 'nederlands', exerciseText: '', words: l.words.filter((w) => !w.sentence).map((w) => w.text) }, child!.id);
+    const res = await askCoach({ mode: 'voorbeeldzinnen', grade: coachGrade(child!.grade), subject: 'nederlands', exerciseText: '', words: l.words.filter((w) => !w.sentence).map((w) => w.text) }, child!.id);
     setBusy('');
     if (!res.ok) { setBusy(res.message); return; }
     setL({ ...l, words: l.words.map((w) => ({ ...w, sentence: w.sentence ?? res.reply.sentences.find((s) => s.word === w.text)?.sentence })) });
@@ -314,7 +315,7 @@ export function DictationRun({ listId, mode, support, method, order }: { listId:
     if (!aiAllowed) return null;
     setProgress('De online coach kijkt je handschrift na…');
     const data = await blobToBase64(await canvasToBlob(img, 'image/jpeg', 0.85));
-    const res = await askCoach({ mode: 'handschrift', grade: child!.grade, subject: 'nederlands', exerciseText: '', words: expected, image: { mime: 'image/jpeg', data } }, child!.id);
+    const res = await askCoach({ mode: 'handschrift', grade: coachGrade(child!.grade), subject: 'nederlands', exerciseText: '', words: expected, image: { mime: 'image/jpeg', data } }, child!.id);
     return res.ok ? res.reply.wordChecks : null;
   }
   /** Zet de schrijfbordjes onder elkaar, met nummers, in één beeld voor de AI. */

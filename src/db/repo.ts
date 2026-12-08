@@ -4,6 +4,8 @@ import { earnedBadges, lessonAwards, levelForXp, totals, TROPHIES, STICKERS, typ
 import { updateReview } from '../domain/adaptive';
 import { migrateProfile, PROFILE_SCHEMA_VERSION } from './migrations';
 import { uid } from '../domain/rng';
+import { isGrade } from '../domain/grades';
+import { childReportRange } from '../homework/reportRepo';
 
 import { localDay } from '../domain/dates';
 const today = () => localDay();
@@ -150,7 +152,7 @@ export async function computeStats(childId: string): Promise<Stats> {
   }
   const weekMap = new Map<string, Set<string>>();
   for (const id of doneLessons) {
-    const m = /^(g[23]-w\d+)-l(\d)$/.exec(id);
+    const m = /^(g[1-6]-w\d+)-l(\d)$/.exec(id);
     if (m) weekMap.set(m[1], (weekMap.get(m[1]) ?? new Set()).add(m[2]));
   }
   const { xp } = totals(ledger);
@@ -325,7 +327,7 @@ export function validateBackup(x: unknown): x is Backup {
   if (typeof b.version === 'number' && b.version > 3) return false;
   if (typeof b.dbVersion === 'number' && b.dbVersion > DB_VERSION) return false;
   for (const s of CHILD_STORES) if (!Array.isArray((b.data as Record<string, unknown>)[s])) return false;
-  if (!b.profiles.every((p) => p && isStr(p.id) && typeof p.name === 'string' && p.name.length <= 40 && (p.grade === 2 || p.grade === 3))) return false;
+  if (!b.profiles.every((p) => p && isStr(p.id) && typeof p.name === 'string' && p.name.length <= 40 && isGrade(p.grade))) return false;
   const ids = new Set(b.profiles.map((p) => p.id));
   for (const s of CHILD_STORES) {
     for (const rec of (b.data as Record<string, unknown[]>)[s]) {
@@ -377,11 +379,13 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
 
 export async function deleteChild(childId: string): Promise<void> {
   const db = await getDB();
-  const tx = db.transaction(['profiles', ...CHILD_STORES, ...HW_STORES], 'readwrite');
+  const tx = db.transaction(['profiles', 'meta', ...CHILD_STORES, ...HW_STORES], 'readwrite');
   for (const s of [...CHILD_STORES, ...HW_STORES]) {
     const keys = await tx.objectStore(s).index('byChild').getAllKeys(childId);
     for (const k of keys) await tx.objectStore(s).delete(k);
   }
+  // Fase 7: schoolrapporten van dit kind (store 'meta', sleutel schoolrapport:<kind>:…).
+  await tx.objectStore('meta').delete(childReportRange(childId));
   await tx.objectStore('profiles').delete(childId);
   await tx.done;
   const p = await getParent();

@@ -1,4 +1,4 @@
-// Maakt de 8 PDF-werkboeken met Chrome (Playwright). Chrome vormt Arabische
+// Maakt de 16 PDF-werkboeken met Chrome (Playwright). Chrome vormt Arabische
 // letters correct (verbonden vormen), wat eenvoudige PDF-bibliotheken niet doen.
 // Gebruik: npm run build && node scripts/make-pdfs.mjs [uitvoermap]
 // CHROME_PATH mag naar een eigen Chrome wijzen; anders de Playwright-Chromium.
@@ -11,7 +11,9 @@ const OUT = resolve(process.argv[2] ?? 'werkboeken');
 const PORT = 4175;
 const BOOKS = [
   ['rek2', 'Rekenen-2de-leerjaar'], ['ned2', 'Nederlands-2de-leerjaar'], ['wo2', 'Wereldorientatie-2de-leerjaar'], ['ar1', 'Arabisch-startniveau'],
-  ['rek3', 'Rekenen-3de-leerjaar'], ['ned3', 'Nederlands-3de-leerjaar'], ['wo3', 'Wereldorientatie-3de-leerjaar'], ['ar2', 'Arabisch-vervolgniveau']
+  ['rek3', 'Rekenen-3de-leerjaar'], ['ned3', 'Nederlands-3de-leerjaar'], ['wo3', 'Wereldorientatie-3de-leerjaar'], ['ar2', 'Arabisch-vervolgniveau'],
+  ['rek1', 'Rekenen-1ste-leerjaar'], ['ned1', 'Nederlands-1ste-leerjaar'], ['rek4', 'Rekenen-4de-leerjaar'], ['ned4', 'Nederlands-4de-leerjaar'],
+  ['rek5', 'Rekenen-5de-leerjaar'], ['ned5', 'Nederlands-5de-leerjaar'], ['rek6', 'Rekenen-6de-leerjaar'], ['ned6', 'Nederlands-6de-leerjaar']
 ];
 mkdirSync(OUT, { recursive: true });
 

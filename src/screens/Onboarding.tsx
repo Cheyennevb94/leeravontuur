@@ -6,6 +6,7 @@ import { THEMES } from '../themes/themes';
 import { ARABIC_LEVELS, LETTERS } from '../content/arabicData';
 import type { AvatarKind, Grade, ThemeId } from '../domain/types';
 import { Page, TopBar } from '../components/ui';
+import { GRADES, gradeLabel, MAX_AGE, MIN_AGE } from '../domain/grades';
 import { ParentGate } from './ParentGate';
 import { AvatarBuilder } from './Wardrobe';
 import { AvatarArt, DEFAULT_PARTS, type AvatarParts } from '../components/art/AvatarArt';
@@ -81,7 +82,7 @@ export function Onboarding() {
               <fieldset className="grid gap-2">
                 <legend className="text-2xl font-bold">Hoe oud ben je?</legend>
                 <div className="flex flex-wrap gap-2">
-                  {[6, 7, 8, 9, 10].map((a) => (
+                  {Array.from({ length: MAX_AGE - MIN_AGE + 1 }, (_, i) => MIN_AGE + i).map((a) => (
                     <button key={a} type="button" className="option w-20" aria-pressed={age === a} onClick={() => setAge(a)}>{a}</button>
                   ))}
                 </div>
@@ -89,8 +90,8 @@ export function Onboarding() {
               <fieldset className="grid gap-2">
                 <legend className="text-2xl font-bold">In welk leerjaar zit je?</legend>
                 <div className="flex flex-wrap gap-2">
-                  {([2, 3] as Grade[]).map((g) => (
-                    <button key={g} type="button" className="option" aria-pressed={grade === g} onClick={() => setGrade(g)}>{g}de leerjaar</button>
+                  {GRADES.map((g) => (
+                    <button key={g} type="button" className="option" aria-pressed={grade === g} onClick={() => setGrade(g)}>{gradeLabel(g)}</button>
                   ))}
                 </div>
               </fieldset>

@@ -2,8 +2,11 @@
 // keuzes en nieuwe vergelijkbare oefeningen. Nooit diagnoses.
 import type { Grade, Question } from '../domain/types';
 import { hashString, rng, sample } from '../domain/rng';
-import { MATH_GENERATORS, type MathTopic } from './math';
-import { DUTCH_GENERATORS, type DutchTopic } from './dutch';
+import { MATH_TOPIC_NAMES, type MathTopic } from './math';
+import { DUTCH_TOPIC_NAMES, type DutchTopic } from './dutch';
+import { mathQuestion } from './mathGrades';
+import { dutchQuestion } from './dutchGrades';
+import { woPool } from './woGrades';
 import { arabicQuestion } from './arabic';
 import { ARABIC_LEVELS } from './arabicData';
 import { WO_FACTS, type WoTopic } from './woData';
@@ -60,13 +63,14 @@ export function fewerOptions(q: Question, seed = 1): string[] | null {
 export function similarQuestion(q: Question, seed: number, grade: Grade, arabicLevel = 0): Question | null {
   const r = rng(hashString(q.id) ^ (seed * 2654435761));
   const id = `${q.id}-oefen-${seed}`;
-  const m = /^g([23])-(rek|ned|wo)-(.+)$/.exec(q.goal);
+  const m = /^g([1-6])-(rek|ned|wo)-(.+)$/.exec(q.goal);
   if (m) {
     const g = Number(m[1]) as Grade;
-    if (m[2] === 'rek' && m[3] in MATH_GENERATORS) return MATH_GENERATORS[m[3] as MathTopic](r, g, id, q.difficulty);
-    if (m[2] === 'ned' && m[3] in DUTCH_GENERATORS) return DUTCH_GENERATORS[m[3] as DutchTopic](r, g, id, q.difficulty);
+    if (m[2] === 'rek' && m[3] in MATH_TOPIC_NAMES) return mathQuestion(m[3] as MathTopic, r, g, id, q.difficulty);
+    if (m[2] === 'ned' && m[3] in DUTCH_TOPIC_NAMES) return dutchQuestion(m[3] as DutchTopic, r, g, id, q.difficulty);
     if (m[2] === 'wo' && m[3] in WO_FACTS) {
-      const pool = WO_FACTS[m[3] as WoTopic].filter((f) => f.g <= g && !q.prompt.includes(f.q));
+      const all = g === 2 || g === 3 ? WO_FACTS[m[3] as WoTopic].filter((f) => f.g <= g) : woPool(g, m[3] as WoTopic);
+      const pool = all.filter((f) => !q.prompt.includes(f.q));
       const f = pool[Math.floor(r() * pool.length)];
       if (f) return choice(r, { id, subject: 'wo', goal: q.goal, hint: 'Denk aan wat je al weet.', explain: f.x, visual: f.e }, f.q, f.a, f.w);
     }

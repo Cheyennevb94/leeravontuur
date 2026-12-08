@@ -21,7 +21,7 @@ export type SpellingCategory = keyof typeof CATEGORIES;
 
 /** Welke categorieën het leerjaar volgens onze eigen verdeling oefent. */
 export function categoriesForGrade(grade: Grade): SpellingCategory[] {
-  return grade === 2
+  return grade <= 2
     ? ['ei-ij', 'au-ou', 'klinkers', 'dubbel', 'verkleinwoord', 'meervoud', 'hoofdletter', 'leestekens', 'd-t', 'andere']
     : ['ei-ij', 'au-ou', 'klinkers', 'dubbel', 'd-t', 'verkleinwoord', 'meervoud', 'hoofdletter', 'leestekens', 'andere'];
 }

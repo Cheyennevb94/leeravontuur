@@ -1,7 +1,7 @@
 // 7.0: schoolkalender (8 december 2026), avonturenkaart zonder overlap,
 // begrijpend lezen met zichtbare vraag, toetsvoorbereiding met Start oefenen.
 import { expect, test, type Page } from '@playwright/test';
-import { createProfile, dismissToast, startLesson } from './helpers';
+import { createProfile, dismissToast, PIN, startLesson } from './helpers';
 
 const WIDTHS = [320, 360, 375, 390, 412, 430, 480, 600, 768, 820, 1024, 1280, 1440, 1920];
 
@@ -119,4 +119,37 @@ test('Frans en Samen leven en geloven: Frans voor het 3de leerjaar, levensbescho
   await page.getByRole('button', { name: /terug/i }).first().click();
   await page.getByRole('button', { name: 'Samen leven en geloven' }).click();
   await expect(page.getByText('Hier komen kaartjes over het vak')).toBeVisible();
+});
+
+for (const grade of [1, 4, 6] as const) {
+  test(`leerjaar ${grade}: profiel, les starten en avonturenkaart zonder overlap`, async ({ page }) => {
+    await fixDate(page);
+    await page.goto('/');
+    await createProfile(page, 'Noor', grade, { firstTime: true, arabic: false, start: 'schooljaar' });
+    await assertNoHorizontalScroll(page);
+    await expect(page.locator('.adv-stone').first()).toBeVisible();
+    await assertNoOverlap(page, '.adv-stone, .adv-card');
+  });
+}
+
+test('rapportanalyse: ouder vult een rapport zelf in, niets bewaard zonder bevestiging', async ({ page }) => {
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false });
+  await page.getByRole('button', { name: 'Voor ouders' }).click();
+  await page.getByLabel('Pincode', { exact: true }).fill(PIN);
+  await page.getByRole('button', { name: 'Openen' }).click();
+  await page.getByRole('tab', { name: 'Rapporten' }).click();
+  await page.getByRole('button', { name: 'Nieuw rapport' }).click();
+  await page.getByRole('button', { name: /Zelf invullen/ }).click();
+  await expect(page.getByRole('heading', { name: 'Kijk de resultaten na' })).toBeVisible();
+  const score = page.getByLabel('Score regel 1');
+  if (await score.isVisible().catch(() => false)) {
+    await score.fill('7');
+    await page.getByLabel('Maximum regel 1').fill('10');
+  }
+  await page.getByRole('button', { name: 'Bewaar en analyseer' }).click();
+  await expect(page.getByRole('heading', { name: 'Kijk de resultaten na' })).toBeVisible();
+  await page.getByLabel('Klopt met het rapport').first().check();
+  await page.getByRole('button', { name: 'Bewaar en analyseer' }).click();
+  await expect(page.getByRole('heading', { name: 'Oefenvoorstel' })).toBeVisible();
 });

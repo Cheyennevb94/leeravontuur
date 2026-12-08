@@ -1,5 +1,6 @@
 // Spellingtrainer, leescoach en oefenen voor een toets.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { coachGrade } from '../../domain/grades';
 import { CalendarDays, ClipboardCheck, Ear, Play, Plus, Volume2 } from 'lucide-react';
 import * as repo from '../../db/repo';
 import type { LessonResult } from '../../domain/types';
@@ -147,7 +148,7 @@ export function ReadingCoach({ homeworkId }: { homeworkId?: string }) {
     speaker.say(w);
     if (aiOn) {
       setBusy(true);
-      const res = await askCoach({ mode: 'woord-uitleg', grade: child!.grade, subject: 'nederlands', exerciseText: maskPII(hw?.text ?? '', profiles.map((p) => p.name)).text.slice(0, 2000), childMessage: `Wat betekent "${w}"?` }, child!.id);
+      const res = await askCoach({ mode: 'woord-uitleg', grade: coachGrade(child!.grade), subject: 'nederlands', exerciseText: maskPII(hw?.text ?? '', profiles.map((p) => p.name)).text.slice(0, 2000), childMessage: `Wat betekent "${w}"?` }, child!.id);
       setBusy(false);
       if (res.ok) setWord({ w, text: `In stukjes: ${syl}. ${res.reply.say}` });
     }
@@ -155,7 +156,7 @@ export function ReadingCoach({ homeworkId }: { homeworkId?: string }) {
   async function loadQuestions() {
     if (!aiOn) { setQuestions(GENERIC_QUESTIONS); return; }
     setBusy(true);
-    const res = await askCoach({ mode: 'leesvragen', grade: child!.grade, subject: 'nederlands', exerciseText: maskPII(hw!.text, profiles.map((p) => p.name)).text }, child!.id);
+    const res = await askCoach({ mode: 'leesvragen', grade: coachGrade(child!.grade), subject: 'nederlands', exerciseText: maskPII(hw!.text, profiles.map((p) => p.name)).text }, child!.id);
     setBusy(false);
     setQuestions(res.ok && res.reply.questions.length ? res.reply.questions : GENERIC_QUESTIONS);
   }

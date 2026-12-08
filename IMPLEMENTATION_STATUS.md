@@ -19,9 +19,9 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D1 §11 Twaalf maandwerelden | Geïmplementeerd (kaart en kleuren); eigen landschappen/missies in 3D: gepland | `domain/worlds.ts` | `schoolCalendar.test.ts` |
 | D1 §12 Vlaamse schoolkalender, vakanties, studiedagen | Automatisch getest (2026–27, 2027–28 gecontroleerd) | `domain/schoolCalendar.ts`, `screens/SchoolCalendarSettings.tsx`, `SCHOOL_CALENDAR.md` | `schoolCalendar.test.ts` |
 | D1 §13 Schooljaarovergang | Gepland (fase 4b) | – | – |
-| D1 §14–15 Leerjaar 1 t.e.m. 6 | Gepland (fase 8); nu 2de en 3de leerjaar (2 × 1.248 vragen) | `content/` | `content.test.ts` |
+| D1 §14–15 Leerjaar 1 t.e.m. 6 | Automatisch getest: 6 × 52 weken × 4 lessen × 6 vragen (7.488); 2de/3de bewezen onveranderd (hash); menselijke inhoudscontrole vereist. AI-coach behandelt 1 als 2 en 4–6 als 3 (Edge Function nog aan te passen) | `content/*Grades*.ts`, `domain/grades.ts`, `CURRICULUM_SOURCES.md` | `content.test.ts`, `snapshot.test.ts`, `v70.spec.ts` |
 | D1 §16 Adaptieve motor | Gedeeltelijk (Leitner, moeilijke doelen) | `domain/adaptive.ts` | unit |
-| D1 §17–18 Rapportscanner en -analyse | Gepland (fase 7) | – | – |
+| D1 §17–18 Rapportscanner en -analyse | Automatisch getest (fictieve rapporten); lokaal, nakijken verplicht, godsdienstscore nooit in voorstel; niet getest met een echt rapport | `homework/report.ts`, `screens/hw/ReportScanner.tsx`, `REPORT_ANALYSIS.md` | unit, `v70.spec.ts` |
 | D1 §19–20 Huiswerkscanner, bijlesleerkracht | Gedeeltelijk (4.0/4.1), verbetering fase 6 | `screens/hw/ScanFlow.tsx`, `CoachScreen.tsx` | `huiswerk.spec.ts` |
 | D1 §21 Natuurlijke stem, stemstudio | Geïmplementeerd (ouder › Stem); gratis toestelstemmen; betaalde stem niet actief (prijzen in VOICE_SETUP.md) | `screens/VoiceStudio.tsx` | unit |
 | D1 §22 Dictee en handschrift | Geïmplementeerd (4.1); fysiek niet getest | `screens/hw/Dictation.tsx` | e2e 4.1 |
@@ -37,7 +37,7 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D2 §7 Offline leren | Gedeeltelijk (PWA-precache, lokale lessen) | `vite.config.ts` | – |
 | D2 §8 Ouderdashboard | Gedeeltelijk; schoolkalender en leerweek-keuze toegevoegd | `screens/ParentDashboard.tsx` | – |
 | D2 §9–10 Spelletjes, mascottes, beloningen | Bestaand (15 spelletjes, 20 levels, 59 badges); uitbreiding fase 10 | `games/`, `domain/gamification.ts` | `games.spec.ts` |
-| D2 §11 Werkboeken 1–6 | Gepland (fase 10); nu 8 werkboeken 2de/3de | `print/` | – |
+| D2 §11 Werkboeken 1–6 | Geïmplementeerd: 16 werkboeken (rekenen + taal per leerjaar, plus WO 2de/3de); PDF's van nieuwe leerjaren nog te maken | `print/` | – |
 | D2 §12–13 AI-architectuur en kosten | Bestaand (4.1, budget server-side); budget €5 opnieuw te bevestigen door eigenaar | `supabase/functions/coach` | unit |
 | D2 §14 Beveiliging en privacy | Bestaand; volledige audit fase 11 | `SECURITY.md`, `PRIVACY.md` | – |
 | D2 §15 Back-up en herstel | Bestaand (lokale back-up); centrum fase 10 | – | – |

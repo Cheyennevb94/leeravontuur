@@ -1,7 +1,7 @@
 // Kerntypes van Mijn Leeravontuur. Wijzigingen aan opgeslagen types vereisen
 // een migratie in src/db/migrations.ts (zie CLAUDE.md).
 
-export type Grade = 2 | 3;
+export type Grade = 1 | 2 | 3 | 4 | 5 | 6;
 export type Subject = 'rekenen' | 'nederlands' | 'wo' | 'arabisch';
 export type ThemeId =
   | 'regenboog'

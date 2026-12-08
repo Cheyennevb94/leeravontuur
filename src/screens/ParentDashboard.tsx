@@ -2,6 +2,7 @@ import { ArabicReview } from './ArabicReview';
 import { AiPrivacyAdmin, HomeworkAdmin } from './hw/ParentHw';
 import { lazy, Suspense } from 'react';
 const TestCenter = lazy(() => import('./hw/TestCenter').then((m) => ({ default: m.TestCenter })));
+const ReportScanner = lazy(() => import('./hw/ReportScanner').then((m) => ({ default: m.ReportScanner })));
 const ReligionReview = lazy(() => import('./religions/ReligionReview').then((m) => ({ default: m.ReligionReview })));
 const VoiceStudio = lazy(() => import('./VoiceStudio'));
 const InstallCenter = lazy(() => import('./InstallCenter'));
@@ -24,11 +25,12 @@ import { calendarWeekSince, childWeek, getProgram, WEEKS } from '../content/prog
 import { SchoolDaysEditor } from './SchoolCalendarSettings';
 import { CHOICE_LABEL, SCHOOL_COURSES, type CourseChoice } from '../content/religions/courses';
 import { Avatar, Page, TopBar } from '../components/ui';
+import { GRADES, gradeLabel, MAX_AGE, MIN_AGE } from '../domain/grades';
 import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
 import { uid } from '../domain/rng';
 
-type Tab = 'overzicht' | 'huiswerk' | 'beloningen' | 'profielen' | 'arabisch' | 'levensbeschouwing' | 'ai & privacy' | 'stem' | 'app installeren' | 'testcentrum' | 'gegevens';
+type Tab = 'overzicht' | 'huiswerk' | 'rapporten' | 'beloningen' | 'profielen' | 'arabisch' | 'levensbeschouwing' | 'ai & privacy' | 'stem' | 'app installeren' | 'testcentrum' | 'gegevens';
 const NO_CHILD_TABS: Tab[] = ['gegevens', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum'];
 type Period = 'dag' | 'week' | 'maand' | 'jaar';
 const PERIOD_DAYS: Record<Period, number> = { dag: 1, week: 7, maand: 31, jaar: 366 };
@@ -61,7 +63,7 @@ export function ParentDashboard() {
       <TopBar title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
-          {(['overzicht', 'huiswerk', 'beloningen', 'profielen', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
+          {(['overzicht', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
@@ -80,6 +82,7 @@ export function ParentDashboard() {
         {tab === 'testcentrum' && <Suspense fallback={<p>Even laden…</p>}><TestCenter /></Suspense>}
         {tab === 'beloningen' && <RewardsAdmin child={selected} />}
         {tab === 'profielen' && selected && <ProfileAdmin child={selected} />}
+        {tab === 'rapporten' && selected && <Suspense fallback={<p>Even laden…</p>}><ReportScanner child={selected} /></Suspense>}
         {tab === 'arabisch' && <ArabicReview />}
         {tab === 'levensbeschouwing' && <Suspense fallback={<p>Even laden…</p>}><ReligionReview onBack={() => setTab('overzicht')} /></Suspense>}
         {tab === 'stem' && <Suspense fallback={<p>Even laden…</p>}><VoiceStudio /></Suspense>}
@@ -139,7 +142,7 @@ function Overview({ child }: { child: ChildProfile }) {
       </div>
       <section className="card" aria-labelledby="ov-title">
         <h2 id="ov-title" className="text-2xl font-bold">{child.name}: afgelopen {period}</h2>
-        <p className="text-sm">Programmaweek {nowWeek} van {WEEKS}, {child.grade}de leerjaar, level {levelForXp(t.xp).level}. Alle cijfers komen uit echte oefeningen in deze app; er zijn geen voorbeeldcijfers.</p>
+        <p className="text-sm">Programmaweek {nowWeek} van {WEEKS}, {gradeLabel(child.grade)}, level {levelForXp(t.xp).level}. Alle cijfers komen uit echte oefeningen in deze app; er zijn geen voorbeeldcijfers.</p>
         {att.length === 0 && res.length === 0 ? (
           <p className="mt-3">Nog geen oefeningen in deze periode.</p>
         ) : (
@@ -302,7 +305,7 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
   useEffect(() => setP(child), [child]);
   const save = async () => {
     if (!p.name.trim()) return setMsg('Vul een naam of bijnaam in.');
-    if (!Number.isInteger(p.age) || p.age < 5 || p.age > 12) return setMsg('Kies een leeftijd tussen 5 en 12.');
+    if (!Number.isInteger(p.age) || p.age < MIN_AGE || p.age > MAX_AGE) return setMsg(`Kies een leeftijd tussen ${MIN_AGE} en ${MAX_AGE}.`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.programStart) || isNaN(new Date(p.programStart).getTime())) return setMsg('Kies een geldige startdatum.');
     await repo.saveProfile({ ...p, name: p.name.trim() });
     await reloadProfiles();
@@ -313,9 +316,9 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
     <div className="grid gap-4">
       <section className="card grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1"><span className="font-bold">Naam of bijnaam</span><input className="option" value={p.name} maxLength={20} onChange={(e) => setP({ ...p, name: e.target.value })} /></label>
-        <label className="grid gap-1"><span className="font-bold">Leeftijd</span><input className="option" type="number" min={5} max={12} value={p.age} onChange={(e) => setP({ ...p, age: Number(e.target.value) })} /></label>
+        <label className="grid gap-1"><span className="font-bold">Leeftijd</span><input className="option" type="number" min={MIN_AGE} max={MAX_AGE} value={p.age} onChange={(e) => setP({ ...p, age: Number(e.target.value) })} /></label>
         <label className="grid gap-1"><span className="font-bold">Leerjaar</span>
-          <select className="option" value={p.grade} onChange={(e) => setP({ ...p, grade: Number(e.target.value) as Grade })}><option value={2}>2de leerjaar</option><option value={3}>3de leerjaar</option></select>
+          <select className="option" value={p.grade} onChange={(e) => setP({ ...p, grade: Number(e.target.value) as Grade })}>{GRADES.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}</select>
           <span className="text-sm">Bij een wissel blijven alle vorige resultaten bewaard.</span>
         </label>
         <label className="grid gap-1"><span className="font-bold">Wereld</span>

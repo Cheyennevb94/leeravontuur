@@ -2,6 +2,7 @@ import { Lock, Smartphone, Plus } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { Avatar, Page } from '../components/ui';
 import { getTheme } from '../themes/themes';
+import { gradeLabel } from '../domain/grades';
 
 export function ProfilePicker() {
   const { profiles, selectChild, go } = useApp();
@@ -25,7 +26,7 @@ export function ProfilePicker() {
               <Avatar child={p} size={72} />
               <span>
                 <span className="block text-2xl font-bold">{p.name}</span>
-                <span className="block">{p.grade}de leerjaar · {getTheme(p.theme).emoji} {getTheme(p.theme).name}</span>
+                <span className="block">{gradeLabel(p.grade)} · {getTheme(p.theme).emoji} {getTheme(p.theme).name}</span>
               </span>
             </button>
           </li>

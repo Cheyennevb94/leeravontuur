@@ -9,3 +9,9 @@ Drie `general-purpose`-agents tegelijk, elk met eigen bestanden (geen worktree: 
 - **Stem en huiswerkcoach** (skills leeravontuur-voice-ai, leeravontuur-huiswerkcoach): uitspraaknormalisatie, stemkeuze, Stemstudio, stapsgewijze coach. Week bewust af: online stemmen niet automatisch (privacy).
 - **Godsdiensten en Frans** (skills leeravontuur-arabisch, -inhoud, -pedagogiek): 7 levensbeschouwelijke vakken, 43 kaartjes, 134 Franse woorden.
 De hoofdontwikkelaar deed de integratie (routes, ouderinstellingen, migratie v4, sync zonder levensbeschouwelijk vak) en de volledige tests.
+
+## 8 december 2026 (7.0, fase 7 en 8)
+Twee `general-purpose`-agents tegelijk op gescheiden bestanden:
+- **Leerjaar 1–6** (skills leeravontuur-inhoud, -pedagogiek): nieuwe generatoren, hashtest die bewijst dat 2de/3de leerjaar ongewijzigd zijn, CURRICULUM_SOURCES.md.
+- **Rapportanalyse** (skills leeravontuur-huiswerkcoach, -ai-security, dataviz): parser, analyse, nakijkscherm. Opslag in store `meta` (niet gesynchroniseerd).
+Integratie (tab Rapporten), REPORT_ANALYSIS.md en e2e-tests door de hoofdontwikkelaar.

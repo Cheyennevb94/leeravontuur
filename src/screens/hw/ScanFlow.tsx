@@ -1,6 +1,7 @@
 // Huiswerkscanner: foto maken of kiezen, meerdere pagina's, PDF importeren,
 // bewerken, tekst herkennen (lokaal), controleren en oefeningen kiezen.
 import { useEffect, useRef, useState } from 'react';
+import { coachGrade } from '../../domain/grades';
 import { Camera, FileText, ImagePlus, Keyboard, Loader2, Trash2, Pencil, ScanText, Sparkles } from 'lucide-react';
 import { useApp } from '../../app/AppContext';
 import { Page, TopBar } from '../../components/ui';
@@ -121,7 +122,7 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
     setProgress('De online coach leest het blad…');
     const blob = await canvasToBlob(shrink(pages[0].canvas, 1600), 'image/jpeg', 0.8);
     const data = await blobToBase64(blob);
-    const res = await askCoach({ mode: lang === 'nld' ? 'foto-lezen' : 'arabisch-lezen', grade: child!.grade, subject: lang === 'nld' ? 'onbekend' : 'arabisch', exerciseText: '', image: { mime: 'image/jpeg', data } }, child!.id);
+    const res = await askCoach({ mode: lang === 'nld' ? 'foto-lezen' : 'arabisch-lezen', grade: coachGrade(child!.grade), subject: lang === 'nld' ? 'onbekend' : 'arabisch', exerciseText: '', image: { mime: 'image/jpeg', data } }, child!.id);
     setProgress('');
     if (!res.ok) { setAiNote(res.message); return; }
     if (res.reply.needsBetterPhoto || res.reply.unreadableParts.length) setAiNote(`Niet alles was leesbaar: ${res.reply.unreadableParts.join(', ') || 'neem een betere foto'}.`);
