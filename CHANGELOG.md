@@ -1,5 +1,13 @@
 # Changelog
 
+## 7.0.0-alpha.5 (8 december 2026, testversie: verbeterfase na audit)
+- Gezin & apparaten: koppelen via QR of code, apparatenlijst, laatste synchronisatie, duidelijke foutmeldingen; huiswerk, beloningen en (optioneel) rapporten synchroniseren; verder waar je was op een ander toestel.
+- 3D-avatarstudio en kledingkast met kostuums, accessoires, seizoenskleding en huisdieren; extra's met verdiende munten.
+- Twaalf aparte 3D-werelden met eindmissies, avatar die meewandelt en geluidjes (standaard uit).
+- Donkere modus, verfijnde Lumi, confetti, nieuwe iconen.
+- Stem: tegenstrijdigheid opgelost, man/vrouw, betrouwbaar pauzeren; coach één stap tegelijk; rapport → leerplan; Start oefenen bij elke toets.
+- AI standaard € 0 (max € 2). Review-fixes: toestelregistratie, back-up herstellen, gewiste rapporten, ledger-watermerk.
+
 
 
 

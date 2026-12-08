@@ -44,3 +44,19 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D2 §16–17 Tests | Chromium: ja. Firefox/WebKit: niet geïnstalleerd (toestemming nodig) | `tests/e2e/` | – |
 | D2 §18 Fysiek testcentrum | Uitgebreid met 3D-kaart, blijvende opslag en veilige updates; resultaten blijven 'Nog te testen' tot echt getest | `TestCenter.tsx` | `v41.spec.ts` |
 | D2 §20 Preview en productie | Preview via branch `claude/project-thread-lewwe1`; productie enkel na toestemming | – | – |
+
+
+## Verbeterfase na audit (8 december 2026, avond)
+Opdracht: `AUDIT_FASE_8DEC.md`. Volledig verslag: `VERSLAG_AUDIT_8DEC.md`.
+
+| Auditpunt | Status | Bestanden | Tests |
+|---|---|---|---|
+| 1 Gezin, apparaten, sync | Automatisch getest; live na plakken audit-SQL | `screens/family/FamilyDevices.tsx`, `FamilyCenter.tsx`, `sync/*`, `supabase/migrations/20261208180000_*` | `sync/audit.test.ts`, `resume.test.ts`, `regression.test.ts`, `rls-test-audit.sql`, `gezin.spec.ts` |
+| 2 3D-avatarstudio | Automatisch getest; fysiek te testen | `components/avatar3d/*`, `domain/avatar.ts`, `screens/Wardrobe.tsx`, migratie v5 | `avatar.test.ts`, `migration.test.ts`, `visual.spec.ts` |
+| 3 Twaalf 3D-werelden | Automatisch getest; fysiek te testen | `components/map3d/**` | `layout.test.ts`, `v70.spec.ts` |
+| 4 Premium UI, donkere modus | Automatisch getest | `themes/themes.ts`, `styles/index.css`, `Lumi.tsx`, `Celebration.tsx` | `themes.test.ts`, `layout.spec.ts` |
+| 5 Stem en coach | Automatisch getest (nepstemmen); klank fysiek te testen | `speech/*`, `VoiceStudio.tsx`, `coach/*` | `voices.test.ts`, `normalize.test.ts`, `stepwise.test.tsx` |
+| 6 AI-kosten | Automatisch getest; Edge-fix nog te deployen | `ai/*`, `AiPanel.tsx`, `supabase/functions/*` | `budget.test.ts`, `coach-core.test.ts` |
+| 7 Rapport → leerplan | Automatisch getest (fictieve rapporten) | `homework/report.ts`, `learningPlan.ts`, `ReportPlan.tsx` | `learningPlan.test.ts`, `ReportScanner.test.tsx` |
+| 8 Lezen, dictee, toetsen | Automatisch getest | `testPrep.ts`, `Practice.tsx`, `Dictation.tsx` | `testPrep.test.ts`, `v70.spec.ts` |
+| 9–11 Arabisch, werkboeken, installatie | Ongewijzigd t.o.v. alpha.4; menselijke inhoudscontrole en fysieke test vereist | – | bestaande tests groen |
