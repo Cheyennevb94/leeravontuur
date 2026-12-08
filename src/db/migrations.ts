@@ -5,7 +5,7 @@ import type { ChildProfile } from '../domain/types';
  * stap toe; oude stappen nooit wijzigen. Profielen worden bij het lezen
  * gemigreerd, zodat oude back-ups ook werken.
  */
-export const PROFILE_SCHEMA_VERSION = 3;
+export const PROFILE_SCHEMA_VERSION = 4;
 
 const EMOJI_TO_ACCESSORY: Record<string, string> = { '🧢': 'pet', '👑': 'kroon', '🕶️': 'bril', '🎀': 'strik', '⛑️': 'helm', '🎩': 'hoed', '🎖️': 'medaille', '🧣': 'sjaal', '🚀': 'raket', '🪄': 'toverstaf' };
 
@@ -43,6 +43,11 @@ export function migrateProfile(raw: ChildProfile | Record<string, unknown>): Chi
     p.weekMode ??= 'schooljaar';
     p.schoolDays ??= [];
     p.schemaVersion = 3;
+  }
+  if ((p.schemaVersion as number) < 4) {
+    // v3 → v4 (7.0): levensbeschouwelijk vak nog niet gekozen.
+    p.schoolCourse ??= 'onbekend';
+    p.schemaVersion = 4;
   }
   return p as unknown as ChildProfile;
 }

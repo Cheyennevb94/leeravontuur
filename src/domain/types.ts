@@ -46,6 +46,8 @@ export interface ChildProfile {
   weekMode?: 'schooljaar' | 'eigen';
   /** v3 (7.0): schoolspecifieke vrije dagen (studiedagen, facultatieve vrije dagen) die de ouder toevoegt. */
   schoolDays?: import('./schoolCalendar').Period[];
+  /** v4 (7.0): levensbeschouwelijk vak op school. Gevoelig (AVG art. 9): blijft op het toestel, nooit in sync of AI. Islamitische kaartjes volgen arabicEnabled. */
+  schoolCourse?: import('../content/religions/courses').CourseChoice;
   /** v3.1, optioneel: weekplanning door ouder gekozen (0 = maandag). */
   plan?: { lessonDays: number[]; arabicDays: number[] };
   /** v3.1, optioneel: stickerbord. Sleutel = plek 0..11, waarde = stickerindex. */
@@ -220,7 +222,7 @@ export interface ParentSettings {
 export type ReviewStatus = 'concept' | 'goedgekeurd' | 'afgekeurd';
 export interface ReviewedContent {
   id: string; // bv. surah-112, story-yunus, audio-letter-ب
-  type: 'soera-tekst' | 'verhaal' | 'audio-letter' | 'audio-recitatie';
+  type: 'soera-tekst' | 'verhaal' | 'audio-letter' | 'audio-recitatie' | 'lbv-kaart';
   title: string;
   text?: string; // soera-tekst of verhaal
   translation?: string; // Nederlandse betekenis

@@ -108,3 +108,15 @@ test('toets tafel van 2 en 5: duidelijke Start oefenen, proeftoets en oefenplan'
   await expect(page.getByText(/Oefenen: Toets tafel van 2 en 5/).first()).toBeVisible();
   await dismissToast(page);
 });
+
+test('Frans en Samen leven en geloven: Frans voor het 3de leerjaar, levensbeschouwing pas na controle', async ({ page }) => {
+  await fixDate(page);
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false, start: 'schooljaar' });
+  await dismissToast(page);
+  await page.getByRole('button', { name: 'Frans' }).click();
+  await expect(page.getByRole('heading', { name: 'Frans' }).first()).toBeVisible();
+  await page.getByRole('button', { name: /terug/i }).first().click();
+  await page.getByRole('button', { name: 'Samen leven en geloven' }).click();
+  await expect(page.getByText('Hier komen kaartjes over het vak')).toBeVisible();
+});

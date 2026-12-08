@@ -7,6 +7,8 @@ export function CoachVisual({ v }: { v: Visual }) {
     case 'splits': return <Splits whole={v.whole} parts={v.parts} />;
     case 'getallenlijn': return <NumberLine from={v.from} to={v.to} jumps={v.jumps} />;
     case 'groepjes': return <Groups groups={v.groups} size={v.size} />;
+    case 'verdelen': return <Share total={v.total} size={v.size} grouped={v.grouped} />;
+    case 'breuk': return <FractionStrip parts={v.parts} colored={v.colored} whole={v.whole} dots={v.dots} />;
   }
 }
 
@@ -94,5 +96,62 @@ function Groups({ groups, size }: { groups: number; size: number }) {
         </span>
       ))}
     </div>
+  );
+}
+
+/** Losse appeltjes om te verdelen; met grouped omcirkeld in groepjes van `size`. */
+function Share({ total, size, grouped }: { total: number; size: number; grouped: boolean }) {
+  const n = Math.max(0, Math.min(total, 100));
+  const perRow = grouped ? Math.max(1, size) : Math.min(10, Math.max(5, Math.ceil(Math.sqrt(n * 2))));
+  const R = 7, G = 20; // straal, afstand
+  if (!grouped) {
+    const rows = Math.ceil(n / perRow);
+    return (
+      <svg width={perRow * G + 8} height={rows * G + 8} role="img" aria-label={`${n} appeltjes om te verdelen in groepjes van ${size}`}>
+        {Array.from({ length: n }, (_, i) => <circle key={i} cx={4 + (i % perRow) * G + G / 2} cy={4 + Math.floor(i / perRow) * G + G / 2} r={R} fill="#ef4444" stroke="#7f1d1d" />)}
+      </svg>
+    );
+  }
+  const groups = Math.ceil(n / Math.max(1, size));
+  const cols = Math.min(groups, 4);
+  const gw = Math.min(size, 6) * G + 12;
+  const gh = Math.ceil(size / 6) * G + 12;
+  return (
+    <svg width={cols * (gw + 8)} height={Math.ceil(groups / cols) * (gh + 8)} role="img" aria-label={`${n} appeltjes, omcirkeld in groepjes van ${size}`}>
+      {Array.from({ length: groups }, (_, g) => {
+        const gx = (g % cols) * (gw + 8), gy = Math.floor(g / cols) * (gh + 8);
+        const inGroup = Math.min(size, n - g * size);
+        return (
+          <g key={g}>
+            <rect x={gx + 2} y={gy + 2} width={gw - 4} height={gh - 4} rx={14} fill="none" stroke="var(--c-primary)" strokeWidth={2.5} strokeDasharray="6 4" />
+            {Array.from({ length: inGroup }, (_, i) => <circle key={i} cx={gx + 6 + (i % 6) * G + G / 2} cy={gy + 6 + Math.floor(i / 6) * G + G / 2} r={R} fill="#ef4444" stroke="#7f1d1d" />)}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Breukstrook: een strook in `parts` gelijke stukken, `colored` stukken gekleurd. */
+function FractionStrip({ parts, colored, whole, dots }: { parts: number; colored: number; whole?: number; dots?: boolean }) {
+  const p = Math.max(1, Math.min(parts, 12));
+  const W = 320, H = 56, w = W / p;
+  const per = whole && dots ? Math.floor(whole / p) : 0;
+  return (
+    <figure className="grid gap-1">
+      <svg width={W + 4} height={H + 26} role="img" aria-label={`Breukstrook in ${p} gelijke stukken${colored ? `, ${colored} gekleurd` : ''}${whole ? `; het geheel is ${whole}` : ''}`}>
+        {whole !== undefined && <text x={W / 2 + 2} y={14} textAnchor="middle" fontSize={13} fontWeight={700} fill="currentColor">samen {whole}</text>}
+        {Array.from({ length: p }, (_, i) => (
+          <g key={i}>
+            <rect x={2 + i * w} y={22} width={w} height={H} fill={i < colored ? 'var(--c-primary)' : 'var(--c-surface)'} stroke="currentColor" strokeWidth={2} />
+            {per > 0 && Array.from({ length: per }, (_, k) => {
+              const cols = Math.max(1, Math.floor((w - 6) / 12));
+              return <circle key={k} cx={2 + i * w + 8 + (k % cols) * 12} cy={30 + Math.floor(k / cols) * 12} r={4} fill="#ef4444" />;
+            })}
+          </g>
+        ))}
+      </svg>
+      <figcaption className="text-sm font-bold">{colored ? `${colored} van de ${p} stukken` : `${p} gelijke stukken`}</figcaption>
+    </figure>
   );
 }

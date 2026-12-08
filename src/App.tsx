@@ -10,8 +10,9 @@ import { ChildSettings, Collection, Shop } from './screens/ChildPages';
 import { ParentGateRoute } from './screens/ParentGate';
 import { ParentDashboard } from './screens/ParentDashboard';
 import { PrintWorkbook } from './screens/PrintWorkbook';
-import { UpdatePrompt } from './components/UpdatePrompt';
-import { lazy, Suspense } from 'react';
+import { UpdateBanner } from './pwa/UpdateBanner';
+import { isBusyRoute, setLessonActive } from './pwa/update';
+import { lazy, Suspense, useEffect } from 'react';
 
 // Huiswerkschermen laden pas als ze nodig zijn (OCR en PDF zijn groot).
 const ScanFlow = lazy(() => import('./screens/hw/ScanFlow').then((m) => ({ default: m.ScanFlow })));
@@ -22,12 +23,16 @@ const DictationCheck = lazy(() => import('./screens/hw/Dictation').then((m) => (
 const SpellingTrainer = lazy(() => import('./screens/hw/Practice').then((m) => ({ default: m.SpellingTrainer })));
 const ReadingCoach = lazy(() => import('./screens/hw/Practice').then((m) => ({ default: m.ReadingCoach })));
 const TestPrep = lazy(() => import('./screens/hw/Practice').then((m) => ({ default: m.TestPrep })));
+const FrenchHome = lazy(() => import('./screens/french/FrenchHome').then((m) => ({ default: m.FrenchHome })));
+const ReligionHome = lazy(() => import('./screens/religions/ReligionHome').then((m) => ({ default: m.ReligionHome })));
 const RemoteParent = lazy(() => import('./screens/hw/RemoteParent').then((m) => ({ default: m.RemoteParent })));
 
 export default function App() {
-  const { route, child, ready } = useApp();
+  const { route, child, ready, go } = useApp();
+  // Tijdens een les, spel of dictee nooit een update tonen of uitvoeren.
+  useEffect(() => { setLessonActive(isBusyRoute(route.name)); }, [route.name]);
   if (!ready) return <p className="p-8 text-center text-xl">Even laden…</p>;
-  const needsChild = ['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'scan', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets'].includes(route.name);
+  const needsChild = ['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'scan', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion'].includes(route.name);
   let view;
   if (needsChild && !child) view = <ProfilePicker />;
   else
@@ -55,11 +60,13 @@ export default function App() {
       case 'lezen': view = <ReadingCoach homeworkId={route.homeworkId} />; break;
       case 'toets': view = <TestPrep />; break;
       case 'gsmOuder': view = <RemoteParent />; break;
+      case 'french': view = <FrenchHome grade={child!.grade} onBack={() => go({ name: 'home' })} />; break;
+      case 'religion': view = <ReligionHome course={child!.schoolCourse ?? 'onbekend'} islamEnabled={child!.arabicEnabled} onBack={() => go({ name: 'home' })} />; break;
     }
   return (
     <>
       <Suspense fallback={<p className="p-8 text-center text-xl">Even laden…</p>}>{view}</Suspense>
-      <UpdatePrompt />
+      <UpdateBanner />
     </>
   );
 }

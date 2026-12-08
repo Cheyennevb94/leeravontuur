@@ -8,13 +8,22 @@ export type Visual =
   | { kind: 'mab'; numbers: number[] } // tientallen-staafjes en eenheden-blokjes
   | { kind: 'splits'; whole: number; parts: [number, number | null] } // splitsbeen; null = kind vult in
   | { kind: 'getallenlijn'; from: number; to: number; jumps: number[] }
-  | { kind: 'groepjes'; groups: number; size: number };
+  | { kind: 'groepjes'; groups: number; size: number }
+  /** Losse voorwerpen om te verdelen; grouped = in groepjes van `size` omcirkeld. */
+  | { kind: 'verdelen'; total: number; size: number; grouped: boolean }
+  /** Breukstrook: `parts` gelijke stukken, waarvan `colored` gekleurd. Met `whole` en `dots` staan de voorwerpen erin. */
+  | { kind: 'breuk'; parts: number; colored: number; whole?: number; dots?: boolean };
 
 export interface CoachStep {
+  /** Wat Lumi zegt: korte zinnen, één stap. */
   say: string;
   visual?: Visual;
   /** Vraag aan het kind. Het antwoord wordt lokaal nagekeken. */
   ask?: { answer: number; hint: string };
+  /** Tips van klein naar groot. Geen enkele tip zegt het antwoord van deze stap. */
+  hints?: string[];
+  /** Extra tekening die pas bij de laatste tip verschijnt. */
+  hintVisual?: Visual;
 }
 
 export interface MathPlan {
@@ -25,9 +34,27 @@ export interface MathPlan {
   answer: number;
   /** Uitgewerkte uitleg, pas na echte pogingen te tonen. */
   workedOut: string;
+  /** Dezelfde uitwerking in korte zinnen, om één voor één te tonen ("Volgende stap"). */
+  explainSteps: string[];
+  /** Voor "1/4 van 12": de breuk. */
+  fraction?: { n: number; d: number; whole: number };
 }
 
 const tens = (n: number) => n - (n % 10);
+const OP_NAME: Record<Sum['op'], string> = { '+': 'plussom', '-': 'minsom', x: 'maalsom', ':': 'deelsom' };
+const GOAL: Record<Sum['op'], string> = {
+  '+': 'Je zoekt hoeveel het samen is.',
+  '-': 'Je zoekt hoeveel er overblijft.',
+  x: 'Je zoekt hoeveel er in alle groepjes samen zijn.',
+  ':': 'Je verdeelt in gelijke groepjes.'
+};
+
+/** Alle tips voor een stap, van klein naar groot. */
+export function stepHints(step: CoachStep): string[] {
+  const h = [...(step.hints ?? [])];
+  if (step.ask && !h.includes(step.ask.hint)) h.push(step.ask.hint);
+  return h;
+}
 
 /** Maakt een begeleidingsplan voor een som, met Vlaamse rekentaal. */
 export function planSum(sum: Sum): MathPlan | null {
@@ -37,71 +64,142 @@ export function planSum(sum: Sum): MathPlan | null {
   const steps: CoachStep[] = [];
   let strategy = '';
   let worked = '';
+  let explain: string[] = [];
   if (sum.op === '+') {
     const toTen = (10 - (a % 10)) % 10;
     if (b < 10 && toTen > 0 && b > toTen) {
       strategy = 'brug over het tiental';
-      steps.push({ say: `We doen het met de brug. Hoeveel heeft ${a} nog nodig om ${tens(a) + 10} te worden?`, visual: { kind: 'mab', numbers: [a] }, ask: { answer: toTen, hint: `Tel verder van ${a} tot ${tens(a) + 10}. Hoeveel stapjes?` } });
-      steps.push({ say: `Goed! Splits ${b} in ${toTen} en …?`, visual: { kind: 'splits', whole: b, parts: [toTen, null] }, ask: { answer: b - toTen, hint: `${toTen} en hoeveel samen is ${b}?` } });
-      steps.push({ say: `Nu is het makkelijk: ${tens(a) + 10} + ${b - toTen} = ?`, visual: { kind: 'getallenlijn', from: a, to: answer, jumps: [toTen, b - toTen] }, ask: { answer, hint: `Bij ${tens(a) + 10} tel je er ${b - toTen} bij.` } });
-      worked = `${a} + ${toTen} = ${tens(a) + 10}, en ${tens(a) + 10} + ${b - toTen} = ${answer}.`;
+      const T = tens(a) + 10, rest = b - toTen;
+      steps.push({ say: `We doen het met de brug. Hoeveel heeft ${a} nog nodig om ${T} te worden?`, visual: { kind: 'mab', numbers: [a] }, hints: ['Kijk naar de eenheden. Hoeveel blokjes ontbreken er tot een volle staaf?'], ask: { answer: toTen, hint: `Tel verder van ${a} tot ${T}. Hoeveel stapjes?` }, hintVisual: { kind: 'getallenlijn', from: a, to: T, jumps: [toTen] } });
+      steps.push({ say: `Goed! Splits ${b} in ${toTen} en …?`, visual: { kind: 'splits', whole: b, parts: [toTen, null] }, hints: ['Denk aan de splitsingen die je al kent.'], ask: { answer: rest, hint: `${toTen} en hoeveel samen is ${b}?` } });
+      steps.push({ say: `Nu is het makkelijk: ${T} + ${rest} = ?`, visual: { kind: 'getallenlijn', from: a, to: answer, jumps: [toTen, rest] }, hints: [`Je bent al bij ${T}. Er moet nog een stukje bij.`], ask: { answer, hint: `Bij ${T} tel je er ${rest} bij.` } });
+      worked = `${a} + ${toTen} = ${T}, en ${T} + ${rest} = ${answer}.`;
+      explain = [`${a} heeft nog ${toTen} nodig tot ${T}.`, `Splits ${b} in ${toTen} en ${rest}.`, `${a} + ${toTen} = ${T}.`, `${T} + ${rest} = ${answer}.`, `Dus ${a} + ${b} = ${answer}.`];
     } else if (a >= 10 || b >= 10) {
       strategy = 'eerst de tientallen, dan de eenheden';
       const bt = tens(b);
       const bu = b % 10;
-      if (bt > 0) steps.push({ say: `Splits ${b} in ${bt} en ${bu}. Tel eerst de tientallen erbij: ${a} + ${bt} = ?`, visual: { kind: 'mab', numbers: [a, b] }, ask: { answer: a + bt, hint: `Tel per 10: ${a}, ${a + 10}${bt > 10 ? ', …' : ''}` } });
-      steps.push({ say: `Nu de eenheden: ${a + bt} + ${bu} = ?`, ask: { answer, hint: bu === 0 ? 'Er komen geen eenheden bij.' : `Tel ${bu} verder vanaf ${a + bt}.` } });
+      if (bt > 0) steps.push({ say: `Splits ${b} in ${bt} en ${bu}. Tel eerst de tientallen erbij: ${a} + ${bt} = ?`, visual: { kind: 'mab', numbers: [a, b] }, hints: ['Kijk alleen naar de staven: dat zijn de tientallen.'], ask: { answer: a + bt, hint: `Tel per 10: ${a}, ${a + 10}${bt > 10 ? ', …' : ''}` }, hintVisual: { kind: 'getallenlijn', from: a, to: a + bt, jumps: Array(Math.min(bt / 10, 9)).fill(10) } });
+      steps.push({ say: `Nu de eenheden: ${a + bt} + ${bu} = ?`, hints: ['Nu alleen de losse blokjes erbij.'], ask: { answer, hint: bu === 0 ? 'Er komen geen eenheden bij.' : `Tel ${bu} verder vanaf ${a + bt}.` }, hintVisual: bu ? { kind: 'getallenlijn', from: a + bt, to: answer, jumps: [bu] } : undefined });
       worked = `${a} + ${bt} = ${a + bt}, en ${a + bt} + ${bu} = ${answer}.`;
+      explain = [...(bt ? [`Splits ${b} in ${bt} en ${bu}.`, `Eerst de tientallen: ${a} + ${bt} = ${a + bt}.`] : []), `Dan de eenheden: ${a + bt} + ${bu} = ${answer}.`, `Dus ${a} + ${b} = ${answer}.`];
     } else {
       strategy = 'verder tellen';
-      steps.push({ say: `Begin bij het grootste getal, ${Math.max(a, b)}, en tel ${Math.min(a, b)} verder. Hoeveel is het?`, visual: { kind: 'getallenlijn', from: Math.max(a, b), to: answer, jumps: [Math.min(a, b)] }, ask: { answer, hint: `Gebruik je vingers: ${Math.max(a, b)}, en dan ${Math.min(a, b)} keer verder.` } });
-      worked = `${Math.max(a, b)} en ${Math.min(a, b)} verder is ${answer}.`;
+      const hi = Math.max(a, b), lo = Math.min(a, b);
+      steps.push({ say: `Begin bij het grootste getal: ${hi}. Tel ${lo} verder. Hoeveel is het?`, visual: { kind: 'getallenlijn', from: hi, to: answer, jumps: [lo] }, hints: [`Zeg ${hi} in je hoofd. Steek dan ${lo} vingers op en tel verder.`], ask: { answer, hint: `Gebruik je vingers: ${hi}, en dan ${lo} keer verder.` }, hintVisual: { kind: 'getallenlijn', from: hi, to: answer, jumps: Array(lo).fill(1) } });
+      worked = `${hi} en ${lo} verder is ${answer}.`;
+      explain = [`Begin bij ${hi}.`, `Tel ${lo} verder.`, `Je komt bij ${answer}.`, `Dus ${a} + ${b} = ${answer}.`];
     }
   } else if (sum.op === '-') {
     const back = a % 10;
     if (b < 10 && back > 0 && b > back) {
       strategy = 'brug terug over het tiental';
-      steps.push({ say: `Ga eerst terug tot het tiental. Hoeveel moet je van ${a} afdoen om ${tens(a)} te krijgen?`, visual: { kind: 'mab', numbers: [a] }, ask: { answer: back, hint: `Kijk naar de eenheden van ${a}.` } });
-      steps.push({ say: `Splits ${b} in ${back} en …?`, visual: { kind: 'splits', whole: b, parts: [back, null] }, ask: { answer: b - back, hint: `${back} en hoeveel samen is ${b}?` } });
-      steps.push({ say: `Nu nog: ${tens(a)} - ${b - back} = ?`, visual: { kind: 'getallenlijn', from: answer, to: a, jumps: [b - back, back] }, ask: { answer, hint: `Tel ${b - back} terug vanaf ${tens(a)}.` } });
-      worked = `${a} - ${back} = ${tens(a)}, en ${tens(a)} - ${b - back} = ${answer}.`;
+      const T = tens(a), rest = b - back;
+      steps.push({ say: `Ga eerst terug tot het tiental. Hoeveel moet je van ${a} afdoen om ${T} te krijgen?`, visual: { kind: 'mab', numbers: [a] }, hints: ['Kijk naar de losse blokjes van ' + a + '.'], ask: { answer: back, hint: `Kijk naar de eenheden van ${a}.` } });
+      steps.push({ say: `Splits ${b} in ${back} en …?`, visual: { kind: 'splits', whole: b, parts: [back, null] }, hints: ['Denk aan de splitsingen die je al kent.'], ask: { answer: rest, hint: `${back} en hoeveel samen is ${b}?` } });
+      steps.push({ say: `Nu nog: ${T} - ${rest} = ?`, visual: { kind: 'getallenlijn', from: answer, to: a, jumps: [rest, back] }, hints: [`Je bent al bij ${T}. Er moet nog een stukje af.`], ask: { answer, hint: `Tel ${rest} terug vanaf ${T}.` } });
+      worked = `${a} - ${back} = ${T}, en ${T} - ${rest} = ${answer}.`;
+      explain = [`Ga eerst terug tot ${T}: dat is ${back} eraf.`, `Splits ${b} in ${back} en ${rest}.`, `${a} - ${back} = ${T}.`, `${T} - ${rest} = ${answer}.`, `Dus ${a} - ${b} = ${answer}.`];
     } else if (b >= 10) {
       strategy = 'eerst de tientallen, dan de eenheden';
       const bt = tens(b);
       const bu = b % 10;
-      steps.push({ say: `Splits ${b} in ${bt} en ${bu}. Eerst de tientallen eraf: ${a} - ${bt} = ?`, visual: { kind: 'mab', numbers: [a] }, ask: { answer: a - bt, hint: `Tel per 10 terug vanaf ${a}.` } });
-      steps.push({ say: `Nu de eenheden eraf: ${a - bt} - ${bu} = ?`, ask: { answer, hint: bu === 0 ? 'Er gaan geen eenheden af.' : `Tel ${bu} terug vanaf ${a - bt}.` } });
+      steps.push({ say: `Splits ${b} in ${bt} en ${bu}. Eerst de tientallen eraf: ${a} - ${bt} = ?`, visual: { kind: 'mab', numbers: [a] }, hints: ['Neem alleen staven weg: dat zijn de tientallen.'], ask: { answer: a - bt, hint: `Tel per 10 terug vanaf ${a}.` } });
+      steps.push({ say: `Nu de eenheden eraf: ${a - bt} - ${bu} = ?`, hints: ['Nu alleen losse blokjes wegnemen.'], ask: { answer, hint: bu === 0 ? 'Er gaan geen eenheden af.' : `Tel ${bu} terug vanaf ${a - bt}.` } });
       worked = `${a} - ${bt} = ${a - bt}, en ${a - bt} - ${bu} = ${answer}.`;
+      explain = [`Splits ${b} in ${bt} en ${bu}.`, `Eerst de tientallen eraf: ${a} - ${bt} = ${a - bt}.`, `Dan de eenheden eraf: ${a - bt} - ${bu} = ${answer}.`, `Dus ${a} - ${b} = ${answer}.`];
     } else {
       strategy = 'terugtellen of aanvullen';
-      steps.push({ say: `Begin bij ${a} en tel ${b} terug. Of: hoeveel moet je bij ${b} doen om ${a} te krijgen?`, visual: { kind: 'getallenlijn', from: answer, to: a, jumps: [b] }, ask: { answer, hint: `Tel terug: ${a}, ${a - 1}, …` } });
+      steps.push({ say: `Begin bij ${a} en tel ${b} terug. Of: hoeveel moet je bij ${b} doen om ${a} te krijgen?`, visual: { kind: 'getallenlijn', from: answer, to: a, jumps: [b] }, hints: [`Zeg ${a} in je hoofd en tel achteruit.`], ask: { answer, hint: `Tel terug: ${a}, ${a - 1}, …` } });
       worked = `${a} - ${b} = ${answer}, want ${answer} + ${b} = ${a}.`;
+      explain = [`Begin bij ${a}.`, `Tel ${b} terug.`, `Je komt bij ${answer}.`, `Controle: ${answer} + ${b} = ${a}.`];
     }
   } else if (sum.op === 'x') {
     strategy = 'groepjes en de tafel';
-    steps.push({ say: `${a} × ${b} betekent ${a} groepjes van ${b}. Kijk naar de groepjes.`, visual: { kind: 'groepjes', groups: Math.min(a, 12), size: Math.min(b, 12) } });
+    steps.push({ say: `${a} × ${b} betekent: ${a} groepjes van ${b}. Kijk naar de groepjes.`, visual: { kind: 'groepjes', groups: Math.min(a, 12), size: Math.min(b, 12) } });
     if (a > 5 && a <= 10) {
-      steps.push({ say: `Hoeveel is 5 × ${b}?`, ask: { answer: 5 * b, hint: `Dat is de helft van 10 × ${b} = ${10 * b}.` } });
-      steps.push({ say: `Dan komen er nog ${a - 5} groepjes van ${b} bij. Hoeveel is ${a} × ${b}?`, ask: { answer, hint: `${5 * b} + ${(a - 5) * b}` } });
+      steps.push({ say: `Hoeveel is 5 × ${b}?`, hints: [`Ken je 10 × ${b}? 5 × ${b} is de helft daarvan.`], ask: { answer: 5 * b, hint: `De helft van 10 × ${b} = ${10 * b}.` } });
+      steps.push({ say: `Er komen nog ${a - 5} groepjes van ${b} bij. Hoeveel is ${a} × ${b}?`, hints: [`Je had al 5 groepjes. Tel er ${a - 5} bij.`], ask: { answer, hint: `${5 * b} + ${(a - 5) * b}` } });
       worked = `5 × ${b} = ${5 * b}, plus ${a - 5} × ${b} = ${(a - 5) * b}, samen ${answer}.`;
+      explain = [`${a} groepjes is 5 groepjes en nog ${a - 5}.`, `5 × ${b} = ${5 * b}.`, `${a - 5} × ${b} = ${(a - 5) * b}.`, `${5 * b} + ${(a - 5) * b} = ${answer}.`, `Dus ${a} × ${b} = ${answer}.`];
     } else {
-      steps.push({ say: `Tel de groepjes op: ${Array(Math.min(a, 6)).fill(b).join(' + ')}${a > 6 ? ' + …' : ''}. Hoeveel is het?`, ask: { answer, hint: `Zeg de tafel van ${b} op: ${b}, ${2 * b}, ${3 * b}, …` } });
+      const shown = Math.max(1, Math.min(a - 1, 3)); // nooit tot aan het antwoord opzeggen
+      const table = Array.from({ length: shown }, (_, i) => (i + 1) * b).join(', ');
+      steps.push({ say: `Tel de groepjes op: ${Array(Math.min(a, 6)).fill(b).join(' + ')}${a > 6 ? ' + …' : ''}. Hoeveel is het?`, hints: [`Tel per groepje: ${b} erbij, nog eens ${b} erbij …`], ask: { answer, hint: `Zeg de tafel van ${b} op: ${table}, …` } });
       worked = `${a} × ${b} = ${answer}.`;
+      explain = [`${a} groepjes van ${b}.`, `Tel telkens ${b} erbij.`, `${Array(Math.min(a, 6)).fill(b).join(' + ')}${a > 6 ? ' + …' : ''} = ${answer}.`, `Dus ${a} × ${b} = ${answer}.`];
     }
   } else {
     strategy = 'verdelen met de tafel';
-    steps.push({ say: `${a} : ${b} betekent: hoeveel groepjes van ${b} passen in ${a}?`, visual: { kind: 'groepjes', groups: Math.min(answer, 12), size: Math.min(b, 12) } });
-    steps.push({ say: `Denk aan de tafel van ${b}. Welk getal maal ${b} is ${a}?`, ask: { answer, hint: `Zeg de tafel van ${b} op tot je bij ${a} komt en tel hoeveel keer.` } });
+    const dots = a <= 60;
+    steps.push({ say: `${a} : ${b} betekent: hoeveel groepjes van ${b} passen in ${a}?`, visual: dots ? { kind: 'verdelen', total: a, size: b, grouped: false } : undefined });
+    steps.push({ say: `Denk aan de tafel van ${b}. Welk getal maal ${b} is ${a}?`, hints: [`Maak groepjes van ${b}. Tel hoeveel groepjes je kan maken.`], ask: { answer, hint: `Zeg de tafel van ${b} op tot je bij ${a} komt. Tel hoeveel keer.` }, hintVisual: dots ? { kind: 'verdelen', total: a, size: b, grouped: true } : undefined });
     worked = `${answer} × ${b} = ${a}, dus ${a} : ${b} = ${answer}.`;
+    explain = [`Maak groepjes van ${b}.`, `Zeg de tafel van ${b} op tot ${a}.`, `${answer} × ${b} = ${a}.`, `Dus ${a} : ${b} = ${answer}.`];
   }
   return {
     sum,
     strategy,
-    intro: `Dit is een ${sum.op === '+' ? 'plussom' : sum.op === '-' ? 'minsom' : sum.op === 'x' ? 'maalsom' : 'deelsom'}. Probeer eerst zelf. Ik help met kleine stapjes (${strategy}).`,
+    intro: `Dit is een ${OP_NAME[sum.op]}. ${GOAL[sum.op]} Probeer eerst zelf. Ik help met kleine stapjes (${strategy}).`,
     steps,
     answer,
-    workedOut: worked
+    workedOut: worked,
+    explainSteps: explain
   };
+}
+
+/** "3/4 van 12": verdeel in gelijke stukken en neem er een paar. */
+export function planFraction(n: number, d: number, whole: number): MathPlan | null {
+  if (d < 2 || d > 12 || n < 1 || n > d || whole < 1 || whole > 1000 || whole % d !== 0) return null;
+  const part = whole / d;
+  const answer = n * part;
+  const name = `${n}/${d}`;
+  const steps: CoachStep[] = [
+    { say: `${name} van ${whole}: verdeel ${whole} in ${d} gelijke stukken. Hoeveel zit er in één stuk?`, visual: { kind: 'breuk', parts: d, colored: 0, whole }, hints: [`Dat is een deelsom: ${whole} : ${d}.`], ask: { answer: part, hint: `Welk getal maal ${d} is ${whole}?` }, hintVisual: whole <= 60 ? { kind: 'breuk', parts: d, colored: 0, whole, dots: true } : undefined }
+  ];
+  if (n > 1) steps.push({ say: `Je neemt ${n} stukken. Hoeveel is ${n} × ${part}?`, visual: { kind: 'breuk', parts: d, colored: n, whole }, hints: [`Eén stuk is ${part}. Tel ${n} stukken samen.`], ask: { answer, hint: `${Array(Math.min(n, 6)).fill(part).join(' + ')}` } });
+  return {
+    sum: { raw: `${name} van ${whole}`, a: whole, op: ':', b: d },
+    strategy: 'verdelen in gelijke stukken',
+    intro: `Dit is een breuk van een getal. Je verdeelt ${whole} in ${d} gelijke stukken. Probeer eerst zelf. Ik help met kleine stapjes.`,
+    steps,
+    answer,
+    workedOut: `${whole} : ${d} = ${part}${n > 1 ? `, en ${n} × ${part} = ${answer}` : ''}.`,
+    explainSteps: [`Verdeel ${whole} in ${d} gelijke stukken.`, `Eén stuk is ${whole} : ${d} = ${part}.`, ...(n > 1 ? [`Je neemt ${n} stukken: ${n} × ${part} = ${answer}.`] : []), `Dus ${name} van ${whole} = ${answer}.`],
+    fraction: { n, d, whole }
+  };
+}
+
+const WORD_FRACTIONS: [RegExp, number, number][] = [
+  [/(?:^|\s)de helft van (\d{1,4})\b/i, 1, 2],
+  [/(?:^|\s)(?:een|één) kwart van (\d{1,4})\b/i, 1, 4],
+  [/(?:^|\s)(?:een|één) derde van (\d{1,4})\b/i, 1, 3],
+  [/(?:^|\s)(?:een|één) vierde van (\d{1,4})\b/i, 1, 4]
+];
+
+/** Zoekt "3/4 van 12" of "de helft van 10" in een opdracht. */
+export function findFraction(text: string): { n: number; d: number; whole: number } | null {
+  const m = text.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})\s+van\s+(\d{1,4})\b/i);
+  if (m) return { n: Number(m[1]), d: Number(m[2]), whole: Number(m[3]) };
+  for (const [re, n, d] of WORD_FRACTIONS) {
+    const w = text.match(re);
+    if (w) return { n, d, whole: Number(w[1]) };
+  }
+  return null;
+}
+
+/** Maakt een gelijkaardige oefening bij een plan (som of breuk). */
+export function similarPlan(plan: MathPlan, seed: number): MathPlan | null {
+  if (plan.fraction) {
+    const { n, d, whole } = plan.fraction;
+    const r = rng(hashString(plan.sum.raw) + seed);
+    for (let i = 0; i < 20; i++) {
+      const w = d * int(r, 2, 10);
+      if (w !== whole) return planFraction(n, d, w);
+    }
+    return null;
+  }
+  return planSum(similarSum(plan.sum, seed));
 }
 
 /** Maakt een vergelijkbare som (zelfde bewerking, zelfde soort moeilijkheid). */
@@ -166,6 +264,9 @@ export function explainInstructions(text: string): string[] {
 
 /** Stelt een eerste coachbericht op voor een oefening, offline. */
 export function localIntro(text: string, _grade: Grade): { say: string; plan: MathPlan | null } {
+  const f = findFraction(text);
+  const fp = f && planFraction(f.n, f.d, f.whole);
+  if (fp) return { say: fp.intro, plan: fp };
   const sums = findSums(text);
   if (sums.length) {
     const plan = planSum(sums[0]);

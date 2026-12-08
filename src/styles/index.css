@@ -275,3 +275,20 @@ h3 { font-family: 'Baloo 2', var(--font-sans); font-weight: 600; }
 .question-box-label { justify-self: start; font-size: .85rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: .1rem .7rem; border-radius: 99px; background: var(--c-primary); color: var(--c-primaryInk); }
 .btn-start { justify-self: stretch; min-height: 4rem; justify-content: center; }
 @media (min-width: 640px) { .btn-start { justify-self: start; min-width: 18rem; } }
+
+/* ===== 7.0 installatie: safe-area (notch, thuisbalk) en installatiecentrum ===== */
+/* viewport-fit=cover in index.html: inhoud blijft binnen de veilige zone. Op toestellen zonder notch is env() 0. */
+:root { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.inst-banner { position: fixed; left: 0; right: 0; bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); z-index: 50; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; width: fit-content; max-width: 95vw; padding: .75rem; border-radius: 1rem; background: var(--c-surface); color: var(--c-ink); box-shadow: 0 10px 25px rgba(0,0,0,.15); }
+.inst-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); align-items: start; }
+.inst-platform summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; min-height: 2.75rem; }
+.inst-platform ol { margin-top: .5rem; }
+.inst-browser { font-size: .9rem; opacity: .8; }
+.inst-here { font-size: .8rem; font-weight: 800; padding: .1rem .6rem; border-radius: 99px; background: var(--c-primary); color: var(--c-primaryInk); }
+.inst-tip { font-size: .9rem; opacity: .85; }
+.inst-ok { display: flex; align-items: center; gap: .4rem; }
+.inst-share { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.inst-share > div { flex: 1 1 14rem; min-width: 0; }
+.inst-qr { width: clamp(9rem, 40vw, 12rem); height: auto; flex: 0 0 auto; border-radius: .5rem; background: #fff; }
+.inst-url { font-family: ui-monospace, monospace; font-weight: 700; overflow-wrap: anywhere; }
+@media print { .inst-banner { display: none; } }

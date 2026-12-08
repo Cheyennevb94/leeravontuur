@@ -1,5 +1,12 @@
 # Changelog
 
+
+## 7.0.0-alpha.2 (8 december 2026, testversie)
+- Installatiecentrum voor Android, iPhone/iPad en Windows met QR-code; updates wachten tot er geen les bezig is.
+- Natuurlijkere voorleesstem: juiste uitspraak van ×, :, €, breuken en tijden; Stemstudio voor ouders.
+- Huiswerkcoach: tips van klein naar groot, knop Volgende stap, uitleg stap voor stap, breuken.
+- Frans (3de–6de leerjaar) en Samen leven en geloven (alle erkende levensbeschouwelijke vakken, pas zichtbaar na controle door een leerkracht).
+- Profielschema v4: levensbeschouwelijk vak (blijft op het toestel).
 ## 7.0.0-alpha.1 – 8 december 2026 (fase 0, 1 en 4)
 ### Nieuw
 - MASTER_SPEC.md: de tweedelige masterprompt 7.0 letterlijk bewaard.

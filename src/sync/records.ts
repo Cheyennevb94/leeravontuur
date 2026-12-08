@@ -53,7 +53,9 @@ export function childIdOf(store: SyncStore, r: Rec): string {
 }
 
 export function toCloudRecord(store: SyncStore, r: Rec, familyId: string): CloudRecord {
-  return { family_id: familyId, child_id: childIdOf(store, r), store, id: r.id.slice(0, 300), payload: r, immutable: IMMUTABLE[store], updated_at: versionOf(store, r) };
+  // 7.0: het levensbeschouwelijk vak is een gevoelig gegeven (AVG art. 9) en blijft op het toestel.
+  const payload = store === 'profile' ? (({ schoolCourse: _sc, ...rest }) => rest)(r as Rec & { schoolCourse?: unknown }) as Rec : r;
+  return { family_id: familyId, child_id: childIdOf(store, r), store, id: r.id.slice(0, 300), payload, immutable: IMMUTABLE[store], updated_at: versionOf(store, r) };
 }
 
 /** Controleert een record uit de cloud vóór het lokaal bewaard wordt. */
@@ -79,7 +81,15 @@ async function localGet(store: SyncStore, id: string): Promise<Rec | undefined> 
 }
 async function localPut(store: SyncStore, r: Rec): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await ((await getDB()) as any).put(LOCAL[store], store === 'profile' ? migrateProfile(r as unknown as ChildProfile) : r);
+  const db = (await getDB()) as any;
+  if (store === 'profile') {
+    // Lokale-only velden (levensbeschouwelijk vak) nooit overschrijven met cloudgegevens.
+    const old = (await db.get('profiles', r.id)) as ChildProfile | undefined;
+    const { schoolCourse: _ignored, ...incoming } = r as Rec & { schoolCourse?: unknown };
+    await db.put('profiles', migrateProfile({ ...incoming, ...(old?.schoolCourse ? { schoolCourse: old.schoolCourse } : {}) } as unknown as ChildProfile));
+    return;
+  }
+  await db.put(LOCAL[store], r);
 }
 
 const WM_PUSH = (c: string) => `lv-sync-push:${c}`;

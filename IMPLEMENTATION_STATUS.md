@@ -11,8 +11,8 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D1 §7 Kaart volgt schooljaar niet | Automatisch getest | `domain/schoolCalendar.ts`, `content/program.ts › childWeek` | `schoolCalendar.test.ts`, `v70.spec.ts` |
 | D1 §7 Toetsvoorbereiding zonder startknop | Automatisch getest | `screens/hw/Practice.tsx › TestPrep`, `homework/testPrep.ts` | `testPrep.test.ts`, `v70.spec.ts` |
 | D1 §7/§23 Vraag bij begrijpend lezen niet zichtbaar | Automatisch getest | `components/QuestionView.tsx` | `v70.spec.ts` |
-| D1 §7 Stem robotachtig | Gepland (fase 6) | `speech/` | – |
-| D1 §7 Uitleg huiswerkfoto onvoldoende | Gepland (fase 6) | `coach/`, `screens/hw/CoachScreen.tsx` | – |
+| D1 §7 Stem robotachtig | Automatisch getest (uitspraaknormalisatie, stemrangschikking); klank enkel fysiek te testen | `speech/normalize.ts`, `speech/tts.ts` | unit |
+| D1 §7 Uitleg huiswerkfoto onvoldoende | Automatisch getest: tips van klein naar groot, Volgende stap, uitleg stap voor stap, breuken, verdeel-tekeningen | `coach/`, `screens/hw/CoachScreen.tsx` | unit |
 | D1 §8 Mobile-first hele app | In ontwikkeling | kaart, toets en lezen klaar; rest van de schermen nog te controleren op 320 px | `v70.spec.ts` |
 | D1 §9 Kinderdashboard met categorieën | Gedeeltelijk (4.1-tegels; wereld van de maand toegevoegd) | `screens/ChildHome.tsx` | `v41.spec.ts` |
 | D1 §10 3D-avonturenkaart | Gepland (fase 5); 2D-kaart per maand is de terugval | – | – |
@@ -23,17 +23,17 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D1 §16 Adaptieve motor | Gedeeltelijk (Leitner, moeilijke doelen) | `domain/adaptive.ts` | unit |
 | D1 §17–18 Rapportscanner en -analyse | Gepland (fase 7) | – | – |
 | D1 §19–20 Huiswerkscanner, bijlesleerkracht | Gedeeltelijk (4.0/4.1), verbetering fase 6 | `screens/hw/ScanFlow.tsx`, `CoachScreen.tsx` | `huiswerk.spec.ts` |
-| D1 §21 Natuurlijke stem, stemstudio | Gepland (fase 6), betaalde stem enkel met toestemming | – | – |
+| D1 §21 Natuurlijke stem, stemstudio | Geïmplementeerd (ouder › Stem); gratis toestelstemmen; betaalde stem niet actief (prijzen in VOICE_SETUP.md) | `screens/VoiceStudio.tsx` | unit |
 | D1 §22 Dictee en handschrift | Geïmplementeerd (4.1); fysiek niet getest | `screens/hw/Dictation.tsx` | e2e 4.1 |
 | D1 §24 Toetsvoorbereiding (start, vak, onderwerp, datum, voortgang, planning, proeftoets) | Automatisch getest; toets via foto/PDF: gepland | `homework/testPrep.ts`, `TestPrep` | `testPrep.test.ts`, `v70.spec.ts` |
-| D1 §25 Frans | Gepland (fase 9) | – | – |
+| D1 §25 Frans | Automatisch getest; 134 woorden, leerjaar 3–6; menselijke inhoudscontrole vereist; telt nog niet mee voor XP | `content/french/`, `screens/french/` | unit, `v70.spec.ts` |
 | D1 §26–27 Arabisch, Baghdadi, Koran | Bestaand (4.1), uitbreiding fase 9; menselijke inhoudscontrole vereist | `content/arabic*` | unit |
-| D1 §28 Godsdiensten en levensbeschouwing | Gepland (fase 9); menselijke inhoudscontrole vereist | – | – |
+| D1 §28 Godsdiensten en levensbeschouwing | Geïmplementeerd: 7 erkende vakken + neutrale kaartjes (43); kinderen zien enkel nagekeken kaartjes; vak blijft lokaal (geen sync). Menselijke inhoudscontrole vereist | `content/religions/`, `screens/religions/` | unit, `v70.spec.ts` |
 | D2 §1 Ouderaccount met wachtwoord, verificatie, herstel | Geïmplementeerd (registreren, bevestigingsmail, aanmelden, wachtwoord vergeten/instellen; aanmeldlink blijft als alternatief). Live nog niet getest | `ai/cloud.ts`, `screens/family/FamilyCenter.tsx` | `password.test.ts` |
 | D2 §2 Volledige sync van voortgang | Automatisch getest (nagebootste cloud + lokale Postgres); live: wacht op SQL in Supabase | `sync/records.ts`, `sync/sync.ts`, migratie 7.0 | `records.test.ts`, `rls-test-70.sql` |
 | D2 §3 Apparaatkoppeling | 8-cijferige code met rate limiting (live 7/12); apparatenlijst met laatste synchronisatie, hernoemen, ontkoppelen: geïmplementeerd; QR: gepland | `FamilyCenter.tsx`, migratie 7.0 | `rls-test-70.sql` |
 | D2 §4 Migratie lokale gegevens | Geïmplementeerd: back-up vooraf, nooit overschrijven, geen dubbels | `DATA_MIGRATION.md`, `repo.keepSafetyBackup` | `records.test.ts` |
-| D2 §5–6 Installatie en installatiecentrum | Gedeeltelijk (PWA + installatiekaart 4.1) | `pwa/`, `TestCenter.tsx` | – |
+| D2 §5–6 Installatie en installatiecentrum | Automatisch getest: installatiecentrum (Android/iOS/Windows, eigen QR), iOS-meta, safe-area, veilige updates nooit tijdens een les. Fysiek te testen | `pwa/`, `screens/InstallCenter.tsx` | unit, `install.spec.ts` |
 | D2 §7 Offline leren | Gedeeltelijk (PWA-precache, lokale lessen) | `vite.config.ts` | – |
 | D2 §8 Ouderdashboard | Gedeeltelijk; schoolkalender en leerweek-keuze toegevoegd | `screens/ParentDashboard.tsx` | – |
 | D2 §9–10 Spelletjes, mascottes, beloningen | Bestaand (15 spelletjes, 20 levels, 59 badges); uitbreiding fase 10 | `games/`, `domain/gamification.ts` | `games.spec.ts` |

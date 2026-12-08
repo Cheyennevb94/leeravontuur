@@ -1,18 +1,12 @@
 import { Volume2 } from 'lucide-react';
+import { speaker } from '../speech/tts';
 import type { ReactNode } from 'react';
 import type { ChildProfile } from '../domain/types';
 import { ACCESSORY_ART, AvatarArt } from './art/AvatarArt';
 
 export function speak(text: string, lang = 'nl-BE') {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  u.rate = 0.85;
-  const voice = window.speechSynthesis.getVoices().find((v) => v.lang === lang) ?? window.speechSynthesis.getVoices().find((v) => v.lang.startsWith(lang.slice(0, 2)));
-  if (voice) u.voice = voice;
-  window.speechSynthesis.speak(u);
-  return true;
+  // 7.0: via de centrale voorleesstem (gekozen stem, tempo, uitspraak van ×, €, breuken).
+  return speaker.speak(text, { lang });
 }
 
 export function SpeakButton({ text, label = 'Lees voor', lang }: { text: string; label?: string; lang?: string }) {

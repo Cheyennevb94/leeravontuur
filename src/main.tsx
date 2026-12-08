@@ -5,9 +5,11 @@ import App from './App';
 import { AppProvider } from './app/AppContext';
 import { WORKBOOKS, WorkbookDocument } from './print/WorkbookDocument';
 import { initInstallCapture } from './pwa/install';
+import { initUpdates } from './pwa/update';
 import { checkWhisperCrash } from './speech/whisper';
 
 initInstallCapture();
+void initUpdates();
 // Is de pagina vorige keer gecrasht tijdens Whisper? Dan staat Whisper nu uit (nooit vanzelf opnieuw).
 checkWhisperCrash();
 

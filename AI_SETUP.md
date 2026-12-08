@@ -33,3 +33,9 @@ De code heeft één `AiProvider`. Een andere aanbieder (OpenAI, Gemini, lokaal m
 - Herkenning: spraakherkenning van het toestel. Claude kan geen audio verwerken.
 - Onderzocht: Whisper lokaal in de browser (transformers.js, gratis, audio blijft op de tablet, model ±80 MB). Gewone Whisper maakt nog fouten bij kinderstemmen; fijnafstemming op Nederlandstalige kinderspraak (JASMIN-CGN) helpt. Enkel na toestemming van de eigenaar.
 - Betaalde spraakdiensten (OpenAI Whisper API, Google Cloud Speech) niet actief.
+
+## Stem (voorlezen)
+- Lumi gebruikt de stem van het toestel (gratis, `src/speech/tts.ts`). De app kiest automatisch de beste: eerst stemmen op het toestel zelf, geen eSpeak, nl-BE vóór nl-NL, natuurlijke/verbeterde stemmen eerst. Online browserstemmen (Edge "Online (Natural)", Chrome "Google Nederlands") worden enkel gekozen als de ouder dat in de Stemstudio toestaat of ze zelf kiest: de voorgelezen tekst gaat dan naar Microsoft/Google.
+- Vóór het voorlezen wordt Nederlandse tekst genormaliseerd (`src/speech/normalize.ts`: 3 × 4 → 3 maal 4, € 2,50 → 2 euro 50, 1/2 → een half …). Arabische tekst nooit; een computerstem is nooit een Koranrecitatie.
+- Stemstudio voor ouders: `src/screens/VoiceStudio.tsx` (stemmen beluisteren en kiezen, tempo, toonhoogte, volume).
+- Betaalde cloudstemmen (Azure, Google Cloud, ElevenLabs, OpenAI) staan **niet** aan. Prijzen (opgezocht 8 december 2026) en hoe je gratis een betere stem krijgt op Android, iPad en Windows: zie **VOICE_SETUP.md**.

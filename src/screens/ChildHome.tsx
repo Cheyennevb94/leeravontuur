@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Coins, Gamepad2, Gift, Moon, Play, Repeat, Settings, Shirt, Sparkles, Star, Users } from 'lucide-react';
+import { BookOpen, Coins, Gamepad2, Gift, Moon, Play, Repeat, Settings, Shirt, Sparkles, Star, Users, HeartHandshake, Languages } from 'lucide-react';
 import { useApp, type Route } from '../app/AppContext';
 import * as repo from '../db/repo';
 import { childWeek, getProgram, monthGoals } from '../content/program';
@@ -135,6 +135,8 @@ export function ChildHome() {
           <button key={s} className="tile" onClick={() => openSubject(s)}><span className="text-3xl" aria-hidden>{SUBJECT_ICON[s]}</span> {SUBJECT_LABEL[s]}</button>
         ))}
         {child.arabicEnabled && <button className="tile" onClick={() => go({ name: 'arabic' })}><Moon aria-hidden className="tile-icon" /> Arabisch en Koran</button>}
+        {child.grade >= 3 && <button className="tile" onClick={() => go({ name: 'french' })}><Languages aria-hidden className="tile-icon" /> Frans</button>}
+        <button className="tile" onClick={() => go({ name: 'religion' })}><HeartHandshake aria-hidden className="tile-icon" /> Samen leven en geloven</button>
         <button className="tile" onClick={() => go({ name: 'games' })}><Gamepad2 aria-hidden className="tile-icon" /> Mijn spelletjes</button>
         <button className="tile" onClick={() => go({ name: 'shop' })}><Gift aria-hidden className="tile-icon" /> Mijn beloningen</button>
         <button className="tile" onClick={() => document.getElementById('trailtitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth' })}><span className="text-3xl" aria-hidden>{world.emoji}</span> Mijn avontuur</button>

@@ -148,3 +148,12 @@ describe('synchronisatie tussen toestellen', () => {
     expect(cloud.tables.child_records.size).toBe(n);
   });
 });
+
+describe('gevoelige velden', () => {
+  it('stuurt het levensbeschouwelijk vak nooit naar de cloud', async () => {
+    const { toCloudRecord } = await import('./records');
+    const c = toCloudRecord('profile', { id: 'k1', name: 'Testkind', grade: 3, schoolCourse: 'islam', updatedAt: '2026-12-08T09:00:00Z' } as never, 'fam');
+    expect(JSON.stringify(c.payload)).not.toContain('schoolCourse');
+    expect((c.payload as unknown as { name: string }).name).toBe('Testkind');
+  });
+});

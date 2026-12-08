@@ -2,6 +2,9 @@ import { ArabicReview } from './ArabicReview';
 import { AiPrivacyAdmin, HomeworkAdmin } from './hw/ParentHw';
 import { lazy, Suspense } from 'react';
 const TestCenter = lazy(() => import('./hw/TestCenter').then((m) => ({ default: m.TestCenter })));
+const ReligionReview = lazy(() => import('./religions/ReligionReview').then((m) => ({ default: m.ReligionReview })));
+const VoiceStudio = lazy(() => import('./VoiceStudio'));
+const InstallCenter = lazy(() => import('./InstallCenter'));
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileText, Printer, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../app/AppContext';
@@ -19,12 +22,14 @@ import { THEMES } from '../themes/themes';
 import { ARABIC_LEVELS } from '../content/arabicData';
 import { calendarWeekSince, childWeek, getProgram, WEEKS } from '../content/program';
 import { SchoolDaysEditor } from './SchoolCalendarSettings';
+import { CHOICE_LABEL, SCHOOL_COURSES, type CourseChoice } from '../content/religions/courses';
 import { Avatar, Page, TopBar } from '../components/ui';
 import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
 import { uid } from '../domain/rng';
 
-type Tab = 'overzicht' | 'huiswerk' | 'beloningen' | 'profielen' | 'arabisch' | 'ai & privacy' | 'testcentrum' | 'gegevens';
+type Tab = 'overzicht' | 'huiswerk' | 'beloningen' | 'profielen' | 'arabisch' | 'levensbeschouwing' | 'ai & privacy' | 'stem' | 'app installeren' | 'testcentrum' | 'gegevens';
+const NO_CHILD_TABS: Tab[] = ['gegevens', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum'];
 type Period = 'dag' | 'week' | 'maand' | 'jaar';
 const PERIOD_DAYS: Record<Period, number> = { dag: 1, week: 7, maand: 31, jaar: 366 };
 
@@ -56,19 +61,19 @@ export function ParentDashboard() {
       <TopBar title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
-          {(['overzicht', 'huiswerk', 'beloningen', 'profielen', 'arabisch', 'ai & privacy', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
+          {(['overzicht', 'huiswerk', 'beloningen', 'profielen', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
         <div className="-mt-2 mb-4"><button className="btn btn-soft" onClick={() => go({ name: 'print' })}><Printer aria-hidden /> Werkboeken</button></div>
-        {profiles.length > 0 && tab !== 'gegevens' && tab !== 'arabisch' && tab !== 'ai & privacy' && tab !== 'testcentrum' && (
+        {profiles.length > 0 && !NO_CHILD_TABS.includes(tab) && (
           <div className="mb-4 flex flex-wrap gap-2" aria-label="Kind kiezen">
             {profiles.map((p) => (
               <button key={p.id} className="option flex items-center gap-2 !min-h-12" aria-pressed={sel === p.id} onClick={() => setSel(p.id)}><Avatar child={p} size={36} /> {p.name}</button>
             ))}
           </div>
         )}
-        {profiles.length === 0 && tab !== 'gegevens' && tab !== 'arabisch' && tab !== 'ai & privacy' && tab !== 'testcentrum' && <p className="card">Nog geen profielen. <button className="btn btn-soft ml-2" onClick={() => go({ name: 'onboarding' })}>Profiel maken</button></p>}
+        {profiles.length === 0 && !NO_CHILD_TABS.includes(tab) && <p className="card">Nog geen profielen. <button className="btn btn-soft ml-2" onClick={() => go({ name: 'onboarding' })}>Profiel maken</button></p>}
         {tab === 'overzicht' && selected && <Overview child={selected} />}
         {tab === 'huiswerk' && selected && <HomeworkAdmin child={selected} />}
         {tab === 'ai & privacy' && <AiPrivacyAdmin />}
@@ -76,6 +81,9 @@ export function ParentDashboard() {
         {tab === 'beloningen' && <RewardsAdmin child={selected} />}
         {tab === 'profielen' && selected && <ProfileAdmin child={selected} />}
         {tab === 'arabisch' && <ArabicReview />}
+        {tab === 'levensbeschouwing' && <Suspense fallback={<p>Even laden…</p>}><ReligionReview onBack={() => setTab('overzicht')} /></Suspense>}
+        {tab === 'stem' && <Suspense fallback={<p>Even laden…</p>}><VoiceStudio /></Suspense>}
+        {tab === 'app installeren' && <Suspense fallback={<p>Even laden…</p>}><InstallCenter /></Suspense>}
         {tab === 'gegevens' && <DataAdmin />}
       </Page>
     </>
@@ -330,6 +338,12 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
         </label>
         <label className="flex items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={p.arabicEnabled} onChange={(e) => setP({ ...p, arabicEnabled: e.target.checked })} /> Arabisch en islamitische inhoud tonen</label>
         <p className="-mt-1 text-sm">Arabische letters, Koranvoorbereiding, soera’s, verhalen en waarden. Staat dit uit, dan ziet je kind er niets van (geen tegel, lessen, spelletjes of opdrachten). De voortgang blijft bewaard voor als je het later weer aanzet. Enkel ouders kunnen dit wijzigen.</p>
+        <label className="grid gap-1"><span className="font-bold">Levensbeschouwelijk vak op school</span>
+          <select className="option" value={p.schoolCourse ?? 'onbekend'} onChange={(e) => setP({ ...p, schoolCourse: e.target.value as CourseChoice })}>
+            {(['onbekend', ...SCHOOL_COURSES.map((c) => c.id), 'vrijstelling'] as CourseChoice[]).map((c) => <option key={c} value={c}>{CHOICE_LABEL[c]}</option>)}
+          </select>
+          <span className="text-sm">Bepaalt welke kaartjes je kind ziet bij "Samen leven en geloven". Dit blijft enkel op dit toestel en wordt nooit gesynchroniseerd of naar AI gestuurd. Islamitische kaartjes volgen de schakelaar Arabisch hierboven.</span>
+        </label>
         <label className="grid gap-1"><span className="font-bold">Arabisch niveau</span>
           <select className="option" value={p.arabicLevel} onChange={(e) => setP({ ...p, arabicLevel: Number(e.target.value) })}>{ARABIC_LEVELS.map((l) => <option key={l.level} value={l.level}>Niveau {l.level + 1}: {l.title}</option>)}</select>
         </label>

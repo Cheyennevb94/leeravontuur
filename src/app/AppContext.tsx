@@ -27,7 +27,9 @@ export type Route =
   | { name: 'spelling' }
   | { name: 'lezen'; homeworkId?: string }
   | { name: 'toets' }
-  | { name: 'gsmOuder' };
+  | { name: 'gsmOuder' }
+  | { name: 'french' }
+  | { name: 'religion' };
 
 interface Ctx {
   route: Route;
