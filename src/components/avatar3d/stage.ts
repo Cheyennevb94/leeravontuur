@@ -1,0 +1,108 @@
+// Gedeelde belichting, camera-kadrering en momentopnames voor de 3D-avatar.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import type { AvatarLook } from '../../domain/avatar';
+import { buildAvatarMesh, disposeAvatarMesh } from './buildAvatar';
+
+export type Framing = 'volledig' | 'portret';
+
+/** Zachte, warme studiobelichting met randlicht. Geeft de op te ruimen objecten terug. */
+export function setupLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer): { dispose(): void } {
+  scene.add(new THREE.HemisphereLight('#fff7ef', '#f1d9ff', 1.25));
+  const key = new THREE.DirectionalLight('#fff1df', 2.1);
+  key.position.set(2.5, 4.5, 5);
+  const rim = new THREE.DirectionalLight('#d9e8ff', 2.2);
+  rim.position.set(-3.5, 3.5, -4.5);
+  const rim2 = new THREE.DirectionalLight('#ffd6ea', 1.3);
+  rim2.position.set(4, 2, -3.5);
+  const fill = new THREE.DirectionalLight('#ffe3ef', 0.6);
+  fill.position.set(-4, 1, 3);
+  scene.add(key, rim, rim2, fill);
+  // Omgevingslicht voor glans in de ogen (procedureel, geen afbeelding van het net).
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const env = pmrem.fromScene(room, 0.04).texture;
+  scene.environment = env;
+  scene.environmentIntensity = 0.45;
+  room.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); (m.material as THREE.Material | undefined)?.dispose?.(); });
+  pmrem.dispose();
+  return { dispose: () => env.dispose() };
+}
+
+/** Camera zo zetten dat het hele figuur (en het huisdier) of enkel hoofd en schouders past. */
+export function frameCamera(camera: THREE.PerspectiveCamera, framing: Framing, hasPet: boolean, zoom = 1): THREE.Vector3 {
+  const aspect = camera.aspect || 1;
+  const target = framing === 'portret' ? new THREE.Vector3(0, 2.15, 0) : new THREE.Vector3(hasPet ? 0.35 : 0, 1.78, 0);
+  const h = framing === 'portret' ? 2.15 : 4.5;
+  const w = framing === 'portret' ? 2.1 : hasPet ? 3.4 : 2.4;
+  const fov = THREE.MathUtils.degToRad(camera.fov);
+  const dH = h / 2 / Math.tan(fov / 2);
+  const dW = w / 2 / (Math.tan(fov / 2) * aspect);
+  const d = Math.max(dH, dW) / zoom;
+  camera.position.set(target.x + d * 0.08, target.y + d * 0.12, target.z + d);
+  camera.lookAt(target);
+  return target;
+}
+
+export function prepareRenderer(r: THREE.WebGLRenderer) {
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  r.toneMapping = THREE.NeutralToneMapping;
+  r.toneMappingExposure = 1.05;
+}
+
+// ---------------------------------------------------------------------------
+// Momentopnames: één gedeelde, onzichtbare renderer maakt een PNG van de 3D-avatar.
+// Zo staat er op het dashboard of in een spel geen WebGL-canvas open.
+// De renderer wordt na 20 s zonder werk opgeruimd.
+// ---------------------------------------------------------------------------
+let shared: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; lights: { dispose(): void } } | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+const cache = new Map<string, string>();
+const MAX_CACHE = 40;
+
+function getShared() {
+  if (shared) return shared;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+  prepareRenderer(renderer);
+  renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+  const lights = setupLights(scene, renderer);
+  shared = { renderer, scene, camera, lights };
+  return shared;
+}
+
+function releaseSoon() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!shared) return;
+    shared.lights.dispose();
+    shared.renderer.dispose();
+    shared.renderer.forceContextLoss();
+    shared = null;
+  }, 20000);
+}
+
+/** PNG (data-URL) van het figuur. Gooit een fout als WebGL niet lukt (dan toont de oproeper 2D). */
+export function snapshotAvatar(look: AvatarLook, px: number, framing: Framing): string {
+  const size = Math.max(32, Math.min(512, Math.round(px)));
+  const key = `${framing}|${size}|${JSON.stringify(look)}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const s = getShared();
+  s.renderer.setPixelRatio(1);
+  s.renderer.setSize(size, size, false);
+  s.camera.aspect = 1;
+  s.camera.updateProjectionMatrix();
+  const g = buildAvatarMesh(look, { pet: framing === 'volledig', shadow: framing === 'volledig', detail: size < 140 ? 'laag' : 'normaal' });
+  s.scene.add(g);
+  frameCamera(s.camera, framing, framing === 'volledig' && look.pet !== 'geen', framing === 'volledig' ? 1.15 : 1);
+  s.renderer.render(s.scene, s.camera);
+  const url = s.renderer.domElement.toDataURL('image/png');
+  s.scene.remove(g);
+  disposeAvatarMesh(g);
+  if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value as string);
+  cache.set(key, url);
+  releaseSoon();
+  return url;
+}

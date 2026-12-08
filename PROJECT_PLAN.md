@@ -39,3 +39,7 @@ Navigatie gebeurt via een eenvoudige route-state in `AppContext` (geen router no
 
 ## 4.1 – fasen
 1. Inventaris skills/API/prijzen ✅ · 2. Supabase (tabellen, functies) 🟡 · 3. AI-beheer en kosten ✅ · 4. Scanner en Arabisch ✅ · 5. Pratende coach ✅ · 6. Dictee en handschrift ✅ · 7. Testcentrum en gsm ✅ · 8. PWA/Android ✅ · 9. QA en documentatie ✅ · 10. GitHub, Vercel, HTTPS ⬜
+
+
+## Verbeterfase na audit (8 december 2026)
+Volgorde: veiligheid en sync → avatar → 3D-werelden → UI → stem/coach/rapport → review → tests → docs. Zie `AUDIT_FASE_8DEC.md` en `VERSLAG_AUDIT_8DEC.md`. Volgende stap: fysieke test op Samsung-tablet en Android-gsm, daarna publicatie na goedkeuring.

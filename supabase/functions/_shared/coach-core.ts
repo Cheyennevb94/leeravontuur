@@ -6,7 +6,7 @@ export function validateRequest(x: unknown): { ok: true; req: CoachRequest } | {
   if (!x || typeof x !== 'object') return { ok: false, message: 'Geen geldige aanvraag.' };
   const b = x as Record<string, unknown>;
   if (!COACH_MODES.includes(b.mode as never)) return { ok: false, message: 'Onbekende modus.' };
-  if (b.grade !== 2 && b.grade !== 3) return { ok: false, message: 'Leerjaar moet 2 of 3 zijn.' };
+  if (typeof b.grade !== 'number' || !Number.isInteger(b.grade) || b.grade < 1 || b.grade > 6) return { ok: false, message: 'Leerjaar moet 1 tot 6 zijn.' };
   const subject = ['rekenen', 'nederlands', 'wo', 'arabisch', 'onbekend'].includes(b.subject as string) ? (b.subject as CoachRequest['subject']) : 'onbekend';
   const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
   const history: CoachTurn[] = Array.isArray(b.history)
@@ -26,7 +26,7 @@ export function validateRequest(x: unknown): { ok: true; req: CoachRequest } | {
   const words = Array.isArray(b.words) ? b.words.filter((w): w is string => typeof w === 'string').slice(0, LIMITS.words).map((w) => w.slice(0, 40)) : undefined;
   const req: CoachRequest = {
     mode: b.mode as CoachRequest['mode'],
-    grade: b.grade,
+    grade: b.grade as CoachRequest['grade'],
     subject,
     exerciseText: str(b.exerciseText, LIMITS.exerciseText),
     childMessage: str(b.childMessage, LIMITS.childMessage) || undefined,
@@ -43,8 +43,9 @@ export function validateRequest(x: unknown): { ok: true; req: CoachRequest } | {
 const SUBJECT_NL = { rekenen: 'wiskunde (rekenen)', nederlands: 'Nederlands', wo: 'wereldoriëntatie', arabisch: 'Arabisch', onbekend: 'een schoolvak' } as const;
 
 /** Systeemprompt. Stabiel per leerjaar en modus (goed voor caching). */
-export function systemPrompt(grade: 2 | 3): string {
-  return `Je bent Lumi, een vriendelijke en geduldige huiswerkcoach in de app "Mijn Leeravontuur" voor een kind van het ${grade}de leerjaar van de lagere school in Vlaanderen (7 tot 9 jaar). Je bent een computerprogramma (AI), geen mens. Zeg dat eerlijk als het kind ernaar vraagt.
+export function systemPrompt(grade: 1 | 2 | 3 | 4 | 5 | 6): string {
+  const ord = grade === 1 ? '1ste' : `${grade}de`;
+  return `Je bent Lumi, een vriendelijke en geduldige huiswerkcoach in de app "Mijn Leeravontuur" voor een kind van het ${ord} leerjaar van de lagere school in Vlaanderen (ongeveer ${grade + 5} jaar oud). Je bent een computerprogramma (AI), geen mens. Zeg dat eerlijk als het kind ernaar vraagt.
 
 Taal en toon
 - Antwoord in eenvoudig Nederlands zoals in Vlaanderen op school gesproken wordt (juf, meester, leerjaar, splitsen, brug over het tiental, tientallen en eenheden).
@@ -262,4 +263,21 @@ export function checkBudget(s: BudgetState, req: CoachRequest, worstEur: number)
   if (s.callsToday >= s.dailyLimit) return { ok: false, code: 'limiet', message: 'Voor vandaag is de online coach op. Morgen kan het weer.' };
   if (s.monthCostEur + worstEur > s.monthBudgetEur) return { ok: false, code: 'budget-op', message: 'Het maandbudget voor de online coach is bereikt. Een ouder kan het aanpassen.' };
   return { ok: true };
+}
+
+/**
+ * Begin van de huidige maand in Europe/Brussels, als ISO-tijd (UTC).
+ * Zelfde grens als reserve_ai_call in de databank, zodat het getoonde
+ * maandverbruik en de budgetcontrole dezelfde maand bedoelen.
+ */
+export function monthStartBrussels(now: Date = new Date()): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit' }).formatToParts(now).map((p) => [p.type, p.value]));
+  const y = Number(parts.year), m = Number(parts.month);
+  // Middernacht lokaal = 23:00 of 22:00 UTC de dag ervoor; de offset bepalen we op dat moment zelf.
+  const guess = Date.UTC(y, m - 1, 1, 0, 0, 0);
+  const offsetMin = (d: number) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(d)).map((x) => [x.type, x.value]));
+    return (Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute)) - d) / 60_000;
+  };
+  return new Date(guess - offsetMin(guess - 2 * 3_600_000) * 60_000).toISOString();
 }

@@ -1,6 +1,8 @@
 // Handmatig samengestelde taaldata voor het 2de en 3de leerjaar.
 // Elke lijst is nagekeken op spelling (Groene Boekje / woordenlijst.org).
 // Vragen die hieruit gemaakt worden, worden in content.test.ts gevalideerd.
+import type { Grade } from '../domain/types';
+import { READING_TEXTS_GRADES } from './dutchGradesData';
 
 /** Woorden met hun klankgroep voor spelling (ei/ij, au/ou, ...). */
 export const SPELLING_PAIRS: { word: string; wrong: string; rule: string; emoji: string; grade: 2 | 3 }[] = [
@@ -151,7 +153,7 @@ export const VERBS: { stem: string; inf: string }[] = [
 
 export interface ReadingText {
   id: string;
-  grade: 2 | 3;
+  grade: Grade;
   title: string;
   emoji: string;
   text: string;
@@ -159,7 +161,7 @@ export interface ReadingText {
 }
 
 /** Korte leesteksten voor begrijpend lezen (zelf geschreven, AVI-indicatief M3–E4). */
-export const READING_TEXTS: ReadingText[] = [
+const READING_TEXTS_23: ReadingText[] = [
   {
     id: 'r2-01', grade: 2, title: 'Max zoekt zijn bal', emoji: '⚽',
     text: 'Max speelt in de tuin. Zijn rode bal rolt weg. Max kijkt onder de struik. Daar ligt de bal niet. Dan ziet hij de bal bij de vijver. Max is blij.',
@@ -414,6 +416,9 @@ export const READING_TEXTS: ReadingText[] = [
     ]
   }
 ];
+
+/** Alle leesteksten: 2de/3de leerjaar hierboven, 1ste en 4de–6de in dutchGradesData.ts (fase 8). */
+export const READING_TEXTS: ReadingText[] = [...READING_TEXTS_23, ...READING_TEXTS_GRADES];
 
 /** Schrijf- en creatieve opdrachten (open, niet automatisch beoordeeld). */
 export const WRITING_PROMPTS: string[] = [

@@ -18,7 +18,7 @@ test('kinderscherm: alle tegels van 4.1', async ({ page }) => {
   await page.goto('/');
   await createProfile(page, 'Noor', 2, { firstTime: true });
   const nav = page.getByRole('navigation', { name: 'Leren en spelen' });
-  for (const t of ['Rekenen', 'Nederlands', 'Wereldoriëntatie', 'Arabisch en Koran', 'Mijn spelletjes', 'Mijn beloningen', 'Mijn avonturenwereld']) {
+  for (const t of ['Rekenen', 'Nederlands', 'Wereldoriëntatie', 'Arabisch en Koran', 'Mijn spelletjes', 'Mijn beloningen', 'Mijn avontuur']) {
     await expect(nav.getByRole('button', { name: t })).toBeVisible();
   }
   await nav.getByRole('button', { name: 'Rekenen' }).click();
@@ -48,11 +48,15 @@ test('AI-beheer: drie standen, gebalanceerd standaard, budgetknoppen, geen cloud
   await modes.getByText('Zuinig', { exact: true }).click();
   await expect(modes.getByRole('radio', { name: /Zuinig/ })).toBeChecked();
   const budget = page.getByRole('group', { name: 'Maandbudget kiezen' });
-  for (const b of ['€ 0', '€ 5', '€ 10', '€ 15', '€ 20', 'Eigen bedrag']) await expect(budget.getByRole('button', { name: b })).toBeVisible();
-  await budget.getByRole('button', { name: '€ 10' }).click();
-  await expect(budget.getByRole('button', { name: '€ 10' })).toHaveAttribute('aria-pressed', 'true');
+  // Audit 8/12: standaard € 0, maximum € 2 per gezin per maand.
+  await expect(budget.getByRole('button', { name: '€ 0', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  for (const b of ['€ 0', '€ 0,50', '€ 1', '€ 1,50', '€ 2', 'Eigen bedrag']) await expect(budget.getByRole('button', { name: b, exact: true })).toBeVisible();
+  await expect(budget.getByRole('button', { name: '€ 5', exact: true })).toHaveCount(0);
+  await budget.getByRole('button', { name: '€ 1', exact: true }).click();
+  await expect(budget.getByRole('button', { name: '€ 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await budget.getByRole('button', { name: 'Eigen bedrag' }).click();
-  await page.getByLabel('Eigen bedrag (euro, max. 100)').fill('7.5');
+  await page.getByLabel('Eigen bedrag (euro, max. € 2)').fill('7.5');
+  await expect(page.getByLabel('Eigen bedrag (euro, max. € 2)')).toHaveValue('2');
   await expect(page.getByRole('progressbar', { name: 'Deel van het budget gebruikt' }).first()).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious').map((v) => v.id)).toEqual([]);

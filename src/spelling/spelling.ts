@@ -21,7 +21,7 @@ export type SpellingCategory = keyof typeof CATEGORIES;
 
 /** Welke categorieën het leerjaar volgens onze eigen verdeling oefent. */
 export function categoriesForGrade(grade: Grade): SpellingCategory[] {
-  return grade === 2
+  return grade <= 2
     ? ['ei-ij', 'au-ou', 'klinkers', 'dubbel', 'verkleinwoord', 'meervoud', 'hoofdletter', 'leestekens', 'd-t', 'andere']
     : ['ei-ij', 'au-ou', 'klinkers', 'dubbel', 'd-t', 'verkleinwoord', 'meervoud', 'hoofdletter', 'leestekens', 'andere'];
 }
@@ -128,7 +128,8 @@ export function updateSpelling(prev: SpellingItem | undefined, input: { childId:
     lapses: base.lapses + (input.ok ? 0 : 1),
     correctStreak: input.ok ? (sameDayAgain ? base.correctStreak : base.correctStreak + 1) : 0,
     lastWrong: input.ok ? base.lastWrong : today,
-    history: [...base.history, { at: today, ok: input.ok }].slice(-30)
+    history: [...base.history, { at: today, ok: input.ok }].slice(-30),
+    updatedAt: new Date().toISOString()
   };
 }
 export const isMastered = (s: SpellingItem) => s.correctStreak >= 3;

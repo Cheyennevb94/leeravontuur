@@ -1,8 +1,9 @@
-# Mijn Leeravontuur 4.1 – werkafspraken voor Claude
+# Mijn Leeravontuur 7.0 – werkafspraken voor Claude
 
 Educatieve PWA voor kinderen van 7–9 jaar (2de en 3de leerjaar, Vlaanderen). Alles is Nederlandstalig (Vlaamse varianten: juf, meester, boterham, leerjaar).
 
 ## Eerst lezen
+0. `MASTER_SPEC.md` (de opdracht 7.0, letterlijk) en `IMPLEMENTATION_STATUS.md` (wat af is per vereiste), `DECISIONS.md`.
 1. `PROGRESS.md` – wat af is, wat getest is, wat nog openstaat. Werk dit bij na elke sessie.
 2. `PROJECT_PLAN.md` – fasen en architectuur.
 3. `CURRICULUM.md` – leerlijnen, bronnen en controlestatus van de inhoud.
@@ -29,6 +30,8 @@ Educatieve PWA voor kinderen van 7–9 jaar (2de en 3de leerjaar, Vlaanderen). A
 - Statistiek: één categorie per vraag via `attemptCategory` (eerste / poging / hulp / fout). "Hulp" = door het kind gekozen hulp.
 
 - 4.0: `src/homework/` (types, hwRepo, analyze, hwStats; DB v3 met stores scans, homework, wordLists, dictations, spelling, reading, tests, coach, aiUsage), `src/ocr/` (Tesseract.js lokaal, beeldbewerking, PDF), `src/coach/` (lokale rekencoach), `src/speech/` (TTS/STT), `src/dictation/`, `src/spelling/`, `src/reading/`, `src/ai/` (privacy-masker, Supabase-client), `src/sync/`, `src/screens/hw/*`, `supabase/` (migratie, Edge Functions coach en account; gedeelde logica in `_shared/` met unit tests).
+
+- 7.0: `domain/schoolCalendar.ts` (Vlaamse kalender, Europe/Brussels, `schoolToday`, `calendarWeeks`), `domain/worlds.ts` (12 maandwerelden), `content/program.ts › childWeek` (leerweek per kind: 'schooljaar' of 'eigen'), `homework/testPrep.ts` (oefenles, proeftoets, oefenplan). Profielschema v3 (`weekMode`, `schoolDays`). Test met vaste datum: `page.clock.setFixedTime`.
 
 ## Harde regels
 - Geen netwerkverkeer met kindgegevens, behalve (4.0) na uitdrukkelijke toestemming van de ouder: gemaskeerde tekst naar de eigen Edge Function, en sync van woordenlijsten/toetsen/samenvatting met RLS per gezin. Geen geheime sleutels in de frontend; geen betaalde resources zonder toestemming van de eigenaar.

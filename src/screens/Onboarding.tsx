@@ -1,3 +1,4 @@
+import { schoolToday } from '../domain/schoolCalendar';
 import { useState } from 'react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
@@ -5,9 +6,10 @@ import { THEMES } from '../themes/themes';
 import { ARABIC_LEVELS, LETTERS } from '../content/arabicData';
 import type { AvatarKind, Grade, ThemeId } from '../domain/types';
 import { Page, TopBar } from '../components/ui';
+import { GRADES, gradeLabel, MAX_AGE, MIN_AGE } from '../domain/grades';
 import { ParentGate } from './ParentGate';
-import { AvatarBuilder } from './Wardrobe';
-import { AvatarArt, DEFAULT_PARTS, type AvatarParts } from '../components/art/AvatarArt';
+import { AvatarStage, AvatarStudio } from './Wardrobe';
+import { DEFAULT_LOOK, type AvatarLook } from '../domain/avatar';
 
 const AVATARS: Record<AvatarKind, string[]> = {
   jongen: ['👦', '👦🏽', '👦🏿', '🧒'],
@@ -27,11 +29,14 @@ export function Onboarding() {
   const [age, setAge] = useState(7);
   const [grade, setGrade] = useState<Grade>(2);
   const [figure, setFigure] = useState(true);
-  const [parts, setParts] = useState<AvatarParts>(DEFAULT_PARTS);
+  const [look, setLook] = useState<AvatarLook>(DEFAULT_LOOK);
+  const noUnlocks = useState(() => new Set<string>())[0];
   const [emoji, setEmoji] = useState('🦊');
   const [colors, setColors] = useState<string[]>([]);
   const [themes, setThemes] = useState<ThemeId[]>([]);
   const [arabicEnabled, setArabicEnabled] = useState(false);
+  const [weekMode, setWeekMode] = useState<'schooljaar' | 'eigen'>('schooljaar');
+  const st = schoolToday();
   const [arabicLevel, setArabicLevel] = useState(0);
   const [quiz, setQuiz] = useState<{ i: number; score: number } | null>(null);
 
@@ -41,7 +46,8 @@ export function Onboarding() {
   const canNext = step === 0 ? name.trim().length >= 1 && name.trim().length <= 20 : step === 3 ? themes.length >= 1 : true;
 
   async function finish() {
-    const p = repo.newProfile({ name: name.trim(), age, grade, avatar: figure ? { kind: 'eigen', emoji, accessories: [], parts } : { kind: 'eigen', emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
+    const p = repo.newProfile({ name: name.trim(), age, grade, avatar: figure ? { kind: 'eigen', emoji, accessories: [], look } : { kind: 'eigen', emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
+    p.weekMode = weekMode;
     await repo.saveProfile(p);
     await reloadProfiles();
     selectChild(p.id);
@@ -77,7 +83,7 @@ export function Onboarding() {
               <fieldset className="grid gap-2">
                 <legend className="text-2xl font-bold">Hoe oud ben je?</legend>
                 <div className="flex flex-wrap gap-2">
-                  {[6, 7, 8, 9, 10].map((a) => (
+                  {Array.from({ length: MAX_AGE - MIN_AGE + 1 }, (_, i) => MIN_AGE + i).map((a) => (
                     <button key={a} type="button" className="option w-20" aria-pressed={age === a} onClick={() => setAge(a)}>{a}</button>
                   ))}
                 </div>
@@ -85,8 +91,8 @@ export function Onboarding() {
               <fieldset className="grid gap-2">
                 <legend className="text-2xl font-bold">In welk leerjaar zit je?</legend>
                 <div className="flex flex-wrap gap-2">
-                  {([2, 3] as Grade[]).map((g) => (
-                    <button key={g} type="button" className="option" aria-pressed={grade === g} onClick={() => setGrade(g)}>{g}de leerjaar</button>
+                  {GRADES.map((g) => (
+                    <button key={g} type="button" className="option" aria-pressed={grade === g} onClick={() => setGrade(g)}>{gradeLabel(g)}</button>
                   ))}
                 </div>
               </fieldset>
@@ -100,9 +106,9 @@ export function Onboarding() {
                 <button type="button" className="option" aria-pressed={!figure} onClick={() => setFigure(false)}>Dier of gezichtje</button>
               </div>
               {figure ? (
-                <div className="grid items-start gap-4 sm:grid-cols-[auto_1fr]">
-                  <AvatarArt parts={parts} size={150} label="Jouw avatar" />
-                  <AvatarBuilder parts={parts} onChange={setParts} />
+                <div className="grid items-start gap-4 md:grid-cols-[minmax(0,18rem)_1fr]">
+                  <AvatarStage look={look} label="Jouw avatar" compact />
+                  <AvatarStudio look={look} onChange={setLook} level={1} unlocked={noUnlocks} initialTab="haar" />
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
@@ -142,6 +148,11 @@ export function Onboarding() {
           )}
           {step === 4 && (
             <div className="grid gap-4">
+              <fieldset className="grid gap-2">
+                <legend className="text-2xl font-bold">Waar begin je?</legend>
+                <label className="flex items-start gap-3 text-lg"><input type="radio" name="weekmode" className="mt-1 h-6 w-6" checked={weekMode === 'schooljaar'} onChange={() => setWeekMode('schooljaar')} /> <span>Bij deze schoolweek ({st.monthName}, leerweek {st.week}). Eerdere weken kan je altijd nog oefenen.</span></label>
+                <label className="flex items-start gap-3 text-lg"><input type="radio" name="weekmode" className="mt-1 h-6 w-6" checked={weekMode === 'eigen'} onChange={() => setWeekMode('eigen')} /> <span>Bij de startweek, in eigen tempo vanaf vandaag</span></label>
+              </fieldset>
               <h2 className="text-2xl font-bold">Arabisch en islamitische inhoud</h2>
               <p>Niet elk gezin wil dit. Het staat daarom standaard <strong>uit</strong>. Zet het enkel aan als het bij jullie gezin past. Je kan dit later altijd wijzigen bij <strong>Voor ouders › Profiel</strong>.</p>
               <label className="flex items-center gap-3 text-lg">

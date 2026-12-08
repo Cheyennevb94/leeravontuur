@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickVoice, splitSentences } from './tts';
+import { pickVoice, rankVoices, sanitizePrefs, spokenText, splitSentences } from './tts';
 
 describe('voorlezen', () => {
   it('splitst in zinnen', () => {
@@ -41,5 +41,85 @@ describe('dictee-uitspraak', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(spoken[2].rate).toBe(0.85); // weer de gewone snelheid
     vi.useRealTimers();
+  });
+});
+
+const V = (name: string, lang: string, local: boolean, extra: Partial<SpeechSynthesisVoice> = {}) =>
+  ({ name, lang, localService: local, voiceURI: name, default: false, ...extra }) as SpeechSynthesisVoice;
+
+describe('stemkeuze (rangschikking)', () => {
+  const voices = [
+    V('eSpeak Dutch (Belgium)', 'nl-BE', true),
+    V('Microsoft Arnaud Online (Natural) - Dutch (Netherlands)', 'nl-NL', false),
+    V('Microsoft Dena Online (Natural) - Dutch (Belgium)', 'nl-BE', false),
+    V('Google Nederlands', 'nl-NL', false),
+    V('Ellen (Enhanced)', 'nl-BE', true),
+    V('Xander', 'nl-NL', true),
+    V('Samsung nl_BE', 'nl_BE', true),
+    V('Google US English', 'en-US', false),
+    V('Maged', 'ar-SA', true)
+  ];
+  const names = (o?: { allowOnline?: boolean }) => rankVoices(voices, 'nl-BE', o).map((r) => r.voice.name);
+
+  it('zonder toestemming voor online stemmen: lokale stemmen eerst, nl-BE vóór nl-NL, eSpeak achteraan', () => {
+    const n = names();
+    expect(n[0]).toBe('Ellen (Enhanced)');
+    expect(n.indexOf('Samsung nl_BE')).toBeLessThan(n.indexOf('Xander'));
+    expect(n.indexOf('Xander')).toBeLessThan(n.indexOf('eSpeak Dutch (Belgium)'));
+    expect(n.indexOf('eSpeak Dutch (Belgium)')).toBeLessThan(n.indexOf('Microsoft Dena Online (Natural) - Dutch (Belgium)'));
+    expect(n).not.toContain('Google US English');
+    expect(n).not.toContain('Maged');
+  });
+  it('met toestemming: natuurlijke Vlaamse netwerkstem wint, robotstem blijft laatst', () => {
+    const n = names({ allowOnline: true });
+    expect(n[0]).toBe('Microsoft Dena Online (Natural) - Dutch (Belgium)');
+    expect(n[1]).toBe('Ellen (Enhanced)');
+    expect(n.at(-1)).toBe('eSpeak Dutch (Belgium)');
+    expect(n.indexOf('Microsoft Arnaud Online (Natural) - Dutch (Netherlands)')).toBeLessThan(n.indexOf('Google Nederlands'));
+  });
+  it('beschrijft kwaliteit, streek en online', () => {
+    const r = rankVoices(voices, 'nl-BE', { allowOnline: true });
+    const dena = r.find((x) => x.voice.name.startsWith('Microsoft Dena'))!;
+    expect(dena).toMatchObject({ quality: 'natuurlijk', region: 'Vlaams', online: true, exact: true });
+    expect(r.find((x) => x.voice.name.startsWith('eSpeak'))!.quality).toBe('robot');
+    expect(r.find((x) => x.voice.name === 'Samsung nl_BE')!.region).toBe('Vlaams');
+  });
+  it('een gekozen stem gaat voor, maar nooit voor een andere taal', () => {
+    expect(pickVoice('nl-BE', voices, 'Xander')?.name).toBe('Xander');
+    expect(pickVoice('ar-SA', voices, 'Xander')?.name).toBe('Maged');
+    expect(pickVoice('nl-BE', voices, 'bestaat-niet')?.name).toBe('Ellen (Enhanced)');
+    expect(pickVoice('nl-BE', [V('eSpeak Dutch', 'nl', true)])?.name).toBe('eSpeak Dutch'); // beter dan niets
+  });
+  it('voorkeuren worden begrensd', () => {
+    expect(sanitizePrefs({ rate: 9, pitch: -1, volume: 2, allowOnline: 'ja', voiceURI: 42 })).toEqual({ voiceURI: undefined, rate: 1.3, pitch: 0.5, volume: 1, allowOnline: false });
+    expect(sanitizePrefs(null).rate).toBe(0.85);
+  });
+  it('Nederlandse tekst wordt genormaliseerd, Arabisch en Frans niet', () => {
+    expect(spokenText('3 × 4 = ?', 'nl-BE')).toBe('3 keer 4 is hoeveel?');
+    expect(spokenText('3 × 4', 'fr-BE')).toBe('3 × 4');
+    expect(spokenText('بَاب 3 + 4', 'nl-BE')).toBe('بَاب 3 + 4');
+  });
+});
+
+describe('voorlezen met normalisatie en bewaarde stem', () => {
+  it('stuurt genormaliseerde tekst, onthoudt stem/tempo/toonhoogte en negeert undefined', async () => {
+    const spoken: { text: string; rate: number; pitch: number; voice?: SpeechSynthesisVoice }[] = [];
+    class U { text: string; rate = 1; pitch = 1; volume = 1; lang = ''; voice?: SpeechSynthesisVoice; onend?: () => void; onerror?: () => void; constructor(t: string) { this.text = t; } }
+    const voices = [V('Ellen (Enhanced)', 'nl-BE', true), V('Xander', 'nl-NL', true)];
+    const synth = { getVoices: () => voices, cancel: () => {}, speak: (u: U) => { spoken.push({ text: u.text, rate: u.rate, pitch: u.pitch, voice: u.voice }); } };
+    Object.assign(globalThis, { SpeechSynthesisUtterance: U });
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    const { speaker, loadVoicePrefs } = await import('./tts');
+    speaker.setPrefs({ voiceURI: 'Xander', rate: 0.8, pitch: 1.1 });
+    expect(loadVoicePrefs()).toMatchObject({ voiceURI: 'Xander', rate: 0.8, pitch: 1.1 });
+    speaker.configure({ rate: 0.8, voiceURI: undefined }); // zoals useHwSettings zonder bewaarde stem
+    speaker.speak('Hoeveel is € 2,50 + € 1,50?');
+    expect(spoken.at(-1)).toMatchObject({ text: 'Hoeveel is 2 euro 50 plus 1 euro 50?', rate: 0.8, pitch: 1.1 });
+    expect(spoken.at(-1)!.voice?.name).toBe('Xander');
+    speaker.setPrefs({ voiceURI: undefined });
+    speaker.speak('Klaar.');
+    expect(spoken.at(-1)!.voice?.name).toBe('Ellen (Enhanced)');
+    speaker.stop();
+    localStorage.clear();
   });
 });

@@ -1,6 +1,9 @@
 // "Ouder op gsm": de ouder meldt zich aan met e-mail, ziet de samenvatting per
 // kind en voegt woordenlijsten, toetsen en huiswerk toe. Alles via Supabase
-// met RLS per gezin; niets van de tablet wordt hier lokaal bewaard.
+// met RLS per gezin; niets van de tablet wordt hier lokaal bewaard (behalve
+// als de ouder op de gsm zelf "voortgang synchroniseren" aanzet).
+// Audit 8/12: gezin, koppelen en apparaten via FamilyDevices (zelfde als op de tablet).
+import { deleteChildCloud } from '../../ai/cloud';
 import { useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { Page, TopBar } from '../../components/ui';
@@ -9,7 +12,9 @@ import type { LearningSummary } from '../../sync/sync';
 import { remoteAddHomework, remoteChildren, remoteDeleteList, remoteLists, remoteSaveList, remoteSaveTest, remoteSummary, remoteTests } from '../../sync/sync';
 import type { HwSummary } from '../../homework/hwStats';
 import type { HwSubject, PlannedTest, WordList } from '../../homework/types';
-import { CloudLink, HwSummaryView, SUBJECT_NAMES, TestForm, WordListForm } from './ParentHw';
+import { FamilyAiCloud, HwSummaryView, SUBJECT_NAMES, TestForm, WordListForm } from './ParentHw';
+import FamilyDevices from '../family/FamilyDevices';
+import { gradeOrdinal } from '../../domain/grades';
 
 export function RemoteParent() {
   const { go } = useApp();
@@ -29,16 +34,35 @@ export function RemoteParent() {
       <TopBar title="Ouder op gsm" onBack={() => go({ name: 'pick' })} />
       <div className="grid gap-4">
         {!cloudConfigured() && <p className="card">Deze versie draait zonder cloud. Koppelen met de gsm kan pas als de app met een eigen Supabase-project gebouwd is.</p>}
-        <CloudLink phone />
-        {st?.role === 'ouder' && kids.length === 0 && <p className="card">Nog geen kinderen zichtbaar. Koppel eerst de tablet met een koppelcode en druk daar op “Nu synchroniseren”.</p>}
+        {cloudConfigured() && <FamilyDevices phone onStatus={(s) => { if (s.role !== st?.role || s.signedIn !== st?.signedIn) refresh(); }} />}
         {st?.role === 'ouder' && kids.length > 0 && (
           <>
-            <div className="flex flex-wrap gap-2" aria-label="Kind kiezen">
-              {kids.map((k) => <button key={k.id} className="option !min-h-12" aria-pressed={sel === k.id} onClick={() => setSel(k.id)}>{k.display_name} ({k.grade}de lj.)</button>)}
-            </div>
+            <section className="card grid gap-2" aria-labelledby="per-kind">
+              <h2 id="per-kind" className="display text-2xl">Per kind beheren</h2>
+              <p className="text-sm">Je hebt {kids.length === 1 ? 'één kind' : `${kids.length} kinderen`} in je gezin. Kies een kind: daaronder zie je de samenvatting en voeg je woordenlijsten, toetsen en huiswerk toe voor dat kind.</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Kind kiezen">
+                {kids.map((k) => <button key={k.id} className="option !min-h-12" aria-pressed={sel === k.id} onClick={() => setSel(k.id)}>{k.display_name} ({gradeOrdinal(k.grade)} lj.)</button>)}
+              </div>
+            </section>
+            {sel && <h2 className="display text-2xl">Voor {kids.find((k) => k.id === sel)?.display_name}</h2>}
             {sel && <RemoteChild key={sel} childId={sel} />}
+            <p className="card text-sm"><b>Schoolrapport toevoegen?</b> Dat doe je op het toestel van je kind (bv. de tablet): tik op “Voor ouders”, geef de pincode in en kies “Schoolrapport toevoegen”. Rapporten blijven op dat toestel, tenzij je daar uitdrukkelijk “Ook schoolrapporten synchroniseren” aanzet (zonder godsdienst/zedenleer en zonder de opmerking van de leerkracht).</p>
+            {sel && (
+              <details className="card">
+                <summary className="cursor-pointer font-bold">Dit kind uit de cloud wissen</summary>
+                <p className="text-sm">Wist alle cloudgegevens van {kids.find((k) => k.id === sel)?.display_name}: voortgang, XP, munten en woordenlijsten. Wat lokaal op de tablet staat, blijft daar staan tot je het ook daar wist. Dit kan niet ongedaan gemaakt worden.</p>
+                <button className="btn btn-ghost mt-2" onClick={async () => {
+                  const name = kids.find((k) => k.id === sel)?.display_name ?? 'dit kind';
+                  if (!confirm(`Alle cloudgegevens van ${name} definitief wissen?`)) return;
+                  const r = await deleteChildCloud(sel);
+                  if (r !== 'gewist') { alert('Wissen lukte niet. Probeer later opnieuw.'); return; }
+                  const k = await remoteChildren(); setKids(k); setSel(k[0]?.id ?? null);
+                }}>Wis in de cloud</button>
+              </details>
+            )}
           </>
         )}
+        {st?.role === 'ouder' && <FamilyAiCloud />}
       </div>
     </Page>
   );

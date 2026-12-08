@@ -1,18 +1,14 @@
-import { Volume2 } from 'lucide-react';
+import { ChevronLeft, Volume2 } from 'lucide-react';
+import { speaker } from '../speech/tts';
 import type { ReactNode } from 'react';
 import type { ChildProfile } from '../domain/types';
-import { ACCESSORY_ART, AvatarArt } from './art/AvatarArt';
+import { ACCESSORY_ART } from './art/AvatarArt';
+import { lookOf } from '../domain/avatar';
+import { AvatarView } from './avatar3d/AvatarView';
 
 export function speak(text: string, lang = 'nl-BE') {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  u.rate = 0.85;
-  const voice = window.speechSynthesis.getVoices().find((v) => v.lang === lang) ?? window.speechSynthesis.getVoices().find((v) => v.lang.startsWith(lang.slice(0, 2)));
-  if (voice) u.voice = voice;
-  window.speechSynthesis.speak(u);
-  return true;
+  // 7.0: via de centrale voorleesstem (gekozen stem, tempo, uitspraak van ×, €, breuken).
+  return speaker.speak(text, { lang });
 }
 
 export function SpeakButton({ text, label = 'Lees voor', lang }: { text: string; label?: string; lang?: string }) {
@@ -24,13 +20,9 @@ export function SpeakButton({ text, label = 'Lees voor', lang }: { text: string;
 }
 
 export function Avatar({ child, size = 56 }: { child: Pick<ChildProfile, 'avatar' | 'name'>; size?: number }) {
-  if (child.avatar.parts) {
-    return (
-      <span className="inline-grid place-items-center rounded-full bg-soft" style={{ width: size, height: size }}>
-        <AvatarArt parts={child.avatar.parts} accessories={child.avatar.accessories.filter((a) => Object.hasOwn(ACCESSORY_ART, a))} size={size} label={`Avatar van ${child.name}`} />
-      </span>
-    );
-  }
+  // 8.0: het volledige uiterlijk (3D waar het kan, anders 2D). Oude SVG-onderdelen worden omgezet.
+  const look = lookOf(child.avatar);
+  if (look) return <AvatarView look={look} size={size} label={`Avatar van ${child.name}`} />;
   const acc = child.avatar.accessories.find((a) => !Object.hasOwn(ACCESSORY_ART, a));
   return (
     <span className="relative inline-grid place-items-center rounded-full bg-soft" style={{ width: size, height: size, fontSize: size * 0.55 }} aria-label={`Avatar van ${child.name}`} role="img">
@@ -53,15 +45,15 @@ export function Meter({ value, label }: { value: number; label: string }) {
   );
 }
 
-export function TopBar({ title, onBack, right }: { title: string; onBack?: () => void; right?: ReactNode }) {
+export function TopBar({ title, onBack, right, wide }: { title: string; onBack?: () => void; right?: ReactNode; wide?: boolean }) {
   return (
-    <header className="no-print mx-auto flex max-w-5xl items-center gap-3 px-4 pt-4">
+    <header className={`no-print mx-auto flex ${wide ? 'max-w-6xl' : 'max-w-5xl'} items-center gap-3 px-4 pt-4`}>
       {onBack && (
-        <button className="btn btn-ghost !min-h-12" onClick={onBack}>
-          Terug
+        <button className="btn btn-ghost !min-h-12 !pl-3" onClick={onBack}>
+          <ChevronLeft aria-hidden size={22} /> Terug
         </button>
       )}
-      <h1 className="flex-1 text-2xl font-bold">{title}</h1>
+      <h1 className="min-w-0 flex-1 text-xl font-bold [overflow-wrap:break-word] hyphens-auto sm:text-2xl">{title}</h1>
       {right}
     </header>
   );

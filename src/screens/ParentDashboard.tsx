@@ -2,6 +2,12 @@ import { ArabicReview } from './ArabicReview';
 import { AiPrivacyAdmin, HomeworkAdmin } from './hw/ParentHw';
 import { lazy, Suspense } from 'react';
 const TestCenter = lazy(() => import('./hw/TestCenter').then((m) => ({ default: m.TestCenter })));
+const ReportScanner = lazy(() => import('./hw/ReportScanner').then((m) => ({ default: m.ReportScanner })));
+const ReligionReview = lazy(() => import('./religions/ReligionReview').then((m) => ({ default: m.ReligionReview })));
+const VoiceStudio = lazy(() => import('./VoiceStudio'));
+const InstallCenter = lazy(() => import('./InstallCenter'));
+// Audit 8/12: gezin, koppelen, apparaten en synchronisatie in een eigen tabblad.
+const FamilyDevices = lazy(() => import('./family/FamilyDevices'));
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileText, Printer, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../app/AppContext';
@@ -17,13 +23,19 @@ import { ARABIC_LESSONS_PER_LEVEL } from '../content/arabic';
 import { goalLabel } from '../content/goals';
 import { THEMES } from '../themes/themes';
 import { ARABIC_LEVELS } from '../content/arabicData';
-import { calendarWeekSince, currentWeek, getProgram, WEEKS } from '../content/program';
+import { calendarWeekSince, childWeek, getProgram, WEEKS } from '../content/program';
+import { SchoolDaysEditor } from './SchoolCalendarSettings';
+import { applyTransition, transitionDue, transitionText } from '../domain/transition';
+import { brusselsDay } from '../domain/schoolCalendar';
+import { CHOICE_LABEL, SCHOOL_COURSES, type CourseChoice } from '../content/religions/courses';
 import { Avatar, Page, TopBar } from '../components/ui';
+import { GRADES, gradeLabel, MAX_AGE, MIN_AGE } from '../domain/grades';
 import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
 import { uid } from '../domain/rng';
 
-type Tab = 'overzicht' | 'huiswerk' | 'beloningen' | 'profielen' | 'arabisch' | 'ai & privacy' | 'testcentrum' | 'gegevens';
+type Tab = 'overzicht' | 'huiswerk' | 'rapporten' | 'beloningen' | 'profielen' | 'gezin & apparaten' | 'arabisch' | 'levensbeschouwing' | 'ai & privacy' | 'stem' | 'app installeren' | 'testcentrum' | 'gegevens';
+const NO_CHILD_TABS: Tab[] = ['gezin & apparaten', 'gegevens', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum'];
 type Period = 'dag' | 'week' | 'maand' | 'jaar';
 const PERIOD_DAYS: Record<Period, number> = { dag: 1, week: 7, maand: 31, jaar: 366 };
 
@@ -42,9 +54,37 @@ const csvCell = (v: unknown) => {
   return `"${safe.replace(/"/g, '""')}"`;
 };
 
+/** 7.0 fase 4b: einde schooljaar. De ouder kiest; er gebeurt nooit iets vanzelf en er wordt niets gewist. */
+function TransitionBanner({ child }: { child: ChildProfile }) {
+  const { reloadProfiles } = useApp();
+  const [later, setLater] = useState(false);
+  const year = transitionDue(child, brusselsDay());
+  if (year === null || later) return null;
+  const t = transitionText(child, year);
+  const choose = async (choice: 'over' | 'blijft') => {
+    // Op het nieuwste profiel (een sync kan het ondertussen bijgewerkt hebben).
+    const fresh = (await repo.getProfile(child.id)) ?? child;
+    await repo.saveProfile(applyTransition(fresh, year, choice));
+    await reloadProfiles();
+  };
+  return (
+    <section className="card mb-4 grid gap-2" aria-label={`Nieuw schooljaar voor ${child.name}`}>
+      <h2 className="text-xl font-bold">{t.title}</h2>
+      <p>{t.question}</p>
+      <p className="text-sm">Alles blijft bewaard: resultaten, XP, munten, badges, kleding, rapporten en beloningen. Eerdere lessen blijven te herhalen. Arabisch volgt zijn eigen niveau. Je kan het leerjaar later altijd aanpassen bij Profielen.</p>
+      <div className="flex flex-wrap gap-2">
+        {t.next ? <button className="btn" onClick={() => choose('over')}>Ja, naar het {t.next}</button> : <button className="btn" onClick={() => choose('over')}>Afsluiten en alles bewaren</button>}
+        {t.next && <button className="btn btn-soft" onClick={() => choose('blijft')}>Blijft in het {gradeLabel(child.grade)}</button>}
+        <button className="btn btn-ghost" onClick={() => setLater(true)}>Later</button>
+      </div>
+    </section>
+  );
+}
+
 export function ParentDashboard() {
   const { go, profiles, child, parentUnlocked } = useApp();
-  const [tab, setTab] = useState<Tab>('overzicht');
+  // Gescande koppel-QR: meteen naar het koppelscherm.
+  const [tab, setTab] = useState<Tab>(() => { try { return sessionStorage.getItem('lv-koppelcode') ? 'gezin & apparaten' : 'overzicht'; } catch { return 'overzicht'; } });
   const [sel, setSel] = useState<string | null>(child?.id ?? profiles[0]?.id ?? null);
   useEffect(() => { if (!parentUnlocked) go({ name: 'parentGate', next: 'parent' }); }, [parentUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!parentUnlocked) return null;
@@ -52,29 +92,38 @@ export function ParentDashboard() {
 
   return (
     <>
-      <TopBar title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
+      <TopBar wide title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
-          {(['overzicht', 'huiswerk', 'beloningen', 'profielen', 'arabisch', 'ai & privacy', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
+          {(['overzicht', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'gezin & apparaten', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} className={`btn tab-pill ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t === 'rapporten' ? 'Schoolrapporten' : t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
-        <div className="-mt-2 mb-4"><button className="btn btn-soft" onClick={() => go({ name: 'print' })}><Printer aria-hidden /> Werkboeken</button></div>
-        {profiles.length > 0 && tab !== 'gegevens' && tab !== 'arabisch' && tab !== 'ai & privacy' && tab !== 'testcentrum' && (
+        <div className="-mt-2 mb-4 flex flex-wrap gap-2">
+          <button className="btn btn-soft" onClick={() => go({ name: 'print' })}><Printer aria-hidden /> Werkboeken</button>
+          <button className="btn btn-soft" onClick={() => setTab('rapporten')}><FileText aria-hidden /> Schoolrapport toevoegen</button>
+        </div>
+        {profiles.map((p) => <TransitionBanner key={p.id} child={p} />)}
+        {profiles.length > 0 && !NO_CHILD_TABS.includes(tab) && (
           <div className="mb-4 flex flex-wrap gap-2" aria-label="Kind kiezen">
             {profiles.map((p) => (
               <button key={p.id} className="option flex items-center gap-2 !min-h-12" aria-pressed={sel === p.id} onClick={() => setSel(p.id)}><Avatar child={p} size={36} /> {p.name}</button>
             ))}
           </div>
         )}
-        {profiles.length === 0 && tab !== 'gegevens' && tab !== 'arabisch' && tab !== 'ai & privacy' && tab !== 'testcentrum' && <p className="card">Nog geen profielen. <button className="btn btn-soft ml-2" onClick={() => go({ name: 'onboarding' })}>Profiel maken</button></p>}
+        {profiles.length === 0 && !NO_CHILD_TABS.includes(tab) && <p className="card">Nog geen profielen. <button className="btn btn-soft ml-2" onClick={() => go({ name: 'onboarding' })}>Profiel maken</button></p>}
         {tab === 'overzicht' && selected && <Overview child={selected} />}
         {tab === 'huiswerk' && selected && <HomeworkAdmin child={selected} />}
-        {tab === 'ai & privacy' && <AiPrivacyAdmin />}
+        {tab === 'ai & privacy' && <AiPrivacyAdmin onOpenFamily={() => setTab('gezin & apparaten')} />}
+        {tab === 'gezin & apparaten' && <Suspense fallback={<p>Even laden…</p>}><FamilyDevices /></Suspense>}
         {tab === 'testcentrum' && <Suspense fallback={<p>Even laden…</p>}><TestCenter /></Suspense>}
         {tab === 'beloningen' && <RewardsAdmin child={selected} />}
         {tab === 'profielen' && selected && <ProfileAdmin child={selected} />}
+        {tab === 'rapporten' && selected && <Suspense fallback={<p>Even laden…</p>}><ReportScanner child={selected} /></Suspense>}
         {tab === 'arabisch' && <ArabicReview />}
+        {tab === 'levensbeschouwing' && <Suspense fallback={<p>Even laden…</p>}><ReligionReview onBack={() => setTab('overzicht')} /></Suspense>}
+        {tab === 'stem' && <Suspense fallback={<p>Even laden…</p>}><VoiceStudio /></Suspense>}
+        {tab === 'app installeren' && <Suspense fallback={<p>Even laden…</p>}><InstallCenter /></Suspense>}
         {tab === 'gegevens' && <DataAdmin />}
       </Page>
     </>
@@ -102,7 +151,7 @@ function Overview({ child }: { child: ChildProfile }) {
   const minutes = Math.round(res.reduce((s, r) => s + r.seconds, 0) / 60);
   const b = breakdown(att);
   const subj = bySubject(att);
-  const nowWeek = currentWeek(child.programStart, child.pausedWeeks);
+  const nowWeek = childWeek(child);
   const be = beginEnd(data.attempts, child.grade);
   const months = monthlyReport(data.attempts.filter(school), data.results.filter((r) => r.subject !== 'arabisch'));
   const year = yearOverview(program, data.results);
@@ -130,7 +179,7 @@ function Overview({ child }: { child: ChildProfile }) {
       </div>
       <section className="card" aria-labelledby="ov-title">
         <h2 id="ov-title" className="text-2xl font-bold">{child.name}: afgelopen {period}</h2>
-        <p className="text-sm">Programmaweek {nowWeek} van {WEEKS}, {child.grade}de leerjaar, level {levelForXp(t.xp).level}. Alle cijfers komen uit echte oefeningen in deze app; er zijn geen voorbeeldcijfers.</p>
+        <p className="text-sm">Programmaweek {nowWeek} van {WEEKS}, {gradeLabel(child.grade)}, level {levelForXp(t.xp).level}. Alle cijfers komen uit echte oefeningen in deze app; er zijn geen voorbeeldcijfers.</p>
         {att.length === 0 && res.length === 0 ? (
           <p className="mt-3">Nog geen oefeningen in deze periode.</p>
         ) : (
@@ -293,27 +342,34 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
   useEffect(() => setP(child), [child]);
   const save = async () => {
     if (!p.name.trim()) return setMsg('Vul een naam of bijnaam in.');
-    if (!Number.isInteger(p.age) || p.age < 5 || p.age > 12) return setMsg('Kies een leeftijd tussen 5 en 12.');
+    if (!Number.isInteger(p.age) || p.age < MIN_AGE || p.age > MAX_AGE) return setMsg(`Kies een leeftijd tussen ${MIN_AGE} en ${MAX_AGE}.`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.programStart) || isNaN(new Date(p.programStart).getTime())) return setMsg('Kies een geldige startdatum.');
     await repo.saveProfile({ ...p, name: p.name.trim() });
     await reloadProfiles();
     setMsg('Bewaard.');
   };
-  const weekNow = currentWeek(p.programStart, p.pausedWeeks);
+  const weekNow = childWeek(p);
   return (
     <div className="grid gap-4">
       <section className="card grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1"><span className="font-bold">Naam of bijnaam</span><input className="option" value={p.name} maxLength={20} onChange={(e) => setP({ ...p, name: e.target.value })} /></label>
-        <label className="grid gap-1"><span className="font-bold">Leeftijd</span><input className="option" type="number" min={5} max={12} value={p.age} onChange={(e) => setP({ ...p, age: Number(e.target.value) })} /></label>
+        <label className="grid gap-1"><span className="font-bold">Leeftijd</span><input className="option" type="number" min={MIN_AGE} max={MAX_AGE} value={p.age} onChange={(e) => setP({ ...p, age: Number(e.target.value) })} /></label>
         <label className="grid gap-1"><span className="font-bold">Leerjaar</span>
-          <select className="option" value={p.grade} onChange={(e) => setP({ ...p, grade: Number(e.target.value) as Grade })}><option value={2}>2de leerjaar</option><option value={3}>3de leerjaar</option></select>
+          <select className="option" value={p.grade} onChange={(e) => setP({ ...p, grade: Number(e.target.value) as Grade })}>{GRADES.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}</select>
           <span className="text-sm">Bij een wissel blijven alle vorige resultaten bewaard.</span>
         </label>
         <label className="grid gap-1"><span className="font-bold">Wereld</span>
           <select className="option" value={p.theme} onChange={(e) => setP({ ...p, theme: e.target.value as ThemeId })}>{THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         </label>
         <label className="grid gap-1"><span className="font-bold">Oefentijd per dag (minuten)</span><input className="option" type="number" min={5} max={60} step={5} value={p.dailyMinutesGoal} onChange={(e) => setP({ ...p, dailyMinutesGoal: Number(e.target.value) })} /></label>
-        <label className="grid gap-1"><span className="font-bold">Startdatum programma</span><input className="option" type="date" value={p.programStart} onChange={(e) => setP({ ...p, programStart: e.target.value })} /><span className="text-sm">Het programma kan op elke datum starten. Nu: week {weekNow}.</span></label>
+        <label className="grid gap-1"><span className="font-bold">Leerweken volgen</span>
+          <select className="option" value={p.weekMode ?? 'schooljaar'} onChange={(e) => setP({ ...p, weekMode: e.target.value as 'schooljaar' | 'eigen' })}>
+            <option value="schooljaar">Het echte schooljaar (vanaf 1 september)</option>
+            <option value="eigen">Eigen tempo vanaf een startdatum</option>
+          </select>
+          <span className="text-sm">Nu: leerweek {weekNow}. Afgewerkte lessen blijven altijd bewaard; eerdere weken kan je kind herhalen.</span>
+        </label>
+        {p.weekMode === 'eigen' && <label className="grid gap-1"><span className="font-bold">Startdatum programma</span><input className="option" type="date" value={p.programStart} onChange={(e) => setP({ ...p, programStart: e.target.value })} /><span className="text-sm">Het programma kan op elke datum starten.</span></label>}
         <label className="grid gap-1"><span className="font-bold">Standaard oefenstand</span>
           <select className="option" value={p.practiceMode} onChange={(e) => setP({ ...p, practiceMode: e.target.value as ChildProfile['practiceMode'] })}>
             <option value="rustig">Rustig (4 vragen, tip zichtbaar)</option><option value="normaal">Normaal</option><option value="uitdaging">Extra uitdaging</option>
@@ -322,6 +378,12 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
         </label>
         <label className="flex items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={p.arabicEnabled} onChange={(e) => setP({ ...p, arabicEnabled: e.target.checked })} /> Arabisch en islamitische inhoud tonen</label>
         <p className="-mt-1 text-sm">Arabische letters, Koranvoorbereiding, soera’s, verhalen en waarden. Staat dit uit, dan ziet je kind er niets van (geen tegel, lessen, spelletjes of opdrachten). De voortgang blijft bewaard voor als je het later weer aanzet. Enkel ouders kunnen dit wijzigen.</p>
+        <label className="grid gap-1"><span className="font-bold">Levensbeschouwelijk vak op school</span>
+          <select className="option" value={p.schoolCourse ?? 'onbekend'} onChange={(e) => setP({ ...p, schoolCourse: e.target.value as CourseChoice })}>
+            {(['onbekend', ...SCHOOL_COURSES.map((c) => c.id), 'vrijstelling'] as CourseChoice[]).map((c) => <option key={c} value={c}>{CHOICE_LABEL[c]}</option>)}
+          </select>
+          <span className="text-sm">Bepaalt welke kaartjes je kind ziet bij "Samen leven en geloven". Dit blijft enkel op dit toestel en wordt nooit gesynchroniseerd of naar AI gestuurd. Islamitische kaartjes volgen de schakelaar Arabisch hierboven.</span>
+        </label>
         <label className="grid gap-1"><span className="font-bold">Arabisch niveau</span>
           <select className="option" value={p.arabicLevel} onChange={(e) => setP({ ...p, arabicLevel: Number(e.target.value) })}>{ARABIC_LEVELS.map((l) => <option key={l.level} value={l.level}>Niveau {l.level + 1}: {l.title}</option>)}</select>
         </label>
@@ -347,7 +409,8 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
           );
         })}
       </section>
-      <section className="card">
+      <SchoolDaysEditor value={p.schoolDays ?? []} onChange={(schoolDays) => setP({ ...p, schoolDays })} />
+      {p.weekMode === 'eigen' && <section className="card">
         <h3 className="text-xl font-bold">Vakantie en rust</h3>
         <p className="text-sm">Pauzeer kalenderweken (bv. vakanties). Het programma schuift dan op, zonder achterstand.</p>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -357,11 +420,11 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
           }}>Deze kalenderweek pauzeren</button>
           {p.pausedWeeks.map((w) => <button key={w} className="option !min-h-10" onClick={() => setP({ ...p, pausedWeeks: p.pausedWeeks.filter((x) => x !== w) })} aria-label={`Pauze kalenderweek ${w} opheffen`}>Week {w} ✕</button>)}
         </div>
-      </section>
+      </section>}
       <section className="card">
         <h3 className="text-xl font-bold">Toegankelijkheid</h3>
-        {([['largeText', 'Grote tekst'], ['highContrast', 'Hoog contrast'], ['reducedMotion', 'Minder animaties'], ['simpleScreens', 'Eenvoudige schermen'], ['readAloud', 'Voorlezen']] as const).map(([k, l]) => (
-          <label key={k} className="flex items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={p.a11y[k]} onChange={(e) => setP({ ...p, a11y: { ...p.a11y, [k]: e.target.checked } })} /> {l}</label>
+        {([['largeText', 'Grote tekst'], ['highContrast', 'Hoog contrast'], ['darkMode', 'Donkere modus'], ['reducedMotion', 'Minder animaties'], ['simpleScreens', 'Eenvoudige schermen'], ['readAloud', 'Voorlezen']] as const).map(([k, l]) => (
+          <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={!!p.a11y[k]} onChange={(e) => setP({ ...p, a11y: { ...p.a11y, [k]: e.target.checked } })} /> {l}</label>
         ))}
       </section>
       <div className="flex flex-wrap items-center gap-3">
@@ -371,6 +434,10 @@ function ProfileAdmin({ child }: { child: ChildProfile }) {
         <button className="btn btn-ghost" onClick={async () => {
           if (!confirm(`Alle gegevens van ${child.name} definitief verwijderen? Maak eerst een back-up als je twijfelt.`)) return;
           await repo.deleteChild(child.id);
+          const { deleteChildCloud } = await import('../ai/cloud');
+          const cloud = await deleteChildCloud(child.id);
+          if (cloud === 'geen-ouder') alert('Op dit toestel is het profiel gewist. Wis het ook in de cloud: open de app op de ouder-gsm › Ouder op gsm › Dit kind uit de cloud wissen.');
+          if (cloud === 'fout') alert('Op dit toestel is het profiel gewist. Wissen in de cloud lukte nu niet: probeer later opnieuw via de ouder-gsm.');
           if (active?.id === child.id) selectChild(null);
           await reloadProfiles();
           go({ name: 'parent' });
@@ -428,7 +495,9 @@ function DataAdmin() {
       <section className="card grid gap-2">
         <h2 className="text-xl font-bold">Privacy</h2>
         <ul className="list-disc pl-6">
-          <li>Alles blijft op dit toestel. De app stuurt geen kindgegevens naar het internet.</li>
+          <li>Zonder koppeling blijft alles op dit toestel en stuurt de app geen kindgegevens naar het internet.</li>
+          <li>Koppel je toestellen (tab “Gezin & apparaten”), dan gaan enkel de gegevens die daar staan naar jullie afgeschermde gezinsruimte (Supabase, Frankfurt). Volledige voortgang en schoolrapporten elk enkel als je dat zelf aanzet. Foto's, stemopnames, gesprekken, de pincode en het levensbeschouwelijk vak nooit.</li>
+          <li>De online AI-coach staat uit en het budget op € 0 tot jij iets anders kiest (maximum € 2 per maand).</li>
           <li>Geen advertenties, tracking, ranglijsten of sociale functies.</li>
           <li>We vragen enkel een voornaam of bijnaam, leeftijd en leerjaar.</li>
           <li>Voorlezen gebruikt de spraakfunctie van je toestel. Afhankelijk van het toestel kan die spraak via de dienst van de fabrikant lopen; zet "Voorlezen" uit als je dat niet wil.</li>

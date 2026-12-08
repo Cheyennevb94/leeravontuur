@@ -14,6 +14,13 @@
 
 ---
 
+## Resultaat 8 december 2026, verbeterfase (cloud, Linux, Chrome)
+- Typecheck 0 fouten, build geslaagd.
+- Vitest: 45 bestanden, 475 tests geslaagd.
+- Playwright: 71 geslaagd (desktop + visueel tablet/gsm), incl. `layout.spec.ts` (geen horizontale scroll, licht/donker) en de 3D-wereldtest.
+- `scripts/test-db.sh`: RLS 4.x, 7.0, 7.0b en audit geslaagd.
+- 3D/avatar-screenshots met SwiftShader: forceer 3D met `?avatar=3d` of localStorage `lv-avatar-modus=3d` / `lv-kaart-modus`.
+
 ## Archief 4.0
 
 ## Resultaat 7 december 2026 (cloud, Linux, Chrome)

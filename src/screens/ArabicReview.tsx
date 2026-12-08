@@ -7,7 +7,7 @@ import { LETTERS, SURAHS } from '../content/arabicData';
 import { STORY_DRAFTS } from '../content/storyDrafts';
 import { AudioPlayer } from '../components/AudioPlayer';
 
-const TYPE_LABEL: Record<ReviewedContent['type'], string> = {
+const TYPE_LABEL: Record<Exclude<ReviewedContent['type'], 'lbv-kaart'>, string> = {
   'soera-tekst': 'Soeratekst',
   'audio-recitatie': 'Recitatie (geluid)',
   'audio-letter': 'Letteropname',
@@ -15,13 +15,14 @@ const TYPE_LABEL: Record<ReviewedContent['type'], string> = {
 };
 const STATUS_LABEL = { concept: 'Wacht op controle', goedgekeurd: 'Goedgekeurd', afgekeurd: 'Afgekeurd' } as const;
 
-type Kind = ReviewedContent['type'];
+type Kind = Exclude<ReviewedContent['type'], 'lbv-kaart'>;
 
 export function ArabicReview() {
   const [items, setItems] = useState<ReviewedContent[]>([]);
   const [kind, setKind] = useState<Kind>('soera-tekst');
   const [msg, setMsg] = useState('');
-  const reload = () => listContent().then(setItems);
+  // Levensbeschouwingskaartjes hebben een eigen nakijkscherm.
+  const reload = () => listContent().then((all) => setItems(all.filter((x) => x.type !== 'lbv-kaart')));
   useEffect(() => { reload(); }, []);
 
   async function loadStories() {
@@ -206,7 +207,7 @@ function ReviewRow({ item, onChange }: { item: ReviewedContent; onChange: () => 
     <li className="rounded-2xl border-2 p-3">
       <div className="flex flex-wrap items-baseline gap-2">
         <strong className="flex-1">{item.title}</strong>
-        <span className="text-sm">{TYPE_LABEL[item.type]}</span>
+        <span className="text-sm">{TYPE_LABEL[item.type as Kind]}</span>
         <span className={`rounded-full px-2 py-0.5 text-sm font-bold ${item.status === 'goedgekeurd' ? 'bg-green-100 text-green-900' : item.status === 'afgekeurd' ? 'bg-red-100 text-red-900' : 'bg-amber-100 text-amber-900'}`}>{STATUS_LABEL[item.status]}</span>
       </div>
       {item.text && <p className={`mt-2 whitespace-pre-line ${item.type === 'soera-tekst' ? 'ar text-2xl leading-loose' : ''}`} dir={item.type === 'soera-tekst' ? 'rtl' : 'ltr'} lang={item.type === 'soera-tekst' ? 'ar' : 'nl'}>{item.text}</p>}

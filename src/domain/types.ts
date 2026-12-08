@@ -1,7 +1,7 @@
 // Kerntypes van Mijn Leeravontuur. Wijzigingen aan opgeslagen types vereisen
 // een migratie in src/db/migrations.ts (zie CLAUDE.md).
 
-export type Grade = 2 | 3;
+export type Grade = 1 | 2 | 3 | 4 | 5 | 6;
 export type Subject = 'rekenen' | 'nederlands' | 'wo' | 'arabisch';
 export type ThemeId =
   | 'regenboog'
@@ -23,6 +23,8 @@ export interface A11ySettings {
   reducedMotion: boolean;
   simpleScreens: boolean;
   readAloud: boolean;
+  /** 8.0: donkere modus, enkel als expliciete keuze. Optioneel: oude profielen = licht (geen migratie nodig). */
+  darkMode?: boolean;
 }
 
 export interface ChildProfile {
@@ -30,8 +32,12 @@ export interface ChildProfile {
   name: string; // voornaam of bijnaam
   age: number;
   grade: Grade;
-  /** accessories: ids uit ACCESSORY_ART (v2). parts: SVG-avatar (v2). */
-  avatar: { kind: AvatarKind; emoji: string; accessories: string[]; parts?: { skin: number; hair: number; hairColor: number; shirt: number; eyes: number } };
+  /**
+   * accessories: ids uit ACCESSORY_ART (v2). parts: SVG-avatar (v2).
+   * look (v5, 8.0): volledig uiterlijk (3D/2D-avatar, kleren, kostuum, huisdier), zie domain/avatar.ts.
+   * De oude velden blijven staan; look is de bron zodra die bestaat. Geen look = emoji-avatar.
+   */
+  avatar: { kind: AvatarKind; emoji: string; accessories: string[]; parts?: { skin: number; hair: number; hairColor: number; shirt: number; eyes: number }; look?: import('./avatar').AvatarLook };
   practiceMode: PracticeMode;
   favoriteColors: string[];
   favoriteThemes: ThemeId[];
@@ -41,13 +47,23 @@ export interface ChildProfile {
   a11y: A11ySettings;
   dailyMinutesGoal: number; // instelbare oefentijd
   programStart: string; // ISO-datum: programma start op elke datum
-  pausedWeeks: number[]; // vakantie- en rustweken die ouders overslaan
+  pausedWeeks: number[]; // vakantie- en rustweken die ouders overslaan (enkel bij weekMode 'eigen')
+  /** v3 (7.0): 'schooljaar' = leerweek volgt de Vlaamse schoolkalender vanaf 1 september; 'eigen' = eigen tempo vanaf programStart. */
+  weekMode?: 'schooljaar' | 'eigen';
+  /** v3 (7.0): schoolspecifieke vrije dagen (studiedagen, facultatieve vrije dagen) die de ouder toevoegt. */
+  schoolDays?: import('./schoolCalendar').Period[];
+  /** v4 (7.0): levensbeschouwelijk vak op school. Gevoelig (AVG art. 9): blijft op het toestel, nooit in sync of AI. Islamitische kaartjes volgen arabicEnabled. */
+  schoolCourse?: import('../content/religions/courses').CourseChoice;
+  /** 7.0: afgesloten schooljaren (overgang bevestigd door de ouder). */
+  schoolYears?: import('./transition').ArchivedYear[];
   /** v3.1, optioneel: weekplanning door ouder gekozen (0 = maandag). */
   plan?: { lessonDays: number[]; arabicDays: number[] };
   /** v3.1, optioneel: stickerbord. Sleutel = plek 0..11, waarde = stickerindex. */
   stickerBoard?: Record<number, number>;
   gradeHistory: { grade: Grade; from: string }[];
   createdAt: string;
+  /** 7.0: laatste wijziging (synchronisatie: nieuwste wint). */
+  updatedAt?: string;
   schemaVersion: number;
 }
 
@@ -196,6 +212,8 @@ export interface ReviewItem {
   box: number; // Leitner-doos 0..4
   due: string; // ISO-datum
   lapses: number;
+  /** 7.0: laatste wijziging (voor synchronisatie). */
+  updatedAt?: string;
 }
 
 export interface ParentSettings {
@@ -212,7 +230,7 @@ export interface ParentSettings {
 export type ReviewStatus = 'concept' | 'goedgekeurd' | 'afgekeurd';
 export interface ReviewedContent {
   id: string; // bv. surah-112, story-yunus, audio-letter-ب
-  type: 'soera-tekst' | 'verhaal' | 'audio-letter' | 'audio-recitatie';
+  type: 'soera-tekst' | 'verhaal' | 'audio-letter' | 'audio-recitatie' | 'lbv-kaart';
   title: string;
   text?: string; // soera-tekst of verhaal
   translation?: string; // Nederlandse betekenis

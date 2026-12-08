@@ -2,21 +2,26 @@ import { Lock, Smartphone, Plus } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { Avatar, Page } from '../components/ui';
 import { getTheme } from '../themes/themes';
+import { gradeLabel } from '../domain/grades';
+import { Lumi } from '../components/art/Lumi';
 
 export function ProfilePicker() {
   const { profiles, selectChild, go } = useApp();
   return (
     <Page>
       <div className="pt-6 text-center">
-        <p className="text-5xl" aria-hidden>🧭</p>
+        <Lumi mood="zwaait" size={92} className="mx-auto" />
         <h1 className="mt-2 text-4xl font-bold">Mijn Leeravontuur</h1>
         <p className="mt-2 text-xl">{profiles.length ? 'Wie gaat er op avontuur?' : 'Welkom! Een ouder maakt eerst een profiel aan.'}</p>
       </div>
+      {(() => { try { return !!sessionStorage.getItem('lv-koppelcode'); } catch { return false; } })() && (
+        <p className="card mt-6 font-bold" role="status">Koppelcode ontvangen van de ouder-gsm. Tik op “Voor ouders” en geef de pincode in om deze tablet te koppelen.</p>
+      )}
       <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {profiles.map((p) => (
           <li key={p.id}>
             <button
-              className="card flex w-full items-center gap-4 text-left hover:border-primary"
+              className="card profile-card flex w-full items-center gap-4 text-left hover:border-primary"
               onClick={() => {
                 selectChild(p.id);
                 go({ name: 'home' });
@@ -25,7 +30,7 @@ export function ProfilePicker() {
               <Avatar child={p} size={72} />
               <span>
                 <span className="block text-2xl font-bold">{p.name}</span>
-                <span className="block">{p.grade}de leerjaar · {getTheme(p.theme).emoji} {getTheme(p.theme).name}</span>
+                <span className="block">{gradeLabel(p.grade)} · {getTheme(p.theme).emoji} {getTheme(p.theme).name}</span>
               </span>
             </button>
           </li>
@@ -36,7 +41,7 @@ export function ProfilePicker() {
           </button>
         </li>
       </ul>
-      <div className="mt-10 text-center">
+      <div className="mt-10 flex flex-wrap justify-center gap-3">
         <button className="btn btn-ghost" onClick={() => go({ name: 'parentGate', next: 'parent' })}>
           <Lock aria-hidden size={20} /> Voor ouders
         </button>

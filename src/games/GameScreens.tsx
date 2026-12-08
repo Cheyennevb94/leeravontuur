@@ -7,13 +7,15 @@ import { isCorrect } from '../content/helpers';
 import { QuestionView, type Answer } from '../components/QuestionView';
 import { Page, TopBar } from '../components/ui';
 import { LETTERS } from '../content/arabicData';
+import { lookOf } from '../domain/avatar';
+import { AvatarView } from '../components/avatar3d/AvatarView';
 
 export function GamesHub() {
   const { go, child } = useApp();
   if (!child) return null;
   return (
     <>
-      <TopBar title="Spelletjes" onBack={() => go({ name: 'home' })} />
+      <TopBar title="Spelletjes" onBack={() => go({ name: 'home' })} right={(() => { const look = lookOf(child.avatar); return look ? <div className="shrink-0" aria-hidden><AvatarView look={look} size={56} label="" /></div> : null; })()} />
       <Page>
         <p className="mb-4 text-lg">Spelen zonder klok en zonder strafpunten. Een spel levert XP op, munten één keer per spel per dag.</p>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -32,10 +34,16 @@ export function GamesHub() {
 }
 
 function Finished({ game, onAgain }: { game: GameDef; onAgain: () => void }) {
-  const { go } = useApp();
+  const { go, child } = useApp();
+  const look = child ? lookOf(child.avatar) : undefined;
   return (
     <div className="card pop mx-auto grid max-w-md gap-3 text-center">
-      <p className="text-6xl" aria-hidden>{game.emoji}</p>
+      {look ? (
+        <div className="relative mx-auto h-44 w-40">
+          <AvatarView look={look} framing="volledig" live size={160} animation={{ name: 'dansen', key: 1 }} sparkles round={false} label={`${child!.name} danst`} />
+          <span className="absolute -right-6 top-0 text-4xl" aria-hidden>{game.emoji}</span>
+        </div>
+      ) : <p className="text-6xl" aria-hidden>{game.emoji}</p>}
       <h2 className="text-2xl font-bold">Goed gespeeld!</h2>
       <p>Je kreeg XP voor het spelen.</p>
       <div className="flex justify-center gap-3">
@@ -157,7 +165,7 @@ const ITEMS = [{ n: 'appel', e: '🍎' }, { n: 'boek', e: '📕' }, { n: 'bal', 
 function ShopGame({ seed, onDone }: { seed: string; onDone: () => void }) {
   const { child } = useApp();
   const r = useMemo(() => rng(hashString(seed)), [seed]);
-  const rounds = useMemo(() => Array.from({ length: 5 }, () => ({ item: ITEMS[int(r, 0, ITEMS.length - 1)], price: child!.grade === 2 ? int(r, 2, 20) * 10 : int(r, 7, 99) * 5 })), [r, child]);
+  const rounds = useMemo(() => Array.from({ length: 5 }, () => ({ item: ITEMS[int(r, 0, ITEMS.length - 1)], price: child!.grade === 1 ? int(r, 1, 10) * 10 : child!.grade === 2 ? int(r, 2, 20) * 10 : int(r, 7, 99) * 5 })), [r, child]);
   const [i, setI] = useState(0);
   const [paid, setPaid] = useState<number[]>([]);
   const sum = paid.reduce((a, b) => a + b, 0);

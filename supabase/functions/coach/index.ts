@@ -5,7 +5,7 @@
 // - Behandelt documenttekst als gegevens (bescherming tegen misleidende instructies).
 // - Bewaart enkel tokens en kosten (geen vragen, antwoorden, foto's of stemmen).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { buildMessages, chooseModel, costEur, MODEL_STERK, MODEL_ZUINIG, postProcess, systemPrompt, validateRequest, worstCaseEur } from '../_shared/coach-core.ts';
+import { buildMessages, chooseModel, costEur, MODEL_STERK, MODEL_ZUINIG, monthStartBrussels, postProcess, systemPrompt, validateRequest, worstCaseEur } from '../_shared/coach-core.ts';
 import { providerError, reserveError } from '../_shared/errors.ts';
 import { mockProvider, type AiProvider } from '../_shared/provider.ts';
 import { anthropicProvider } from './anthropic.ts';
@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     const cost = costEur(res.model, res.inputTokens, res.outputTokens, USD_TO_EUR);
     await admin.rpc('finish_ai_call', { rid, model: res.model, in_tok: Math.round(res.inputTokens), out_tok: res.outputTokens, cost, ok: true });
     if (res.refused || !res.json) return fail('geweigerd', 'Daar kan ik niet mee helpen. Vraag het aan mama, papa of de juf.', 200, origin);
-    const { data: spent } = await admin.from('ai_usage').select('cost_eur, estimated_eur, status').eq('family_id', fid).gte('at', new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString());
+    const { data: spent } = await admin.from('ai_usage').select('cost_eur, estimated_eur, status').eq('family_id', fid).gte('at', monthStartBrussels());
     const monthCost = ((spent ?? []) as { cost_eur: number; estimated_eur: number; status: string }[]).reduce((s, r) => s + Number(r.status === 'gereserveerd' ? r.estimated_eur : r.cost_eur), 0);
     return json({ ok: true, reply: postProcess(res.json, cr), usage: { model: res.model, inputTokens: Math.round(res.inputTokens), outputTokens: res.outputTokens, costEur: cost, monthCostEur: monthCost, monthBudgetEur: Number(fam.monthly_budget_eur), estimated: true } }, 200, origin);
   } catch (e) {

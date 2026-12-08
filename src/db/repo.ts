@@ -4,8 +4,11 @@ import { earnedBadges, lessonAwards, levelForXp, totals, TROPHIES, STICKERS, typ
 import { updateReview } from '../domain/adaptive';
 import { migrateProfile, PROFILE_SCHEMA_VERSION } from './migrations';
 import { uid } from '../domain/rng';
+import { isGrade } from '../domain/grades';
+import { childReportRange } from '../homework/reportRepo';
 
 import { localDay } from '../domain/dates';
+import { sanitizeLook } from '../domain/avatar';
 const today = () => localDay();
 
 // ---------- Profielen ----------
@@ -20,7 +23,7 @@ export async function getProfile(id: string): Promise<ChildProfile | undefined> 
 }
 export async function saveProfile(p: ChildProfile): Promise<void> {
   const prev = await getProfile(p.id);
-  const next = { ...p, schemaVersion: PROFILE_SCHEMA_VERSION };
+  const next = { ...p, schemaVersion: PROFILE_SCHEMA_VERSION, updatedAt: new Date().toISOString() };
   // Leerjaarwissel: geschiedenis bijhouden, resultaten blijven bewaard.
   if (prev && prev.grade !== p.grade) next.gradeHistory = [...prev.gradeHistory, { grade: p.grade, from: today() }];
   await (await getDB()).put('profiles', next);
@@ -36,7 +39,7 @@ export async function patchProfile(id: string, patch: (p: ChildProfile) => Parti
   const raw = await tx.store.get(id);
   if (!raw) { await tx.done; return undefined; }
   const cur = migrateProfile(raw);
-  const next = { ...cur, ...patch(cur), id: cur.id, grade: cur.grade, schemaVersion: PROFILE_SCHEMA_VERSION };
+  const next = { ...cur, ...patch(cur), id: cur.id, grade: cur.grade, schemaVersion: PROFILE_SCHEMA_VERSION, updatedAt: new Date().toISOString() };
   await tx.store.put(next);
   await tx.done;
   return next;
@@ -47,10 +50,12 @@ export function newProfile(input: Pick<ChildProfile, 'name' | 'age' | 'grade' | 
     id: uid(),
     practiceMode: 'normaal',
     ...input,
-    a11y: { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true },
+    a11y: { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, darkMode: false },
     dailyMinutesGoal: 15,
     programStart: today(),
     pausedWeeks: [],
+    weekMode: 'schooljaar',
+    schoolDays: [],
     gradeHistory: [{ grade: input.grade, from: today() }],
     createdAt: new Date().toISOString(),
     schemaVersion: PROFILE_SCHEMA_VERSION
@@ -95,7 +100,7 @@ export async function recordAttempt(a: Attempt): Promise<void> {
   await tx.objectStore('attempts').put(a);
   const prev = await tx.objectStore('review').get(`${a.childId}:${a.questionId}`);
   const next = updateReview(prev, a, today());
-  if (next) await tx.objectStore('review').put(next);
+  if (next) await tx.objectStore('review').put({ ...next, updatedAt: a.at });
   await tx.done;
 }
 
@@ -148,7 +153,7 @@ export async function computeStats(childId: string): Promise<Stats> {
   }
   const weekMap = new Map<string, Set<string>>();
   for (const id of doneLessons) {
-    const m = /^(g[23]-w\d+)-l(\d)$/.exec(id);
+    const m = /^(g[1-6]-w\d+)-l(\d)$/.exec(id);
     if (m) weekMap.set(m[1], (weekMap.get(m[1]) ?? new Set()).add(m[2]));
   }
   const { xp } = totals(ledger);
@@ -287,6 +292,8 @@ export interface Backup {
   parent: ParentSettings | null;
   /** 4.0: huiswerk, dictee, spelling (optioneel; ontbreekt in oudere back-ups). Nooit foto's. */
   homework?: Partial<Record<(typeof HW_BACKUP_STORES)[number], unknown[]>>;
+  /** 7.0: nagekeken schoolrapporten (store 'meta', sleutel schoolrapport:…). Nooit foto's. */
+  reports?: { key: string; value: unknown }[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -298,7 +305,21 @@ export async function exportBackup(): Promise<Backup> {
   const parent = p ? { id: p.id, failedAttempts: 0, rewards: p.rewards } : null;
   const homework: NonNullable<Backup['homework']> = {};
   for (const s of HW_BACKUP_STORES) homework[s] = await db.getAll(s);
-  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework };
+  const reports = (await db.getAll('meta', IDBKeyRange.bound('schoolrapport:', 'schoolrapport:\uffff'))) as { key: string; value: unknown }[];
+  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework, reports };
+}
+
+/**
+ * 7.0: bewaart vóór de eerste synchronisatie een volledige lokale back-up in de
+ * app (meta-store). Wordt nooit overschreven: de eerste blijft bewaard.
+ */
+export async function keepSafetyBackup(key = 'backup-voor-sync'): Promise<boolean> {
+  const db = await getDB();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const meta = db as any;
+  if (await meta.get('meta', key)) return false;
+  await meta.put('meta', { key, at: new Date().toISOString(), backup: await exportBackup() });
+  return true;
 }
 
 const isStr = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length < 300;
@@ -310,7 +331,7 @@ export function validateBackup(x: unknown): x is Backup {
   if (typeof b.version === 'number' && b.version > 3) return false;
   if (typeof b.dbVersion === 'number' && b.dbVersion > DB_VERSION) return false;
   for (const s of CHILD_STORES) if (!Array.isArray((b.data as Record<string, unknown>)[s])) return false;
-  if (!b.profiles.every((p) => p && isStr(p.id) && typeof p.name === 'string' && p.name.length <= 40 && (p.grade === 2 || p.grade === 3))) return false;
+  if (!b.profiles.every((p) => p && isStr(p.id) && typeof p.name === 'string' && p.name.length <= 40 && isGrade(p.grade))) return false;
   const ids = new Set(b.profiles.map((p) => p.id));
   for (const s of CHILD_STORES) {
     for (const rec of (b.data as Record<string, unknown[]>)[s]) {
@@ -340,32 +361,71 @@ export function validateBackup(x: unknown): x is Backup {
 /** Herstelt een back-up. Bestaande records met dezelfde id worden overschreven. */
 export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'): Promise<void> {
   if (!validateBackup(b)) throw new Error('Dit bestand is geen geldige back-up van Mijn Leeravontuur.');
+  // Vóór vervangen: altijd een verse veiligheidskopie onder een eigen sleutel.
+  if (mode === 'vervangen') {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await ((await getDB()) as any).put('meta', { key: 'backup-voor-herstel', at: new Date().toISOString(), backup: await exportBackup() });
+  }
   const db = await getDB();
   const stores = ['profiles', 'parent', ...CHILD_STORES, ...HW_BACKUP_STORES] as const;
-  const tx = db.transaction([...stores, 'scans' as const], 'readwrite');
+  const tx = db.transaction([...stores, 'scans' as const, 'meta' as const], 'readwrite');
   // Ouderinstellingen (pincode) eerst lezen: de parent-store wordt nooit gewist.
   const cur = await tx.objectStore('parent').get('parent');
   if (mode === 'vervangen') {
     for (const s of stores) if (s !== 'parent') await tx.objectStore(s).clear();
     await tx.objectStore('scans').clear();
   }
-  for (const p of b.profiles) await tx.objectStore('profiles').put(sanitizeProfile(migrateProfile(p)));
-  for (const s of CHILD_STORES) for (const rec of b.data[s]) await tx.objectStore(s).put(rec as never);
-  for (const s of HW_BACKUP_STORES) for (const rec of b.homework?.[s] ?? []) await tx.objectStore(s).put(rec as never);
+  // Samenvoegen: een oudere versie uit de back-up overschrijft nooit een nieuwere op dit toestel.
+  const ver = (r: unknown) => { const o = r as Record<string, unknown> | undefined; const v = o?.updatedAt ?? o?.decidedAt ?? o?.at ?? o?.createdAt; return typeof v === 'string' ? v : ''; };
+  const putNewer = async (store: string, rec: unknown) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const os = (tx as any).objectStore(store);
+    if (mode === 'samenvoegen') {
+      const key = os.keyPath && typeof os.keyPath === 'string' ? (rec as Record<string, unknown>)[os.keyPath] : undefined;
+      const cur = key !== undefined ? await os.get(key) : undefined;
+      if (cur && ver(cur) >= ver(rec)) return;
+    }
+    await os.put(rec);
+  };
+  for (const p of b.profiles) await putNewer('profiles', sanitizeProfile(migrateProfile(p)));
+  for (const s of CHILD_STORES) for (const rec of b.data[s]) await putNewer(s, rec);
+  for (const s of HW_BACKUP_STORES) for (const rec of b.homework?.[s] ?? []) await putNewer(s, rec);
+  // 7.0: schoolrapporten, enkel geldige sleutels van kinderen uit deze back-up.
+  const kids = new Set(b.profiles.map((p) => p.id));
+  for (const r of Array.isArray(b.reports) ? b.reports : []) {
+    const m = typeof r?.key === 'string' ? /^schoolrapport:([^:]+):[^:]{1,80}$/.exec(r.key) : null;
+    if (m && kids.has(m[1]) && r.value && typeof r.value === 'object') await tx.objectStore('meta').put({ key: r.key, value: r.value });
+  }
   // Pincode blijft altijd die van dit toestel; enkel de beloningenlijst wordt overgenomen.
   if (b.parent) {
     const rewards = mode === 'vervangen' || !cur ? b.parent.rewards : [...cur.rewards, ...b.parent.rewards.filter((r) => !cur.rewards.some((c) => c.id === r.id))];
     await tx.objectStore('parent').put({ ...(cur ?? { id: 'parent', failedAttempts: 0 }), id: 'parent', rewards } as ParentSettings);
   }
   await tx.done;
+  // Synchronisatie opnieuw volledig laten vergelijken: herstelde (oudere) records gaan zo toch
+  // mee naar de cloud, en nieuwere cloudgegevens komen terug binnen (nieuwste wint).
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && /^lv-sync-(push|pull|ledger)(:|$)/.test(k)) localStorage.removeItem(k);
+  }
 }
 
 export async function deleteChild(childId: string): Promise<void> {
   const db = await getDB();
-  const tx = db.transaction(['profiles', ...CHILD_STORES, ...HW_STORES], 'readwrite');
+  const tx = db.transaction(['profiles', 'meta', ...CHILD_STORES, ...HW_STORES], 'readwrite');
   for (const s of [...CHILD_STORES, ...HW_STORES]) {
     const keys = await tx.objectStore(s).index('byChild').getAllKeys(childId);
     for (const k of keys) await tx.objectStore(s).delete(k);
+  }
+  // Fase 7: schoolrapporten van dit kind (store 'meta', sleutel schoolrapport:<kind>:…).
+  await tx.objectStore('meta').delete(childReportRange(childId));
+  // 7.0: de eenmalige veiligheidskopie (vóór sync) mag dit kind ook niet meer bevatten.
+  const safety = (await tx.objectStore('meta').get('backup-voor-sync')) as { key: string; backup?: Record<string, unknown> } | undefined;
+  if (safety?.backup) {
+    const b = safety.backup as Record<string, unknown>;
+    const strip = (v: unknown) => (Array.isArray(v) ? v.filter((x) => !(x && typeof x === 'object' && ((x as { childId?: string }).childId === childId || (x as { id?: string; name?: string; grade?: unknown }).id === childId && 'grade' in (x as object)))) : v);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (tx.objectStore('meta') as any).put({ ...safety, backup: Object.fromEntries(Object.entries(b).map(([k, v]) => [k, strip(v)])) });
   }
   await tx.objectStore('profiles').delete(childId);
   await tx.done;
@@ -378,20 +438,48 @@ function sanitizeParts(x: unknown): ChildProfile['avatar']['parts'] {
   if (!x || typeof x !== 'object') return undefined;
   const o = x as Record<string, unknown>;
   const n = (v: unknown, max: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < max ? (v as number) : 0);
-  return { skin: n(o.skin, 5), hair: n(o.hair, 8), hairColor: n(o.hairColor, 6), shirt: n(o.shirt, 8), eyes: n(o.eyes, 3) };
+  return { ...safeExtras(o, ['skin', 'hair', 'hairColor', 'shirt', 'eyes']), skin: n(o.skin, 5), hair: n(o.hair, 8), hairColor: n(o.hairColor, 6), shirt: n(o.shirt, 8), eyes: n(o.eyes, 3) } as ChildProfile['avatar']['parts'];
 }
 
-function sanitizeProfile(p: ChildProfile): ChildProfile {
-  const a11y = { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, ...(typeof p.a11y === 'object' ? p.a11y : {}) };
+/**
+ * Audit 8/12: nieuwe avatarvelden (bv. van de 3D-avatarstudio) mogen niet
+ * verdwijnen bij synchronisatie of herstel. We laten onbekende velden door,
+ * maar enkel als eenvoudige, kleine JSON-waarden (tekst, getal, ja/nee, korte
+ * lijsten en één niveau objecten). Gekende velden worden hierna apart gecontroleerd.
+ */
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function safeValue(v: unknown, depth: number): unknown {
+  if (typeof v === 'string') return v.length <= 200 ? v : undefined;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+  if (typeof v === 'boolean') return v;
+  if (Array.isArray(v)) return v.length <= 50 ? v.map((x) => safeValue(x, depth + 1)).filter((x) => x !== undefined) : undefined;
+  if (v && typeof v === 'object' && depth < 2 && Object.getPrototypeOf(v) === Object.prototype) return safeExtras(v as Record<string, unknown>, [], depth + 1);
+  return undefined;
+}
+export function safeExtras(o: Record<string, unknown>, known: string[], depth = 0): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o).slice(0, 40)) {
+    if (known.includes(k) || BAD_KEYS.has(k) || k.length > 40) continue;
+    const sv = safeValue(v, depth);
+    if (sv !== undefined) out[k] = sv;
+  }
+  return out;
+}
+
+export function sanitizeProfile(p: ChildProfile): ChildProfile {
+  const a11y = { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, darkMode: false, ...(typeof p.a11y === 'object' ? p.a11y : {}) };
   return {
     ...p,
     a11y,
     avatar: p.avatar && typeof p.avatar.emoji === 'string'
       ? {
+          ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts', 'look']) as Partial<ChildProfile['avatar']>),
           kind: p.avatar.kind === 'jongen' || p.avatar.kind === 'meisje' ? p.avatar.kind : 'eigen',
           emoji: p.avatar.emoji.slice(0, 8),
           accessories: Array.isArray(p.avatar.accessories) ? p.avatar.accessories.filter((a): a is string => typeof a === 'string' && a.length <= 20).slice(0, 5) : [],
-          parts: sanitizeParts(p.avatar.parts)
+          parts: sanitizeParts(p.avatar.parts),
+          // 8.0: volledig uiterlijk; ongeldige waarden → veilige standaard, geen look → weggelaten.
+          ...((look) => (look ? { look } : {}))(sanitizeLook(p.avatar.look))
         }
       : { kind: 'eigen', emoji: '🙂', accessories: [] },
     pausedWeeks: Array.isArray(p.pausedWeeks) ? p.pausedWeeks.filter((n) => Number.isInteger(n)) : [],

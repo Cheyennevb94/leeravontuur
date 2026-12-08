@@ -45,7 +45,8 @@ describe('profielen', () => {
     const p = migrateProfile({ id: 'x', name: 'Oud', grade: 2, age: 8 });
     expect(p.name).toBe('Oud');
     expect(p.a11y.readAloud).toBe(true);
-    expect(p.schemaVersion).toBe(2);
+    expect(p.schemaVersion).toBe(5);
+    expect(p.weekMode).toBe('schooljaar');
     expect(p.practiceMode).toBe('normaal');
   });
 });
@@ -188,5 +189,20 @@ describe('adaptief leren', () => {
     expect(supportMode({ recentFirstTryRate: 0.3 })).toBe('klein');
     expect(supportMode({ recentFirstTryRate: 0.9, tiredness: 'moe' })).toBe('klein');
     expect(supportMode({ recentFirstTryRate: 0.9, prefersChallenge: true })).toBe('uitdaging');
+  });
+});
+
+describe('back-up met schoolrapporten (7.0)', () => {
+  it('rapporten gaan mee in de back-up en komen terug, vreemde sleutels niet', async () => {
+    const { saveReport, listReports } = await import('../homework/reportRepo');
+    const kid = repo.newProfile({ name: 'Testkind', age: 8, grade: 3, avatar: { kind: 'eigen', emoji: '🙂', accessories: [] }, favoriteColors: [], favoriteThemes: ['oceaan'], theme: 'oceaan', arabicLevel: 0, arabicEnabled: false });
+    await repo.saveProfile(kid);
+    await saveReport({ id: 'r1', childId: kid.id, title: 'Kerstrapport', period: 'Kerst', date: '2026-12-20', lines: [], teacherComment: '' } as never);
+    const b = await repo.exportBackup();
+    expect(b.reports).toHaveLength(1);
+    b.reports!.push({ key: 'hw-settings', value: { evil: true } });
+    await resetDBForTests();
+    await repo.restoreBackup(b, 'vervangen');
+    expect((await listReports(kid.id)).map((r) => r.id)).toEqual(['r1']);
   });
 });

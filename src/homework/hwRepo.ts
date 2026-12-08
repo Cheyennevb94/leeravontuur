@@ -1,9 +1,11 @@
 // Opslag voor 4.0 (huiswerk, dictee, spelling, lezen, toetsen, AI-gebruik).
 import { getDB, type HwStore } from '../db/db';
 import type { LeerDB } from '../db/db';
+import { MAX_BUDGET_EUR } from '../ai/budget';
 import { DEFAULT_HW_SETTINGS, type AiUsage, type HwSettings, type ScanPage, type SpellingItem, type WordList } from './types';
 import { localDay } from '../domain/dates';
 import { uid } from '../domain/rng';
+import { markDeleted } from '../sync/tombstones';
 
 export async function listHw<S extends HwStore>(store: S, childId: string): Promise<LeerDB[S]['value'][]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,22 +20,28 @@ export async function getHw<S extends HwStore>(store: S, id: string): Promise<Le
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ((await getDB()) as any).get(store, id);
 }
-export async function deleteHw(store: HwStore, id: string): Promise<void> {
+/** fromCloud = de cloud meldde zelf dat het gewist is: dan niets meer terugmelden. */
+export async function deleteHw(store: HwStore, id: string, opts: { fromCloud?: boolean } = {}): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await ((await getDB()) as any).delete(store, id);
+  // Audit 8/12: onthouden tot de cloud het weet (anders komt het terug bij de volgende synchronisatie).
+  if (!opts.fromCloud && (store === 'tests' || store === 'wordLists')) markDeleted(store, id);
 }
 
 // ---------- Instellingen ----------
 export async function getHwSettings(): Promise<HwSettings> {
   const rec = await (await getDB()).get('meta', 'hw-settings');
-  return { ...DEFAULT_HW_SETTINGS, ...((rec?.value as Partial<HwSettings>) ?? {}), key: 'hw-settings' };
+  const s = { ...DEFAULT_HW_SETTINGS, ...((rec?.value as Partial<HwSettings>) ?? {}), key: 'hw-settings' as const };
+  // Oudere installaties bewaarden € 5: toon nooit meer dan het maximum.
+  return { ...s, monthlyBudgetEur: Math.max(0, Math.min(MAX_BUDGET_EUR, Number(s.monthlyBudgetEur) || 0)) };
 }
 export async function saveHwSettings(s: HwSettings): Promise<void> {
   const clean: HwSettings = {
     ...s,
     key: 'hw-settings',
     photoRetentionDays: clampInt(s.photoRetentionDays, 0, 30),
-    monthlyBudgetEur: Math.max(0, Math.min(100, Number(s.monthlyBudgetEur) || 0)),
+    // Bovengrens € 2 per gezin per maand (beslissing eigenaar 8/12/2026); de server dwingt dit ook af.
+    monthlyBudgetEur: Math.max(0, Math.min(MAX_BUDGET_EUR, Number(s.monthlyBudgetEur) || 0)),
     dailyAiLimit: clampInt(s.dailyAiLimit, 0, 200),
     speechRate: Math.max(0.5, Math.min(1.3, Number(s.speechRate) || 0.85)),
     aiMode: s.aiMode === 'zuinig' || s.aiMode === 'extra' ? s.aiMode : 'gebalanceerd'

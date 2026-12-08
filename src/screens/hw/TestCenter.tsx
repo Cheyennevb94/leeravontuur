@@ -7,6 +7,7 @@ import { CheckCircle2, CircleDashed, XCircle } from 'lucide-react';
 import { WritingPad, type WritingPadHandle } from '../../dictation/WritingPad';
 import { aiServerCheck, askCoach, cloudConfigured, cloudStatus } from '../../ai/cloud';
 import { listenWhisper, whisperEnabled } from '../../speech/whisper';
+import { loadVoices, rankVoices } from '../../speech/tts';
 
 type Status = 'werkt' | 'werkt-niet' | 'te-testen';
 interface Result { status: Status; note?: string; at?: string }
@@ -26,13 +27,15 @@ const TESTS: { id: string; title: string; help: string }[] = [
   { id: 'touch', title: 'Touchscreen', help: 'Schrijf met je vinger op het bord.' },
   { id: 'handschrift', title: 'Handschriftherkenning', help: 'Schrijf "kat" op het bord en tik op "Lees". De tablet leest handschrift niet altijd goed; daarom keurt een ouder twijfelgevallen.' },
   { id: 'ocr', title: 'Tekstherkenning (OCR)', help: 'De app leest een voorbeeldzin. Lukt het niet? Open de app één keer met internet zodat de leesbestanden geladen worden.' },
-  { id: 'ai', title: 'AI-verbinding (gratis controle)', help: 'Controleert de server zonder betaalde vraag. Lukt het niet? Koppel eerst de tablet (AI & privacy › Koppelen met de gsm).' },
+  { id: 'ai', title: 'AI-verbinding (gratis controle)', help: 'Controleert de server zonder betaalde vraag. Lukt het niet? Koppel eerst de tablet (Gezin & apparaten › Dit toestel koppelen).' },
   { id: 'ai-mini', title: 'AI-coach: één kleine betaalde test', help: 'Stuurt één verzonnen rekenvraag (8 + 5) naar de online coach met het goedkoopste model. Kost minder dan € 0,01 en telt mee in het budget. Zet eerst de AI-coach aan.' },
   { id: 'supabase', title: 'Verbinding met de cloud', help: 'Lukt het niet? Controleer het internet of koppel de tablet opnieuw.' },
   { id: 'offline', title: 'Werkt zonder internet', help: 'Open de app één keer met internet. Daarna werkt ze ook offline.' },
   { id: 'sync', title: 'Synchronisatie', help: 'Koppel de tablet en tik op "Nu synchroniseren" in AI & privacy.' },
   { id: 'installatie', title: 'App geïnstalleerd', help: 'Open de app in Chrome › menu (⋮) › "App installeren" of "Toevoegen aan startscherm".' },
-  { id: 'updates', title: 'Automatische updates', help: 'De app zoekt zelf naar updates. Er moet een service worker actief zijn.' }
+  { id: 'updates', title: 'Veilige updates', help: 'De app zoekt zelf naar updates en vraagt pas bij te werken als er geen les bezig is. Er moet een service worker actief zijn.' },
+  { id: 'kaart3d', title: '3D-avonturenkaart', help: 'Test of dit toestel het 3D-eiland kan tonen. Lukt het niet of wordt de tablet traag? Kies op de kaart "Gewone kaart": die werkt altijd.' },
+  { id: 'opslag', title: 'Gegevens blijvend bewaard', help: 'Vraagt de browser om de voortgang niet automatisch op te ruimen. Wis nooit de sitegegevens van de app.' }
 ];
 
 export function TestCenter() {
@@ -87,11 +90,12 @@ export function TestCenter() {
           break; // ouder bevestigt
         }
         case 'stem-nl': case 'stem-be': case 'stem-ar': {
-          const lang = id === 'stem-ar' ? 'ar' : id === 'stem-be' ? 'nl-BE' : 'nl';
-          const voices = speechSynthesis.getVoices().filter((v) => v.lang.replace('_', '-').startsWith(lang));
-          if (!voices.length) { set(id, 'werkt-niet', 'Geen stem gevonden voor deze taal'); break; }
+          // Dezelfde stemmenlijst en regels als de Stemstudio (wachten tot de stemmen geladen zijn, nl_BE = nl-BE).
+          const all = await loadVoices(5000);
+          const ranked = id === 'stem-ar' ? rankVoices(all, 'ar') : rankVoices(all, 'nl-BE').filter((r) => id === 'stem-nl' || r.region === 'Vlaams');
+          if (!ranked.length) { set(id, 'werkt-niet', id === 'stem-be' && rankVoices(all, 'nl-BE').length ? 'Wel een Nederlandse stem, maar geen Vlaamse (nl-BE). Dat mag: Lumi gebruikt dan de Nederlandse.' : 'Geen stem gevonden voor deze taal'); break; }
           const u = new SpeechSynthesisUtterance(id === 'stem-ar' ? 'ب' : 'Hallo, ik ben Lumi. Zullen we samen oefenen?');
-          u.voice = voices.find((v) => v.localService) ?? voices[0]; u.lang = u.voice.lang; u.rate = 0.9;
+          u.voice = (ranked.find((r) => !r.online) ?? ranked[0]).voice; u.lang = u.voice.lang; u.rate = 0.9;
           speechSynthesis.cancel(); speechSynthesis.speak(u);
           set(id, 'te-testen', `Stem: ${u.voice.name}. Hoorde je ze? Bevestig hieronder.`);
           break;
@@ -138,6 +142,17 @@ export function TestCenter() {
           break;
         }
         case 'installatie': set(id, matchMedia('(display-mode: standalone)').matches ? 'werkt' : 'te-testen', 'Open de app via het icoon op je startscherm en test opnieuw.'); break;
+        case 'kaart3d': {
+          const { supports3D } = await import('../../components/map3d/layout');
+          const mem = (navigator as { deviceMemory?: number }).deviceMemory;
+          set(id, supports3D() ? 'werkt' : 'werkt-niet', supports3D() ? `WebGL aanwezig${mem ? `, ${mem} GB geheugen` : ''}. Kijk zelf of het eiland vlot draait.` : 'Geen 3D op dit toestel: de gewone kaart wordt gebruikt.');
+          break;
+        }
+        case 'opslag': {
+          const ok = (await navigator.storage?.persist?.()) ?? false;
+          set(id, ok ? 'werkt' : 'te-testen', ok ? 'De browser bewaart de gegevens blijvend.' : 'De browser gaf (nog) geen blijvende opslag. Installeer de app op het startscherm en test opnieuw.');
+          break;
+        }
         case 'updates': { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); set(id, r ? 'werkt' : 'werkt-niet', r ? 'Gecontroleerd op updates' : 'Geen service worker'); break; }
       }
     } catch (e) {

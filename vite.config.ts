@@ -31,17 +31,24 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 7.0: 'prompt' = een nieuwe versie wacht tot iemand op "Bijwerken" tikt
+      // (src/pwa/update.ts). Zo wordt een kind nooit midden in een les onderbroken.
+      // registerSW gebeurt in src/pwa/update.ts (virtual:pwa-register), dus geen
+      // automatisch ingevoegd script.
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Mijn Leeravontuur',
         short_name: 'Leeravontuur',
-        description: 'Rustig leren en spelen voor het 2de en 3de leerjaar.',
+        description: 'Rustig leren, oefenen en huiswerk maken voor het 1ste tot 6de leerjaar. Werkt ook zonder internet.',
         lang: 'nl-BE',
+        dir: 'ltr',
         id: '/',
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        display_override: ['standalone', 'minimal-ui'],
         orientation: 'any',
         categories: ['education', 'kids'],
         background_color: '#f3f7ff',
@@ -51,12 +58,18 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
+        ],
+        // Snelkoppeling bij lang drukken op het icoon. Enkel routes die via de URL
+        // bestaan: ?ouder=1 opent "Ouder op gsm" (src/app/AppContext.tsx).
+        shortcuts: [
+          { name: 'Ouder op gsm', short_name: 'Ouder', description: 'Samenvatting, woordenlijsten en toetsen voor de ouder', url: '/?ouder=1', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }
         ]
       },
       workbox: {
-        // Nieuwe versie neemt meteen over (geen oude versie die blijft hangen).
-        skipWaiting: true,
-        clientsClaim: true,
+        // 7.0: nieuwe versie wacht op toestemming (geen skipWaiting/clientsClaim).
+        // Bijwerken vervangt enkel de cache met appbestanden; IndexedDB blijft staan.
+        skipWaiting: false,
+        clientsClaim: false,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,woff}'],
         // OCR (±16 MB) en PDF-lezer niet vooraf laden; wel bewaren na eerste gebruik,

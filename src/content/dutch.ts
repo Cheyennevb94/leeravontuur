@@ -3,7 +3,10 @@ import { int, pick, sample, type Rand } from '../domain/rng';
 import { choice, input, order } from './helpers';
 import { ARTICLES, DIMINUTIVES, OPPOSITES, PLURALS, READ_WORDS, READING_TEXTS, SENTENCES, SPELLING_PAIRS, SYNONYMS, VERBS } from './dutchData';
 
-export type DutchTopic = 'technisch' | 'begrijpend' | 'spelling' | 'dictee' | 'woordenschat' | 'zinsbouw' | 'grammatica' | 'luisteren';
+/** Onderwerpen van het 2de en 3de leerjaar (bevroren inhoud, zie snapshot.test.ts). */
+export type CoreDutchTopic = 'technisch' | 'begrijpend' | 'spelling' | 'dictee' | 'woordenschat' | 'zinsbouw' | 'grammatica' | 'luisteren';
+/** Fase 8: klanken (1ste lj., hakken en plakken) en werkwoordspelling (4de–6de lj.), zie dutchGrades.ts. */
+export type DutchTopic = CoreDutchTopic | 'klanken' | 'werkwoorden';
 
 export const DUTCH_TOPIC_NAMES: Record<DutchTopic, string> = {
   technisch: 'Technisch lezen',
@@ -13,10 +16,12 @@ export const DUTCH_TOPIC_NAMES: Record<DutchTopic, string> = {
   woordenschat: 'Woordenschat',
   zinsbouw: 'Zinsbouw',
   grammatica: 'Grammatica',
-  luisteren: 'Luisteren'
+  luisteren: 'Luisteren',
+  klanken: 'Klanken: hakken en plakken',
+  werkwoorden: 'Werkwoordspelling'
 };
 
-type Gen = (r: Rand, g: Grade, id: string, d: 1 | 2 | 3) => Question;
+export type Gen = (r: Rand, g: Grade, id: string, d: 1 | 2 | 3) => Question;
 const S = 'nederlands' as const;
 const forGrade = <T extends { grade: 2 | 3 }>(arr: T[], g: Grade) => arr.filter((x) => x.grade <= g);
 
@@ -109,4 +114,5 @@ const luisteren: Gen = (r, g, id, d) => {
   return choice(r, { id, subject: S, goal, difficulty: d, hint: 'Druk nog eens op de luidspreker.', explain: `Je hoorde "${w.word}": ${w.emoji}.`, speak: w.word }, 'Luister. Welk plaatje hoort bij het woord?', w.emoji, others);
 };
 
-export const DUTCH_GENERATORS: Record<DutchTopic, Gen> = { technisch, begrijpend, spelling, dictee, woordenschat, zinsbouw, grammatica, luisteren };
+/** Generatoren voor het 2de en 3de leerjaar. Andere leerjaren: dutchQuestion() in dutchGrades.ts. */
+export const DUTCH_GENERATORS: Record<CoreDutchTopic, Gen> = { technisch, begrijpend, spelling, dictee, woordenschat, zinsbouw, grammatica, luisteren };

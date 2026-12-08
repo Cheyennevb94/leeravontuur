@@ -1,14 +1,15 @@
 // Huiswerkcoach: stap voor stap, hints, tekeningen, voorbeelden, vergelijkbare
 // oefeningen, vragen stellen (typen of praten) en nakijken zonder voorzeggen.
 import { BREAK_TEXT, detectIntent } from '../../coach/intents';
+import { coachGrade } from '../../domain/grades';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, HelpCircle, Lightbulb, Plus, Send, Shuffle, Volume2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, HelpCircle, Lightbulb, Plus, Send, Shuffle, Volume2 } from 'lucide-react';
 import { useApp } from '../../app/AppContext';
 import { Page, TopBar } from '../../components/ui';
 import { Lumi } from '../../components/art/Lumi';
 import { Celebration } from '../../components/Celebration';
 import { CoachVisual } from '../../coach/Visuals';
-import { localIntro, planSum, praise, similarSum, tryAgain, explainInstructions, type MathPlan } from '../../coach/localCoach';
+import { localIntro, planSum, planFraction, findFraction, findShade, planShade, praise, similarPlan, stepHints, tryAgain, explainInstructions, type MathPlan } from '../../coach/localCoach';
 import { findSums, solveSum, arabicInfo, type Sum } from '../../homework/analyze';
 import { getHw, putHw, rewardEffort } from '../../homework/hwRepo';
 import { useHwSettings } from '../../homework/useHwSettings';
@@ -39,8 +40,15 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [practice, setPractice] = useState<Sum | null>(null);
+  /** Hoeveelste tip bij de huidige stap (tips gaan van klein naar groot). */
+  const [hintLevel, setHintLevel] = useState(0);
+  /** Uitleg die Lumi stap per stap toont; het kind tikt op "Volgende stap". */
+  const [walk, setWalk] = useState<{ lines: string[]; idx: number; after: 'echte-som' | 'klaar' | 'zelf' } | null>(null);
   const stats = useRef({ start: Date.now(), hints: 0, solo: 0, help: 0, ai: 0, spoken: false, id: uid() });
   const endRef = useRef<HTMLLIElement>(null);
+  // Hooks altijd vóór een vroege return (anders crasht React als het kind later geladen wordt).
+  const voiceTurn = useRef(false); // het kind sprak: de coach antwoordt ook mondeling
+  const [listenAgain, setListenAgain] = useState(0);
   const aiOn = cloudConfigured() && settings.aiConsent;
 
   useEffect(() => {
@@ -53,7 +61,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
   // Start een oefening
   useEffect(() => {
     if (!child) return;
-    setAttempts(0); setHintsHere(0); setStepIdx(0); setAnswer(''); setPractice(null);
+    setAttempts(0); setHintsHere(0); setStepIdx(0); setAnswer(''); setPractice(null); setHintLevel(0); setWalk(null);
     if (!hw) {
       setPlan(null);
       setMsgs([{ id: uid(), from: 'coach', text: aiOn ? 'Hoi! Ik ben Lumi, een computerprogramma dat helpt met huiswerk. Waar wil je hulp bij? Typ je vraag of houd de knop ingedrukt en praat.' : 'Hoi! Ik ben Lumi. Ik kan je helpen met sommen. Typ een som, bijvoorbeeld 8 + 5 =, of scan je huiswerk.' }]);
@@ -72,8 +80,6 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
 
   if (!child) return null;
 
-  const voiceTurn = useRef(false); // het kind sprak: de coach antwoordt ook mondeling
-  const [listenAgain, setListenAgain] = useState(0);
   function pushCoach(text: string, visual?: Msg['visual'], steps?: string[]) {
     setMsgs((m) => [...m, { id: uid(), from: 'coach', text, visual, steps }]);
     if (child!.a11y.readAloud || voiceTurn.current) {
@@ -93,6 +99,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if (!step.ask) return;
     if (n === step.ask.answer) {
       const next = stepIdx + 1;
+      setHintLevel(0);
       if (next < plan.steps.length) {
         setStepIdx(next);
         pushCoach(`${praise(next)} ${plan.steps[next].say}`, plan.steps[next].visual);
@@ -101,11 +108,48 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
       const a = attempts + 1;
       setAttempts(a);
       if (a >= 3) {
-        pushCoach(`Dat was moeilijk. Kijk mee hoe het gaat: ${plan.workedOut} Probeer straks een gelijkaardige som, die lukt vast.`);
+        // Pas na 3 pogingen: de uitwerking, één stap tegelijk.
         stats.current.help++;
+        startWalk(plan.explainSteps, 'klaar', 'Dat was moeilijk. Kijk mee, stap voor stap.');
         markDone(false);
-      } else pushCoach(`${tryAgain(a - 1)} Tip: ${step.ask.hint}`);
+      } else {
+        const hs = stepHints(step);
+        const h = hs[Math.min(hintLevel, hs.length - 1)];
+        setHintLevel((l) => l + 1);
+        pushCoach(`${tryAgain(a - 1)} Tip: ${h}`, a >= 2 ? step.hintVisual : undefined);
+      }
     }
+  }
+
+  /** Stap zonder vraag (bv. "kijk naar de groepjes"): verder met de knop. */
+  function nextStep() {
+    if (!plan) return;
+    const next = stepIdx + 1;
+    if (next >= plan.steps.length) return;
+    setStepIdx(next);
+    setHintLevel(0);
+    pushCoach(plan.steps[next].say, plan.steps[next].visual);
+  }
+
+  function startWalk(lines: string[], after: 'echte-som' | 'klaar' | 'zelf', lead: string, visual?: Msg['visual']) {
+    if (!lines.length) return;
+    setWalk({ lines, idx: 0, after });
+    pushCoach(`${lead} ${lines[0]}`, visual);
+  }
+  function nextWalk() {
+    if (!walk) return;
+    const idx = walk.idx + 1;
+    if (idx < walk.lines.length) {
+      setWalk({ ...walk, idx });
+      pushCoach(walk.lines[idx]);
+      return;
+    }
+    setWalk(null);
+    if (walk.after === 'echte-som' && plan) {
+      const step = plan.steps[stepIdx];
+      pushCoach(`Nu jij weer met de echte som. ${step?.say ?? ''}`, step?.visual);
+    } else if (walk.after === 'zelf') pushCoach('Probeer het nu zelf. Typ je antwoord of je vraag hieronder. Lukt het niet? Vraag een tip.');
+    else pushCoach('Probeer nu een gelijkaardige oefening. Die lukt vast!');
   }
 
   function finishExercise(solved: boolean) {
@@ -126,7 +170,12 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     setHintsHere((h) => h + 1);
     if (plan) {
       const step = plan.steps[stepIdx];
-      pushCoach(step.ask ? `Tip: ${step.ask.hint}` : 'Kijk goed naar de tekening.', hintsHere >= 1 ? plan.steps[stepIdx].visual ?? { kind: 'mab', numbers: [plan.sum.a, plan.sum.b].filter((x) => x < 1000) } : undefined);
+      if (!step?.ask) { pushCoach('Kijk goed naar de tekening. Druk dan op "Volgende stap".', step?.visual); return; }
+      const hs = stepHints(step);
+      const last = hintLevel >= hs.length - 1;
+      const fallback: Msg['visual'] = plan.fraction || plan.shade ? undefined : { kind: 'mab', numbers: [plan.sum.a, plan.sum.b].filter((x) => x < 1000) };
+      pushCoach(`Tip: ${hs[Math.min(hintLevel, hs.length - 1)]}`, last || hintsHere >= 1 ? step.hintVisual ?? step.visual ?? fallback : undefined);
+      setHintLevel((l) => l + 1);
       return;
     }
     if (aiOn) return ai('hint');
@@ -138,11 +187,11 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     stats.current.hints++;
     setHintsHere((h) => h + 1);
     if (plan) {
-      const s = plan.sum;
-      const ex2 = similarSum(s, 7);
-      const p2 = planSum(ex2);
-      pushCoach(`Geen probleem, we doen het eerst samen met andere getallen. Kijk: ${p2?.workedOut ?? ''} Nu jij weer met de echte som.`, p2?.steps.find((x) => x.visual)?.visual);
-      return;
+      const p2 = similarPlan(plan, 7);
+      if (p2) {
+        startWalk(p2.explainSteps, 'echte-som', `Geen probleem. We doen eerst samen een andere: ${p2.sum.raw.replace(/\s*=\s*$/, '')}.`, p2.steps.find((x) => x.visual)?.visual);
+        return;
+      }
     }
     if (aiOn) return ai('gesprek', 'Ik snap het niet. Kun je het anders uitleggen?');
     pushCoach('Zullen we het in kleine stukjes doen? Lees eerst alleen de eerste zin. Ik lees hem voor.');
@@ -155,7 +204,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     const names = profiles.map((p) => p.name);
     const history: CoachTurn[] = msgs.slice(-10).map((m) => ({ role: m.from, text: maskPII(m.text, names).text }));
     const res = await askCoach({
-      mode, grade: child!.grade, subject: hw?.subject ?? 'onbekend',
+      mode, grade: coachGrade(child!.grade), subject: hw?.subject ?? 'onbekend',
       exerciseText: maskPII(ex?.text ?? '', names).text,
       childMessage: childMessage ? maskPII(childMessage, names).text : undefined,
       history, attempts
@@ -165,7 +214,9 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if (!res.ok) { pushCoach(`${res.message}`); return; }
     const r = res.reply;
     if (r.safetyConcern) pushCoach('Dat is belangrijk. Vertel dit meteen aan een volwassene die je vertrouwt, zoals mama, papa of de juf.');
-    pushCoach(r.say, undefined, r.steps);
+    // Eén stap tegelijk: het kind tikt op "Volgende stap" en denkt telkens zelf mee.
+    if (r.steps.length > 1) startWalk(r.steps, 'zelf', r.say);
+    else pushCoach(r.steps.length ? `${r.say} ${r.steps[0]}` : r.say);
     if (r.similar.length) pushCoach(`Probeer deze eens: ${r.similar.join('   ')}`);
   }
 
@@ -189,10 +240,13 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if ((intent === 'voorbeeld' || intent === 'snap-niet') && (plan || !aiOn)) return notUnderstood();
     if (intent === 'is-juist' && plan) { pushCoach('Typ of zeg je antwoord in het vakje "Jouw antwoord" en druk op Controleer. Dan kijk ik het na.'); return; }
     // Een getypte som kan altijd offline begeleid worden.
+    const fr = !hw ? findFraction(t) : null;
+    const sh = !hw && !fr ? findShade(t) : null;
+    const frPlan = (fr && planFraction(fr.n, fr.d, fr.whole)) || (sh && planShade(sh.n, sh.d));
     const sums = findSums(t.includes('=') ? t : `${t} =`);
-    if (!hw && sums.length && planSum(sums[0])) {
-      const p = planSum(sums[0])!;
-      setPlan(p); setStepIdx(0); setAttempts(0);
+    if (!hw && (frPlan || (sums.length && planSum(sums[0])))) {
+      const p = frPlan || planSum(sums[0])!;
+      setPlan(p); setStepIdx(0); setAttempts(0); setHintLevel(0); setWalk(null);
       pushCoach(p.intro);
       pushCoach(p.steps[0].say, p.steps[0].visual);
       return;
@@ -207,11 +261,11 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
 
   function newPractice() {
     if (!plan) return;
-    const s = similarSum(practice ?? plan.sum, Date.now() % 1000);
-    setPractice(s);
-    const p = planSum(s)!;
-    setPlan(p); setStepIdx(0); setAttempts(0); setHintsHere(0);
-    pushCoach(`Nieuwe oefening: ${s.raw} ${p.steps[0].say}`, p.steps[0].visual);
+    const p = similarPlan(plan, Date.now() % 1000);
+    if (!p) return;
+    setPractice(p.sum);
+    setPlan(p); setStepIdx(0); setAttempts(0); setHintsHere(0); setHintLevel(0); setWalk(null);
+    pushCoach(`Nieuwe oefening: ${p.sum.raw} ${p.steps[0].say}`, p.steps[0].visual);
   }
 
   async function leave() {
@@ -249,7 +303,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
               <h2 id="opdracht" className="text-xl font-bold">De opdracht</h2>
               {ex.instruction && !practice && <p className="text-lg">{ex.instruction}</p>}
               <p className={`whitespace-pre-wrap text-2xl ${ex.kind === 'arabisch' ? 'ar' : ''}`} dir="auto">{practice ? practice.raw : ex.text}</p>
-              <SpeechControls text={practice ? practice.raw.replace('x', 'maal').replace(':', 'gedeeld door') : ex.text} rate={settings.speechRate} onRate={(r) => save({ speechRate: r })} label="Lees de opdracht voor" />
+              <SpeechControls text={practice ? practice.raw : ex.text} rate={settings.speechRate} onRate={(r) => save({ speechRate: r })} label="Lees de opdracht voor" />
             </section>
           )}
           <section className="card grid content-start gap-3" aria-label="Gesprek met Lumi">
@@ -268,7 +322,16 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
               {busy && <li className="italic">Lumi denkt na…</li>}
               <li ref={endRef} aria-hidden className="h-0" />
             </ol>
-            {plan && plan.steps[stepIdx]?.ask && !(hw && ex && hw.progress[ex.id]?.done && !practice) && (
+            {walk && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Uitleg stap voor stap">
+                <span className="font-bold">Stap {walk.idx + 1} van {walk.lines.length}</span>
+                <button className="btn" onClick={nextWalk}><ArrowRight aria-hidden /> {walk.idx + 1 < walk.lines.length ? 'Volgende stap' : walk.after === 'echte-som' ? 'Terug naar mijn som' : walk.after === 'zelf' ? 'Nu zelf proberen' : 'Klaar'}</button>
+              </div>
+            )}
+            {!walk && plan && plan.steps[stepIdx] && !plan.steps[stepIdx].ask && stepIdx + 1 < plan.steps.length && (
+              <button className="btn justify-self-start" onClick={nextStep}><ArrowRight aria-hidden /> Volgende stap</button>
+            )}
+            {!walk && plan && plan.steps[stepIdx]?.ask && !(hw && ex && hw.progress[ex.id]?.done && !practice) && (
               <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); checkStep(); }}>
                 <label className="font-bold" htmlFor="antw">Jouw antwoord</label>
                 <input id="antw" inputMode="numeric" className="w-28 rounded-xl border-2 p-3 text-2xl" value={answer} onChange={(e) => setAnswer(e.target.value.replace(/[^\d,.-]/g, ''))} autoComplete="off" />

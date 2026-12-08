@@ -1,24 +1,52 @@
 // Bouwt het jaarprogramma: 52 weken × 4 lessen × 6 vragen per leerjaar.
 // Volledig deterministisch: zelfde leerjaar → zelfde programma.
-import type { Grade, Lesson, Question, Subject, Week, WeekKind } from '../domain/types';
+import type { ChildProfile, Grade, Lesson, Question, Subject, Week, WeekKind } from '../domain/types';
 import { hashString, pick, rng, type Rand } from '../domain/rng';
-import { MATH_GENERATORS, MATH_TOPIC_NAMES, type MathTopic } from './math';
-import { DUTCH_GENERATORS, DUTCH_TOPIC_NAMES, type DutchTopic } from './dutch';
+import { MATH_TOPIC_NAMES, type MathTopic } from './math';
+import { DUTCH_TOPIC_NAMES, type DutchTopic } from './dutch';
+import { mathQuestion } from './mathGrades';
+import { dutchQuestion } from './dutchGrades';
+import { woQuestionGrades } from './woGrades';
 import { MOVEMENT_BREAKS, WRITING_PROMPTS } from './dutchData';
 import { WO_FACTS, WO_TOPIC_NAMES, type WoTopic } from './woData';
 import { choice } from './helpers';
+import { brusselsDay, schoolToday } from '../domain/schoolCalendar';
 
 export const WEEKS = 52;
 export const LESSONS_PER_WEEK = 4;
 export const QUESTIONS_PER_LESSON = 6;
 export const REVIEW_WEEKS = [9, 18, 27, 36, 45];
 
+// Leerjaar 2 en 3: bevroren volgorde (snapshot.test.ts). Leerjaar 1 en 4–6: fase 8.
 const MATH_SEQ: Record<Grade, MathTopic[]> = {
+  1: ['getallen', 'splitsen', 'plusmin', 'meetkunde', 'getallen', 'geld', 'klok', 'plusmin', 'meten', 'splitsen', 'vraagstukken', 'logisch', 'plusmin', 'kalender', 'wegen', 'hoofdrekenen', 'breuken', 'vraagstukken'],
   2: ['getallen', 'plusmin', 'tafels', 'geld', 'klok', 'plusmin', 'meten', 'tafels', 'kalender', 'vraagstukken', 'meetkunde', 'getallen', 'breuken', 'wegen', 'tafels', 'logisch', 'hoofdrekenen', 'deeltafels'],
-  3: ['getallen', 'hoofdrekenen', 'tafels', 'cijferen', 'deeltafels', 'klok', 'geld', 'breuken', 'meten', 'vraagstukken', 'wegen', 'cijferen', 'meetkunde', 'kalender', 'tafels', 'logisch', 'plusmin', 'deeltafels']
+  3: ['getallen', 'hoofdrekenen', 'tafels', 'cijferen', 'deeltafels', 'klok', 'geld', 'breuken', 'meten', 'vraagstukken', 'wegen', 'cijferen', 'meetkunde', 'kalender', 'tafels', 'logisch', 'plusmin', 'deeltafels'],
+  4: ['getallen', 'hoofdrekenen', 'tafels', 'deeltafels', 'cijferen', 'breuken', 'kommagetallen', 'meten', 'klok', 'oppervlakte', 'meetkunde', 'vraagstukken', 'geld', 'delers', 'inhoud', 'tafels', 'wegen', 'logisch'],
+  5: ['getallen', 'cijferen', 'kommagetallen', 'breuken', 'procenten', 'hoofdrekenen', 'oppervlakte', 'meetkunde', 'vraagstukken', 'delers', 'inhoud', 'klok', 'kommagetallen', 'schaal', 'meten', 'gemiddelde', 'wegen', 'vraagstukken'],
+  6: ['getallen', 'breuken', 'kommagetallen', 'procenten', 'schaal', 'inhoud', 'gemiddelde', 'cijferen', 'meetkunde', 'oppervlakte', 'vraagstukken', 'delers', 'hoofdrekenen', 'procenten', 'klok', 'meten', 'logisch', 'vraagstukken']
 };
-const DUTCH_SEQ: DutchTopic[] = ['technisch', 'spelling', 'begrijpend', 'woordenschat', 'dictee', 'zinsbouw', 'luisteren', 'grammatica', 'spelling', 'begrijpend'];
+const DUTCH_SEQ_23: DutchTopic[] = ['technisch', 'spelling', 'begrijpend', 'woordenschat', 'dictee', 'zinsbouw', 'luisteren', 'grammatica', 'spelling', 'begrijpend'];
+const DUTCH_SEQ_1: DutchTopic[] = ['klanken', 'technisch', 'luisteren', 'klanken', 'woordenschat', 'spelling', 'begrijpend', 'zinsbouw', 'dictee', 'grammatica'];
+const DUTCH_SEQ_456: DutchTopic[] = ['spelling', 'begrijpend', 'werkwoorden', 'woordenschat', 'grammatica', 'technisch', 'zinsbouw', 'dictee', 'werkwoorden', 'begrijpend'];
+const dutchSeq = (g: Grade) => (g === 1 ? DUTCH_SEQ_1 : g <= 3 ? DUTCH_SEQ_23 : DUTCH_SEQ_456);
+/** Onderwerpen voor de begin- en eindevaluatie Nederlands. */
+const dutchEval = (g: Grade): DutchTopic[] =>
+  g === 1 ? ['klanken', 'technisch', 'begrijpend', 'woordenschat', 'zinsbouw', 'spelling'] : g <= 3 ? ['technisch', 'spelling', 'begrijpend', 'woordenschat', 'zinsbouw', 'grammatica'] : ['spelling', 'werkwoorden', 'begrijpend', 'woordenschat', 'zinsbouw', 'grammatica'];
 const WO_SEQ: WoTopic[] = ['seizoenen', 'lichaam', 'verkeer', 'dieren', 'gezondheid', 'natuur', 'tijd', 'ruimte', 'techniek', 'maatschappij'];
+
+/**
+ * Komt dit oefenonderwerp ('rekenen:tafels', 'nederlands:spelling', 'wo:verkeer')
+ * voor in het jaarprogramma van dit leerjaar? Gebruikt door het persoonlijke
+ * leerplan na een schoolrapport, zodat we enkel leerstof van het eigen leerjaar voorstellen.
+ */
+export function gradeHasTopic(g: Grade, key: string): boolean {
+  const [subject, topic] = key.split(':');
+  if (subject === 'rekenen') return (MATH_SEQ[g] as string[]).includes(topic);
+  if (subject === 'nederlands') return (dutchSeq(g) as string[]).includes(topic);
+  if (subject === 'wo') return (WO_SEQ as string[]).includes(topic);
+  return false;
+}
 
 function difficultyFor(week: number): 1 | 2 | 3 {
   return week <= 17 ? 1 : week <= 35 ? 2 : 3;
@@ -45,12 +73,13 @@ function woQuestion(r: Rand, g: Grade, topic: WoTopic, id: string, d: 1 | 2 | 3)
   return choice(r, { id, subject: 'wo', goal: `g${g}-wo-${topic}`, difficulty: d, hint: 'Denk aan wat je al weet of zag in de klas.', explain: f.x, visual: f.e }, f.q, f.a, f.w);
 }
 
-type TopicRef = { subject: 'rekenen'; topic: MathTopic } | { subject: 'nederlands'; topic: DutchTopic } | { subject: 'wo'; topic: WoTopic };
+export type TopicRef = { subject: 'rekenen'; topic: MathTopic } | { subject: 'nederlands'; topic: DutchTopic } | { subject: 'wo'; topic: WoTopic };
 
-function makeQuestion(r: Rand, g: Grade, ref: TopicRef, id: string, d: 1 | 2 | 3): Question {
-  if (ref.subject === 'rekenen') return MATH_GENERATORS[ref.topic](r, g, id, d);
-  if (ref.subject === 'nederlands') return DUTCH_GENERATORS[ref.topic](r, g, id, d);
-  return woQuestion(r, g, ref.topic, id, d);
+export function makeQuestion(r: Rand, g: Grade, ref: TopicRef, id: string, d: 1 | 2 | 3): Question {
+  if (ref.subject === 'rekenen') return mathQuestion(ref.topic, r, g, id, d);
+  if (ref.subject === 'nederlands') return dutchQuestion(ref.topic, r, g, id, d);
+  // 2de/3de leerjaar: bevroren WO-pool; andere leerjaren: woGrades.ts
+  return g === 2 || g === 3 ? woQuestion(r, g, ref.topic, id, d) : woQuestionGrades(r, g, ref.topic, id, d);
 }
 
 /** Maakt 6 unieke vragen (op prompt) voor een les. */
@@ -114,7 +143,7 @@ export function buildProgram(g: Grade): Week[] {
     let weekGoal: string;
     if (kind === 'start-evaluatie' || kind === 'eind-evaluatie') {
       const mAll = MATH_SEQ[g].slice(0, 6).map(M);
-      const nAll = (['technisch', 'spelling', 'begrijpend', 'woordenschat', 'zinsbouw', 'grammatica'] as DutchTopic[]).map(N);
+      const nAll = dutchEval(g).map(N);
       const wAll = WO_SEQ.slice(0, 6).map(W);
       const label = kind === 'start-evaluatie' ? 'Beginniveau' : 'Eindniveau';
       lessons = [
@@ -141,6 +170,7 @@ export function buildProgram(g: Grade): Week[] {
       const seq = MATH_SEQ[g];
       const ma = seq[mi % seq.length];
       const mb = seq[(mi + 1) % seq.length];
+      const DUTCH_SEQ = dutchSeq(g);
       const na = DUTCH_SEQ[ni % DUTCH_SEQ.length];
       const nb = DUTCH_SEQ[(ni + 1) % DUTCH_SEQ.length];
       const wt = WO_SEQ[wi % WO_SEQ.length];
@@ -187,7 +217,7 @@ export function getProgram(g: Grade): Week[] {
 }
 
 export function findLesson(lessonId: string): Lesson | undefined {
-  const m = /^g([23])-w/.exec(lessonId);
+  const m = /^g([1-6])-w/.exec(lessonId);
   if (!m) return undefined;
   for (const w of getProgram(Number(m[1]) as Grade)) for (const l of w.lessons) if (l.id === lessonId) return l;
   return undefined;
@@ -215,4 +245,15 @@ export function currentWeek(programStart: string, pausedWeeks: number[], today =
   const calendarWeek = Math.floor(Math.max(0, days) / 7) + 1;
   const paused = pausedWeeks.filter((w) => w < calendarWeek).length;
   return Math.min(WEEKS, Math.max(1, calendarWeek - paused));
+}
+
+/**
+ * Leerweek van een kind. In de stand 'schooljaar' (standaard sinds 7.0) is dat
+ * de week van het Vlaamse schooljaar (week 1 = week van 1 september), in de
+ * stand 'eigen' telt het programma vanaf de startdatum met gepauzeerde weken.
+ * Let op: de leerweek zegt niets over wat afgewerkt of beheerst is.
+ */
+export function childWeek(c: Pick<ChildProfile, 'weekMode' | 'programStart' | 'pausedWeeks' | 'schoolDays'>, today = new Date()): number {
+  if (c.weekMode === 'eigen') return currentWeek(c.programStart, c.pausedWeeks, today);
+  return schoolToday(brusselsDay(today), c.schoolDays ?? []).week;
 }

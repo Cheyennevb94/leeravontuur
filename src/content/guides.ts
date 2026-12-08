@@ -10,12 +10,27 @@ export interface Guide {
 }
 
 const G: Record<string, Guide | ((g: Grade) => Guide)> = {
-  getallen: (g) => ({
-    title: 'Getallen',
-    uitleg: g === 2 ? 'Een getal tot 100 bestaat uit tientallen (T) en eenheden (E). In 47 zitten 4 tientallen en 7 eenheden.' : 'Een getal tot 1000 bestaat uit honderdtallen (H), tientallen (T) en eenheden (E). In 362 zitten 3 H, 6 T en 2 E.',
-    voorbeeld: g === 2 ? ['Bekijk 47.', 'Het linkse cijfer is 4: dat zijn 4 tientallen = 40.', 'Het rechtse cijfer is 7: 7 eenheden.', '40 + 7 = 47.'] : ['Bekijk 362.', '3 honderdtallen = 300.', '6 tientallen = 60.', '2 eenheden = 2.', '300 + 60 + 2 = 362.'],
-    tip: 'Kijk van links naar rechts: het eerste cijfer is het grootste deel.'
-  }),
+  getallen: (g) =>
+    g === 1
+      ? {
+          title: 'Getallen tot 20',
+          uitleg: 'Tel rustig en wijs elk ding één keer aan. Een getal tussen 10 en 20 is 10 en nog wat: 14 = 10 + 4.',
+          voorbeeld: ['Tel: 1, 2, 3, 4, 5.', 'Na 5 komt 6.', '14 = 1 tiental en 4 eenheden.'],
+          tip: 'Gebruik je vingers of de getallenlijn.'
+        }
+      : g >= 4
+        ? {
+            title: g === 4 ? 'Getallen tot 10 000' : g === 5 ? 'Getallen tot 1 000 000' : 'Grote getallen',
+            uitleg: 'Elke plaats in een getal is tien keer zoveel waard als de plaats rechts ervan: E, T, H, D, TD, HD, M. Grote getallen schrijf je met een spatie per duizendtal: 12 500.',
+            voorbeeld: ['Bekijk 4 372.', '4 D = 4 000', '3 H = 300', '7 T = 70', '2 E = 2', '4 000 + 300 + 70 + 2 = 4 372.'],
+            tip: 'Zet het getal in een tabel met kolommen. Afronden: kijk naar het cijfer rechts van de plaats waarop je afrondt.'
+          }
+        : {
+            title: 'Getallen',
+            uitleg: g === 2 ? 'Een getal tot 100 bestaat uit tientallen (T) en eenheden (E). In 47 zitten 4 tientallen en 7 eenheden.' : 'Een getal tot 1000 bestaat uit honderdtallen (H), tientallen (T) en eenheden (E). In 362 zitten 3 H, 6 T en 2 E.',
+            voorbeeld: g === 2 ? ['Bekijk 47.', 'Het linkse cijfer is 4: dat zijn 4 tientallen = 40.', 'Het rechtse cijfer is 7: 7 eenheden.', '40 + 7 = 47.'] : ['Bekijk 362.', '3 honderdtallen = 300.', '6 tientallen = 60.', '2 eenheden = 2.', '300 + 60 + 2 = 362.'],
+            tip: 'Kijk van links naar rechts: het eerste cijfer is het grootste deel.'
+          },
   plusmin: {
     title: 'Optellen en aftrekken',
     uitleg: 'Bij optellen komt er iets bij. Bij aftrekken gaat er iets af. Gaat het over de tien? Vul dan eerst aan tot het tiental.',
@@ -142,6 +157,67 @@ const G: Record<string, Guide | ((g: Grade) => Guide)> = {
     voorbeeld: ['de hond, het huis', 'bal → balletje', 'Ik loop, hij loopt.'],
     tip: 'Zeg beide mogelijkheden hardop en luister wat juist klinkt.'
   },
+  // fase 8: nieuwe onderwerpen voor het 1ste en 4de–6de leerjaar
+  splitsen: {
+    title: 'Splitsen',
+    uitleg: 'Een getal kun je in twee stukken verdelen. 7 is 5 en 2, of 4 en 3. Samen zijn ze weer 7.',
+    voorbeeld: ['Splits 6.', '6 = 5 + 1', '6 = 4 + 2', '6 = 3 + 3'],
+    tip: 'Verliefde harten: welke twee getallen zijn samen 10? 7 en 3, 6 en 4 …'
+  },
+  kommagetallen: {
+    title: 'Kommagetallen',
+    uitleg: 'Na de komma komen de delen van één: tienden, honderdsten, duizendsten. 3,45 = 3 eenheden, 4 tienden en 5 honderdsten.',
+    voorbeeld: ['0,5 = 5 tienden = de helft.', '0,5 = 0,50, dus 0,5 is groter dan 0,45.', '2,5 × 10 = 25: de komma schuift één plaats naar rechts.'],
+    tip: 'Zet de komma’s onder elkaar en vul aan met nullen.'
+  },
+  procenten: {
+    title: 'Procenten',
+    uitleg: 'Procent betekent "per honderd". 25% is 25 van de 100, dat is een kwart.',
+    voorbeeld: ['10% van 80 = 80 : 10 = 8.', '20% van 80 = 2 × 8 = 16.', '50% = de helft, 25% = een kwart.'],
+    tip: 'Zoek eerst 10% of 1%, en reken van daaruit verder.'
+  },
+  oppervlakte: {
+    title: 'Oppervlakte',
+    uitleg: 'De oppervlakte is hoeveel ruimte een figuur inneemt. Bij een rechthoek: lengte × breedte. De omtrek is de rand.',
+    voorbeeld: ['Rechthoek 5 cm bij 3 cm.', 'Oppervlakte: 5 × 3 = 15 cm².', 'Omtrek: 5 + 3 + 5 + 3 = 16 cm.'],
+    tip: 'Oppervlakte in cm² of m², omtrek in cm of m.'
+  },
+  inhoud: {
+    title: 'Inhoud en volume',
+    uitleg: '1 l = 10 dl = 100 cl = 1 000 ml. Het volume van een balk is lengte × breedte × hoogte. 1 dm³ = 1 liter.',
+    voorbeeld: ['Doos van 4 cm × 3 cm × 2 cm.', '4 × 3 = 12', '12 × 2 = 24 cm³.'],
+    tip: 'Reken eerst alles om naar dezelfde maateenheid.'
+  },
+  schaal: {
+    title: 'Schaal en verhoudingen',
+    uitleg: 'Bij schaal 1 : 100 000 is alles in het echt 100 000 keer groter dan op de kaart. 1 cm op de kaart is dan 1 km.',
+    voorbeeld: ['Schaal 1 : 50 000.', '1 cm = 50 000 cm = 500 m.', '4 cm = 4 × 500 m = 2 000 m.'],
+    tip: 'Maak een verhoudingstabel: wat je links doet, doe je ook rechts.'
+  },
+  gemiddelde: {
+    title: 'Gemiddelde en tabellen',
+    uitleg: 'Het gemiddelde vind je door alles op te tellen en te delen door het aantal getallen.',
+    voorbeeld: ['Punten: 6, 8 en 10.', '6 + 8 + 10 = 24.', '24 : 3 = 8.'],
+    tip: 'Lees in een tabel eerst wat elke rij en kolom betekent.'
+  },
+  delers: {
+    title: 'Delers en veelvouden',
+    uitleg: 'Een deler past precies in een getal: 3 is een deler van 12. Een veelvoud zit in de tafel: 12 is een veelvoud van 3.',
+    voorbeeld: ['Deelbaar door 2: laatste cijfer even.', 'Deelbaar door 5: laatste cijfer 0 of 5.', 'Deelbaar door 3: som van de cijfers deelbaar door 3.'],
+    tip: 'Een priemgetal heeft precies twee delers: 1 en zichzelf.'
+  },
+  klanken: {
+    title: 'Hakken en plakken',
+    uitleg: 'Hakken: je zegt een woord in losse klanken. Plakken: je zet de klanken weer aan elkaar.',
+    voorbeeld: ['maan', 'hakken: m – aa – n', 'plakken: m – aa – n → maan'],
+    tip: 'Zeg het woord heel traag en steek een vinger op bij elke klank.'
+  },
+  werkwoorden: {
+    title: 'Werkwoordspelling',
+    uitleg: "Ik + stam (ik werk). Hij, zij, jij + stam + t (hij werkt). Verleden tijd en voltooid deelwoord van zwakke werkwoorden: kijk naar 't kofschip.",
+    voorbeeld: ['werken → stam werk', 'hij werkt', "k zit in 't kofschip: werkte, gewerkt", "spelen → speel: l niet in 't kofschip: speelde, gespeeld"],
+    tip: 'Staat jij achter het werkwoord? Dan geen t: werk jij?'
+  },
   luisteren: {
     title: 'Luisteren',
     uitleg: 'Luister naar het woord en kies het plaatje dat erbij past.',
@@ -171,7 +247,7 @@ const AR: Record<string, Guide> = {
 };
 
 export function guideFor(goal: string, grade: Grade = 2): Guide {
-  const m = /^g([23])-(rek|ned|wo)-(.+)$/.exec(goal);
+  const m = /^g([1-6])-(rek|ned|wo)-(.+)$/.exec(goal);
   if (m) {
     if (m[2] === 'wo') return WO_GUIDE;
     const e = G[m[3]];

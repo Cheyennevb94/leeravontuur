@@ -53,13 +53,14 @@ export function QuestionView({ q, value, onChange, feedback, readAloud }: { q: Q
 
   const locked = feedback === 'right';
 
-  return (
-    <div className="grid gap-5">
+  const header = (
       <div className="flex items-start gap-3">
         <h2 className="flex-1 text-2xl font-bold leading-snug" id={`${q.id}-prompt`}>{q.prompt}</h2>
         {(readAloud || q.speak) && <SpeakButton text={q.speak ?? q.prompt} label={q.speak ? 'Luister opnieuw' : 'Lees de vraag voor'} lang={q.speak && q.rtl ? 'ar' : 'nl-BE'} />}
       </div>
-      {q.visual && <Visual v={q.visual} rtl={q.rtl} />}
+  );
+  const controls = (
+    <>
 
       {(q.kind === 'choice' || q.kind === 'listen') && (
         <div role="group" aria-labelledby={`${q.id}-prompt`} className={`grid gap-3 ${q.options.length > 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2'}`}>
@@ -143,6 +144,35 @@ export function QuestionView({ q, value, onChange, feedback, readAloud }: { q: Q
           </div>
         </div>
       )}
+    </>
+  );
+  // Begrijpend lezen: eerst de tekst, dan de vraag in een opvallend kader vlak
+  // boven de antwoorden. Op brede schermen staan ze naast elkaar en blijft de
+  // vraag zichtbaar (sticky). Zo is de vraag nooit uit beeld of vergeten.
+  if (q.visual?.startsWith('text:')) {
+    return (
+      <div className="reading-q grid gap-4 lg:grid-cols-[1.25fr_1fr] lg:items-start">
+        <div className="grid gap-3">
+          <p className="flex flex-wrap items-center gap-2 text-base font-bold">
+            <span>Lees eerst de tekst. Daarna beantwoord je de vraag.</span>
+            <a href={`#${q.id}-box`} className="btn btn-soft !min-h-10 !py-1 text-sm lg:hidden">Naar de vraag ↓</a>
+          </p>
+          <Visual v={q.visual} rtl={q.rtl} />
+        </div>
+        <section id={`${q.id}-box`} className="question-box grid gap-4 lg:sticky lg:top-4" aria-label="De vraag">
+          <p className="question-box-label">Vraag</p>
+          {header}
+          {controls}
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-5">
+      {header}
+      {q.visual && <Visual v={q.visual} rtl={q.rtl} />}
+      {controls}
     </div>
   );
 }

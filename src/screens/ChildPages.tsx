@@ -195,12 +195,13 @@ export function ChildSettings() {
           {([
             ['largeText', 'Grote letters'],
             ['highContrast', 'Hoog contrast'],
+            ['darkMode', 'Donkere modus'],
             ['reducedMotion', 'Minder bewegingen'],
             ['simpleScreens', 'Eenvoudige schermen'],
             ['readAloud', 'Vragen laten voorlezen']
           ] as const).map(([k, label]) => (
-            <label key={k} className="flex items-center gap-3 text-lg">
-              <input type="checkbox" className="h-7 w-7" checked={child.a11y[k]} onChange={(e) => save({ a11y: { ...child.a11y, [k]: e.target.checked } })} />
+            <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3 text-lg">
+              <input type="checkbox" className="h-7 w-7" checked={!!child.a11y[k]} onChange={(e) => save({ a11y: { ...child.a11y, [k]: e.target.checked } })} />
               {label}
             </label>
           ))}

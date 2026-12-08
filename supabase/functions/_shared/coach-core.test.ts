@@ -7,7 +7,9 @@ describe('coach-server: invoer', () => {
   it('weigert ongeldige aanvragen', () => {
     expect(validateRequest(null).ok).toBe(false);
     expect(validateRequest({ ...base, mode: 'hack' }).ok).toBe(false);
-    expect(validateRequest({ ...base, grade: 5 }).ok).toBe(false);
+    expect(validateRequest({ ...base, grade: 5 }).ok).toBe(true);
+    expect(validateRequest({ ...base, grade: 7 }).ok).toBe(false);
+    expect(validateRequest({ ...base, grade: 0 }).ok).toBe(false);
     expect(validateRequest({ ...base, image: { mime: 'image/gif', data: 'AAAA' } }).ok).toBe(false);
     expect(validateRequest({ ...base, image: { mime: 'image/png', data: 'A'.repeat(3_000_000) } }).ok).toBe(false);
   });
@@ -116,5 +118,16 @@ describe('4.1: modelkeuze, handschrift, fouten', () => {
     expect(providerError(new Error('timeout')).message).not.toMatch(/timeout|key|sleutel/i);
     expect(reserveError('ERROR: budget-op').code).toBe('budget-op');
     expect(reserveError('limiet-dag').code).toBe('limiet');
+  });
+});
+
+describe('coach-server: maandgrens Europe/Brussels', () => {
+  it('maand begint om middernacht Belgische tijd (winter en zomer)', async () => {
+    const { monthStartBrussels } = await import('./coach-core.ts');
+    expect(monthStartBrussels(new Date('2026-12-08T12:00:00Z'))).toBe('2026-11-30T23:00:00.000Z');
+    // 1 december 00:30 in Brussel = 30 november 23:30 UTC: al de nieuwe maand
+    expect(monthStartBrussels(new Date('2026-11-30T23:30:00Z'))).toBe('2026-11-30T23:00:00.000Z');
+    expect(monthStartBrussels(new Date('2026-11-30T22:30:00Z'))).toBe('2026-10-31T23:00:00.000Z');
+    expect(monthStartBrussels(new Date('2026-07-15T10:00:00Z'))).toBe('2026-06-30T22:00:00.000Z');
   });
 });

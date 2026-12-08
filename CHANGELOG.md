@@ -1,5 +1,42 @@
 # Changelog
 
+## 7.0.0-alpha.5 (8 december 2026, testversie: verbeterfase na audit)
+- Gezin & apparaten: koppelen via QR of code, apparatenlijst, laatste synchronisatie, duidelijke foutmeldingen; huiswerk, beloningen en (optioneel) rapporten synchroniseren; verder waar je was op een ander toestel.
+- 3D-avatarstudio en kledingkast met kostuums, accessoires, seizoenskleding en huisdieren; extra's met verdiende munten.
+- Twaalf aparte 3D-werelden met eindmissies, avatar die meewandelt en geluidjes (standaard uit).
+- Donkere modus, verfijnde Lumi, confetti, nieuwe iconen.
+- Stem: tegenstrijdigheid opgelost, man/vrouw, betrouwbaar pauzeren; coach één stap tegelijk; rapport → leerplan; Start oefenen bij elke toets.
+- AI standaard € 0 (max € 2). Review-fixes: toestelregistratie, back-up herstellen, gewiste rapporten, ledger-watermerk.
+
+
+
+
+## 7.0.0-alpha.4 (8 december 2026, testversie)
+- 3D-avonturenkaart: elke maand een eigen eiland met een pad van weekstenen, Lumi bij de huidige week en een schatkist. Draaien met de vinger, tikken op een steen. De gewone kaart blijft beschikbaar.
+- Overgang naar een nieuw schooljaar: de ouder bevestigt, alles blijft bewaard, het vorige leerjaar blijft te herhalen.
+- Na een onafhankelijke controle: veiligere synchronisatie, een kind wissen in de cloud, updates nooit tijdens een les in een ander tabblad.
+## 7.0.0-alpha.3 (8 december 2026, testversie)
+- Leerjaar 1 tot 6: elk een volledig jaarprogramma (rekenen, Nederlands, WO) en werkboeken. 2de en 3de leerjaar ongewijzigd.
+- Rapportscanner: rapport fotograferen of zelf invullen, verplicht nakijken, analyse en oefenvoorstel. Blijft op het toestel.
+## 7.0.0-alpha.2 (8 december 2026, testversie)
+- Installatiecentrum voor Android, iPhone/iPad en Windows met QR-code; updates wachten tot er geen les bezig is.
+- Natuurlijkere voorleesstem: juiste uitspraak van ×, :, €, breuken en tijden; Stemstudio voor ouders.
+- Huiswerkcoach: tips van klein naar groot, knop Volgende stap, uitleg stap voor stap, breuken.
+- Frans (3de–6de leerjaar) en Samen leven en geloven (alle erkende levensbeschouwelijke vakken, pas zichtbaar na controle door een leerkracht).
+- Profielschema v4: levensbeschouwelijk vak (blijft op het toestel).
+## 7.0.0-alpha.1 – 8 december 2026 (fase 0, 1 en 4)
+### Nieuw
+- MASTER_SPEC.md: de tweedelige masterprompt 7.0 letterlijk bewaard.
+- Vlaamse schoolkalender (Europe/Brussels): schooljaar vanaf 1 september, officiële vakanties en feestdagen 2026–2027 en 2027–2028, schoolspecifieke vrije dagen door de ouder.
+- Leerweek volgt het echte schooljaar (8/12/2026 = leerweek 15, december). Keuze bij nieuw profiel; ouder kan terug naar eigen tempo.
+- Twaalf maandwerelden (leerbos … vakantieavontuur); het startscherm toont de wereld van deze maand.
+- Avonturenkaart per maand met maandkeuze, datums per week, vakantieweken, "Hier ben je!", eindmissie met schatkist. Eerdere maanden nooit automatisch afgewerkt.
+- Toetsvoorbereiding: grote knop **Start oefenen**, vak, leerstof, datum, voortgang, proeftoets en oefenplan tot de toets (vakanties en andere toetsen in rekening). Tafels worden uit de titel gehaald ("tafel van 2 en 5"); ouder kan leerstof kiezen.
+### Opgelost
+- Avonturenkaart: maandlabels, weeknummers en Lumi overlapten op smartphones. Nu vaste rijen zonder overlap (getest op 14 breedtes van 320 tot 1920 px).
+- Begrijpend lezen: de vraag stond boven een lange tekst en verdween uit beeld. Nu eerst de tekst, dan de vraag in een opvallend kader vlak boven de antwoorden; op brede schermen naast elkaar met vaste vraag.
+- Toetsen zonder woordenlijst of huiswerkfoto hadden geen startknop.
+
 ## 4.1.0 – 7 december 2026
 ### Nieuw
 - AI-beheer met drie standen (Zuinig, Gebalanceerd standaard, Extra ondersteuning), budgetknoppen €0/5/10/15/20/eigen bedrag, daglimiet, waarschuwingen bij 50/75/90 %, kosten per model, per onderdeel en per kind, geschat tegenover gefactureerd.

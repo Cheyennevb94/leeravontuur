@@ -1,4 +1,23 @@
-# Voortgang – Mijn Leeravontuur 4.1
+# Voortgang – Mijn Leeravontuur 7.0
+
+Laatste update: 8 december 2026. Centrale matrix: **IMPLEMENTATION_STATUS.md**. Specificatie: **MASTER_SPEC.md**.
+
+- Fase 0 (audit), fase 1 (smartphone, begrijpend lezen, toetsvoorbereiding) en fase 4-kalender: klaar en automatisch getest.
+- Tests 8/12: tsc ok, 171 unit tests, 55 Playwright (desktop) + 12 visueel (tablet/gsm) groen. Firefox/WebKit niet geïnstalleerd.
+- **Fase 8 (leerjaar 1–6):**
+  - Het 1ste, 4de, 5de en 6de leerjaar hebben elk een volledig jaarprogramma (208 lessen en 1.248 vragen per leerjaar), getest in `content.test.ts`.
+  - Het 2de en 3de leerjaar zijn ongewijzigd: dat is bevestigd met een hashtest.
+  - Aangepast voor leerjaar 1–6:
+    - de schermen voor profiel, onboarding, ouderdashboard en werkboeken (leeftijd 5–13)
+    - de spellen
+  - Inhoud nog niet nagekeken door een leerkracht.
+  - Bouw en Playwright zijn niet gedraaid in deze fase.
+  - Zie CURRICULUM.md (7.0 leerjaar 1-6) en CURRICULUM_SOURCES.md.
+- Volgende: fase 2 (ouderaccount met wachtwoord, sync van voortgang), daarna fase 5 (3D-kaart).
+
+---
+
+## Archief 4.1
 
 Laatste update: 7 december 2026 (4.1). Legenda: ✅ klaar en getest · 🟡 klaar, test op het toestel of in de cloud nodig · ⬜ niet gedaan
 

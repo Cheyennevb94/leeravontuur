@@ -1,8 +1,9 @@
 import type { Grade, Question } from '../domain/types';
 import { int, pick, sample, shuffle, type Rand } from '../domain/rng';
-import { MATH_GENERATORS } from '../content/math';
-import { DUTCH_GENERATORS } from '../content/dutch';
+import { mathQuestion } from '../content/mathGrades';
+import { dutchQuestion } from '../content/dutchGrades';
 import { READ_WORDS } from '../content/dutchData';
+import { G1_WORDS } from '../content/dutchGradesData';
 import { arabicQuestion } from '../content/arabic';
 import { LETTERS } from '../content/arabicData';
 import { choice, order } from '../content/helpers';
@@ -29,21 +30,22 @@ const ANIMALS = [
 
 export const GAMES: GameDef[] = [
   { id: 'memory', title: 'Memory', emoji: '🧠', description: 'Zoek de paren: som en antwoord.', kind: 'memory' },
-  { id: 'tafels', title: 'Tafels oefenen', emoji: '✖️', description: 'Zonder klok, op je eigen tempo.', kind: 'rounds', rounds: (r, g, i) => MATH_GENERATORS.tafels(r, g, `tafels-${i}`, (Math.min(3, 1 + Math.floor(i / 4)) as 1 | 2 | 3)) },
+  { id: 'tafels', title: 'Tafels oefenen', emoji: '✖️', description: 'Zonder klok, op je eigen tempo.', kind: 'rounds', rounds: (r, g, i) => mathQuestion('tafels', r, g, `tafels-${i}`, (Math.min(3, 1 + Math.floor(i / 4)) as 1 | 2 | 3)) },
   { id: 'sorteren', title: 'Sorteren', emoji: '🗂️', description: 'Sleep of tik: even of oneven?', kind: 'sort' },
   { id: 'woorden', title: 'Woorden bouwen', emoji: '🔤', description: 'Zet de letters in de juiste volgorde.', kind: 'rounds', rounds: (r, g, i) => {
-    const w = pick(r, READ_WORDS.filter((x) => x.grade <= g && x.word.length <= 8));
+    // 1ste leerjaar: korte klankzuivere woorden; vanaf het 2de de leeswoordenlijst.
+    const w = g === 1 ? pick(r, G1_WORDS) : pick(r, READ_WORDS.filter((x) => x.grade <= g && x.word.length <= 8));
     return order(r, { id: `woord-${i}`, subject: 'nederlands', goal: `g${g}-ned-spelling`, hint: `Zeg het woord langzaam: ${w.word.split('').join('-')}.`, explain: `Het woord is "${w.word}".`, visual: w.emoji }, 'Bouw het woord bij het plaatje.', w.word.split(''));
   } },
-  { id: 'letters', title: 'Letterherkenning', emoji: '🅰️', description: 'Welk woord hoort bij het plaatje?', kind: 'rounds', rounds: (r, g, i) => DUTCH_GENERATORS.technisch(r, g, `letter-${i}`, 1) },
+  { id: 'letters', title: 'Letterherkenning', emoji: '🅰️', description: 'Welk woord hoort bij het plaatje?', kind: 'rounds', rounds: (r, g, i) => dutchQuestion('technisch', r, g, `letter-${i}`, 1) },
   { id: 'getallenlijn', title: 'Getallenlijn', emoji: '📏', description: 'Zet de pin op de juiste plek.', kind: 'rounds', rounds: (r, g, i) => {
-    let q = MATH_GENERATORS.getallen(r, g, `gl-${i}`, 2);
-    for (let k = 0; k < 20 && q.kind !== 'numberline'; k++) q = MATH_GENERATORS.getallen(r, g, `gl-${i}`, 2);
+    let q = mathQuestion('getallen', r, g, `gl-${i}`, 2);
+    for (let k = 0; k < 20 && q.kind !== 'numberline'; k++) q = mathQuestion('getallen', r, g, `gl-${i}`, 2);
     return q;
   } },
   { id: 'klok', title: 'Klok instellen', emoji: '🕒', description: 'Draai de wijzers met de knoppen.', kind: 'rounds', rounds: (r, g, i) => {
-    let q = MATH_GENERATORS.klok(r, g, `klok-${i}`, (Math.min(3, 1 + Math.floor(i / 3)) as 1 | 2 | 3));
-    for (let k = 0; k < 20 && q.kind !== 'clock'; k++) q = MATH_GENERATORS.klok(r, g, `klok-${i}`, 2);
+    let q = mathQuestion('klok', r, g, `klok-${i}`, (Math.min(3, 1 + Math.floor(i / 3)) as 1 | 2 | 3));
+    for (let k = 0; k < 20 && q.kind !== 'clock'; k++) q = mathQuestion('klok', r, g, `klok-${i}`, 2);
     return q;
   } },
   { id: 'winkel', title: 'Winkeltje', emoji: '🛒', description: 'Betaal met de juiste munten.', kind: 'shop' },
@@ -51,14 +53,14 @@ export const GAMES: GameDef[] = [
     const a = pick(r, ANIMALS);
     return choice(r, { id: `dier-${i}`, subject: 'wo', goal: 'wo-dieren', hint: 'Kijk naar de vorm en de kleur.', explain: `Dit is een ${a.n}. ${a.f}`, visual: a.e }, 'Welk dier zie je?', a.n, sample(r, ANIMALS.filter((x) => x.n !== a.n), 3).map((x) => x.n));
   } },
-  { id: 'verhalen', title: 'Verhalenquiz', emoji: '📚', description: 'Lees een kort verhaal en antwoord.', kind: 'rounds', rounds: (r, g, i) => DUTCH_GENERATORS.begrijpend(r, g, `verhaal-${i}`, 1) },
+  { id: 'verhalen', title: 'Verhalenquiz', emoji: '📚', description: 'Lees een kort verhaal en antwoord.', kind: 'rounds', rounds: (r, g, i) => dutchQuestion('begrijpend', r, g, `verhaal-${i}`, 1) },
   { id: 'puzzel', title: 'Getallenpuzzel', emoji: '🧩', description: 'Leg de reeks in de juiste volgorde.', kind: 'rounds', rounds: (r, g, i) => {
-    const step = pick(r, g === 2 ? [2, 5, 10] : [3, 4, 25, 50]);
+    const step = pick(r, g === 1 ? [1, 2] : g === 2 ? [2, 5, 10] : g === 3 ? [3, 4, 25, 50] : g === 4 ? [6, 7, 8, 25, 50, 100] : [9, 12, 15, 125, 250, 1000]);
     const start = int(r, 0, 10) * step;
     const seq = Array.from({ length: 5 }, (_, k) => String(start + k * step));
     return order(r, { id: `puzzel-${i}`, subject: 'rekenen', goal: `g${g}-rek-logisch`, hint: `Tel telkens ${step} verder.`, explain: `De reeks gaat per ${step}: ${seq.join(', ')}.` }, `Leg de reeks: tel per ${step}.`, seq);
   } },
-  { id: 'luisteren', title: 'Luister en kies', emoji: '👂', description: 'Luister naar het woord en kies het plaatje.', kind: 'rounds', rounds: (r, g, i) => DUTCH_GENERATORS.luisteren(r, g, `luister-${i}`, 1) },
+  { id: 'luisteren', title: 'Luister en kies', emoji: '👂', description: 'Luister naar het woord en kies het plaatje.', kind: 'rounds', rounds: (r, g, i) => dutchQuestion('luisteren', r, g, `luister-${i}`, 1) },
   { id: 'arabisch-memory', title: 'Arabische memory', emoji: '🃏', description: 'Zoek de letter en zijn naam.', kind: 'memory', arabic: true },
   { id: 'arabisch-verbinden', title: 'Arabische letters verbinden', emoji: '🌙', description: 'Verbind elke letter met zijn naam.', kind: 'connect', arabic: true },
   { id: 'arabisch-lezen', title: 'Arabische klanken', emoji: '✨', description: 'Lees letters met klinkertekens.', kind: 'rounds', arabic: true, rounds: (r, _g, i, lvl) => arabicQuestion(lvl, r, `arg-${i}`) }
@@ -72,6 +74,18 @@ export function memoryPairs(r: Rand, g: Grade, arabicLevel?: number): { id: stri
     const upto = Math.min(LETTERS.length, Math.max(6, (Math.min(arabicLevel, 2) + 1) * 10));
     const letters = sample(r, LETTERS.slice(0, upto), 6);
     return shuffle(r, letters.flatMap((l, i) => [{ id: `${i}a`, pair: i, label: l.ch, ar: true }, { id: `${i}b`, pair: i, label: l.name }]));
+  }
+  if (g === 1) {
+    // 1ste leerjaar: nog geen tafels, wel sommen tot 20 (antwoord berekend, elke uitkomst één keer).
+    const usedSums = new Set<number>();
+    const sums: [string, string][] = [];
+    while (sums.length < 6) {
+      const a = int(r, 1, 10), b = int(r, 1, 10);
+      if (usedSums.has(a + b)) continue;
+      usedSums.add(a + b);
+      sums.push([`${a} + ${b}`, String(a + b)]);
+    }
+    return shuffle(r, sums.flatMap(([a, b], i) => [{ id: `${i}a`, pair: i, label: a }, { id: `${i}b`, pair: i, label: b }]));
   }
   const tables = g === 2 ? [2, 5, 10] : [3, 4, 6, 7, 8, 9];
   const used = new Set<number>();
