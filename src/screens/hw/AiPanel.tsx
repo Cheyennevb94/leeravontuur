@@ -38,7 +38,7 @@ export function AiControls({ v, onChange, readOnly, maxBudget }: { v: AiValues; 
         {own && <label className="grid gap-1 font-bold">Eigen bedrag (euro, max. 100)<input type="number" min={0} max={100} step={0.5} className={field} value={v.monthlyBudgetEur} onChange={(e) => onChange({ monthlyBudgetEur: Math.max(0, Math.min(maxBudget ?? 100, Number(e.target.value) || 0)) })} /></label>}
         {maxBudget != null && <p className="rounded-xl bg-soft p-2 text-sm">De server laat nooit meer toe dan <b>€ {maxBudget.toFixed(2).replace('.', ',')}</b> per maand, ook als hier meer staat.</p>}
         <label className="grid gap-1 font-bold">Maximum online vragen per dag<input type="number" min={0} max={200} className={field} value={v.dailyAiLimit} onChange={(e) => onChange({ dailyAiLimit: Math.max(0, Math.min(200, Math.round(Number(e.target.value) || 0))) })} /></label>
-        <p className="text-sm">Voorstel: € 5 per maand en gebalanceerd. De server controleert het budget vóór elke vraag en houdt ook rekening met vragen die tegelijk binnenkomen. Je kind kan dit niet omzeilen.</p>
+        <p className="text-sm">Voorstel: € 2 per maand (het maximum) en gebalanceerd. De server controleert het budget vóór elke vraag en houdt ook rekening met vragen die tegelijk binnenkomen. Je kind kan dit niet omzeilen.</p>
       </div>
     </fieldset>
   );
