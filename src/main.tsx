@@ -9,6 +9,14 @@ import { initUpdates } from './pwa/update';
 import { checkWhisperCrash } from './speech/whisper';
 
 initInstallCapture();
+// 7.0: QR-code van de ouder-gsm (?koppel=12345678): code bewaren voor het koppelscherm en uit de adresbalk halen.
+{
+  const m = /[?&]koppel=(\d{8})\b/.exec(location.search);
+  if (m) {
+    try { sessionStorage.setItem('lv-koppelcode', m[1]); } catch { /* privémodus */ }
+    history.replaceState(null, '', location.pathname);
+  }
+}
 void initUpdates();
 // Is de pagina vorige keer gecrasht tijdens Whisper? Dan staat Whisper nu uit (nooit vanzelf opnieuw).
 checkWhisperCrash();

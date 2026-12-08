@@ -291,6 +291,8 @@ export interface Backup {
   parent: ParentSettings | null;
   /** 4.0: huiswerk, dictee, spelling (optioneel; ontbreekt in oudere back-ups). Nooit foto's. */
   homework?: Partial<Record<(typeof HW_BACKUP_STORES)[number], unknown[]>>;
+  /** 7.0: nagekeken schoolrapporten (store 'meta', sleutel schoolrapport:…). Nooit foto's. */
+  reports?: { key: string; value: unknown }[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -302,7 +304,8 @@ export async function exportBackup(): Promise<Backup> {
   const parent = p ? { id: p.id, failedAttempts: 0, rewards: p.rewards } : null;
   const homework: NonNullable<Backup['homework']> = {};
   for (const s of HW_BACKUP_STORES) homework[s] = await db.getAll(s);
-  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework };
+  const reports = (await db.getAll('meta', IDBKeyRange.bound('schoolrapport:', 'schoolrapport:\uffff'))) as { key: string; value: unknown }[];
+  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework, reports };
 }
 
 /**
@@ -359,7 +362,7 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
   if (!validateBackup(b)) throw new Error('Dit bestand is geen geldige back-up van Mijn Leeravontuur.');
   const db = await getDB();
   const stores = ['profiles', 'parent', ...CHILD_STORES, ...HW_BACKUP_STORES] as const;
-  const tx = db.transaction([...stores, 'scans' as const], 'readwrite');
+  const tx = db.transaction([...stores, 'scans' as const, 'meta' as const], 'readwrite');
   // Ouderinstellingen (pincode) eerst lezen: de parent-store wordt nooit gewist.
   const cur = await tx.objectStore('parent').get('parent');
   if (mode === 'vervangen') {
@@ -369,6 +372,12 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
   for (const p of b.profiles) await tx.objectStore('profiles').put(sanitizeProfile(migrateProfile(p)));
   for (const s of CHILD_STORES) for (const rec of b.data[s]) await tx.objectStore(s).put(rec as never);
   for (const s of HW_BACKUP_STORES) for (const rec of b.homework?.[s] ?? []) await tx.objectStore(s).put(rec as never);
+  // 7.0: schoolrapporten, enkel geldige sleutels van kinderen uit deze back-up.
+  const kids = new Set(b.profiles.map((p) => p.id));
+  for (const r of Array.isArray(b.reports) ? b.reports : []) {
+    const m = typeof r?.key === 'string' ? /^schoolrapport:([^:]+):[^:]{1,80}$/.exec(r.key) : null;
+    if (m && kids.has(m[1]) && r.value && typeof r.value === 'object') await tx.objectStore('meta').put({ key: r.key, value: r.value });
+  }
   // Pincode blijft altijd die van dit toestel; enkel de beloningenlijst wordt overgenomen.
   if (b.parent) {
     const rewards = mode === 'vervangen' || !cur ? b.parent.rewards : [...cur.rewards, ...b.parent.rewards.filter((r) => !cur.rewards.some((c) => c.id === r.id))];

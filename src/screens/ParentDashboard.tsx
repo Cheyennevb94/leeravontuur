@@ -81,7 +81,8 @@ function TransitionBanner({ child }: { child: ChildProfile }) {
 
 export function ParentDashboard() {
   const { go, profiles, child, parentUnlocked } = useApp();
-  const [tab, setTab] = useState<Tab>('overzicht');
+  // Gescande koppel-QR: meteen naar het koppelscherm.
+  const [tab, setTab] = useState<Tab>(() => { try { return sessionStorage.getItem('lv-koppelcode') ? 'ai & privacy' : 'overzicht'; } catch { return 'overzicht'; } });
   const [sel, setSel] = useState<string | null>(child?.id ?? profiles[0]?.id ?? null);
   useEffect(() => { if (!parentUnlocked) go({ name: 'parentGate', next: 'parent' }); }, [parentUnlocked]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!parentUnlocked) return null;

@@ -1,5 +1,6 @@
 // Ouderdelen voor 4.0: huiswerkoverzicht, woordenlijsten, toetsen, AI & privacy
 // en koppelen met de gsm. Gedeeld tussen de tablet (ouderdashboard) en de gsm.
+import { QrCode } from '../InstallCenter';
 import { PREP_TOPICS } from '../../homework/testPrep';
 import { DevicesPanel, inRecovery, ParentAuth, SetPassword, SyncPanel } from '../family/FamilyCenter';
 import { useEffect, useState } from 'react';
@@ -233,7 +234,9 @@ export function CloudLink({ phone }: { phone?: boolean }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
-  const [pairCode, setPairCode] = useState('');
+  // 7.0: koppelcode uit een gescande QR-code (?koppel=12345678) staat al klaar.
+  const [pairCode, setPairCode] = useState(() => { try { return sessionStorage.getItem('lv-koppelcode') ?? ''; } catch { return ''; } });
+  const fromQr = (() => { try { return !!sessionStorage.getItem('lv-koppelcode'); } catch { return false; } })();
   const [msg, setMsg] = useState('');
   const [fam, setFam] = useState<Awaited<ReturnType<typeof familySettings>>>(null);
   const refresh = async () => {
@@ -257,6 +260,7 @@ export function CloudLink({ phone }: { phone?: boolean }) {
       {!st.signedIn && !phone && (
         <>
           <p>Maak op je gsm een gezin aan (Leeravontuur openen → “Ouder op gsm”). Daar krijg je een koppelcode van 8 cijfers. Typ die cijfers hier.</p>
+          {fromQr && pairCode && <p className="rounded-xl bg-soft p-2 font-bold" role="status">De code van de QR-code is al ingevuld. Druk op “Koppel deze tablet”.</p>}
           <div className="flex flex-wrap gap-2"><input className={`${field} text-2xl tracking-widest`} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCorrect="off" spellCheck={false} value={pairCode} onChange={(e) => setPairCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="12345678" aria-label="Koppelcode (8 cijfers)" /><button className="btn" onClick={run(() => pairDevice(pairCode, 'Tablet'))}><Link2 aria-hidden /> Koppel deze tablet</button></div>
         </>
       )}
@@ -293,6 +297,12 @@ export function CloudLink({ phone }: { phone?: boolean }) {
           <button className="btn btn-soft justify-self-start" onClick={run(async () => setPairCode(await createPairingCode()))}>Koppelcode voor de tablet maken</button>
           {pairCode && <p className="text-4xl font-bold tracking-widest" aria-live="polite" data-testid="koppelcode">{pairCode.length === 8 ? `${pairCode.slice(0, 4)} ${pairCode.slice(4)}` : pairCode}</p>}
           {pairCode && <p className="text-sm">Geldig voor 10 minuten, één keer bruikbaar.</p>}
+          {pairCode.length === 8 && (
+            <div className="grid justify-items-start gap-1">
+              <QrCode text={`${location.origin}/?koppel=${pairCode}`} label="QR-code om de tablet te koppelen" />
+              <p className="text-sm">Of scan deze QR-code met de camera van de tablet. Daarna opent de ouder op de tablet Voor ouders (pincode): de code staat dan al ingevuld.</p>
+            </div>
+          )}
           {fam && <FamilyCloudSettings fam={fam} onSaved={refresh} />}
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-ghost" onClick={run(signOut)}>Afmelden</button>

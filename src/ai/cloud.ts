@@ -146,6 +146,7 @@ export async function pairDevice(code: string, label: string) {
   if (error && /al gekoppeld/.test(error.message)) throw new Error('Deze tablet is al gekoppeld.');
   if (error || !fid) throw new Error('Deze code klopt niet of is verlopen. Kijk de 8 cijfers na, of maak een nieuwe code op de gsm.');
   resetWatermarks(); // nieuw gezin: alles opnieuw versturen en ophalen
+  try { sessionStorage.removeItem('lv-koppelcode'); } catch { /* */ }
 }
 export async function signOut() {
   const sb = await supabase();

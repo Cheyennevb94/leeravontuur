@@ -7,7 +7,9 @@ describe('coach-server: invoer', () => {
   it('weigert ongeldige aanvragen', () => {
     expect(validateRequest(null).ok).toBe(false);
     expect(validateRequest({ ...base, mode: 'hack' }).ok).toBe(false);
-    expect(validateRequest({ ...base, grade: 5 }).ok).toBe(false);
+    expect(validateRequest({ ...base, grade: 5 }).ok).toBe(true);
+    expect(validateRequest({ ...base, grade: 7 }).ok).toBe(false);
+    expect(validateRequest({ ...base, grade: 0 }).ok).toBe(false);
     expect(validateRequest({ ...base, image: { mime: 'image/gif', data: 'AAAA' } }).ok).toBe(false);
     expect(validateRequest({ ...base, image: { mime: 'image/png', data: 'A'.repeat(3_000_000) } }).ok).toBe(false);
   });

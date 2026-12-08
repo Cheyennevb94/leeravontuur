@@ -32,7 +32,9 @@ const TESTS: { id: string; title: string; help: string }[] = [
   { id: 'offline', title: 'Werkt zonder internet', help: 'Open de app één keer met internet. Daarna werkt ze ook offline.' },
   { id: 'sync', title: 'Synchronisatie', help: 'Koppel de tablet en tik op "Nu synchroniseren" in AI & privacy.' },
   { id: 'installatie', title: 'App geïnstalleerd', help: 'Open de app in Chrome › menu (⋮) › "App installeren" of "Toevoegen aan startscherm".' },
-  { id: 'updates', title: 'Automatische updates', help: 'De app zoekt zelf naar updates. Er moet een service worker actief zijn.' }
+  { id: 'updates', title: 'Veilige updates', help: 'De app zoekt zelf naar updates en vraagt pas bij te werken als er geen les bezig is. Er moet een service worker actief zijn.' },
+  { id: 'kaart3d', title: '3D-avonturenkaart', help: 'Test of dit toestel het 3D-eiland kan tonen. Lukt het niet of wordt de tablet traag? Kies op de kaart "Gewone kaart": die werkt altijd.' },
+  { id: 'opslag', title: 'Gegevens blijvend bewaard', help: 'Vraagt de browser om de voortgang niet automatisch op te ruimen. Wis nooit de sitegegevens van de app.' }
 ];
 
 export function TestCenter() {
@@ -138,6 +140,17 @@ export function TestCenter() {
           break;
         }
         case 'installatie': set(id, matchMedia('(display-mode: standalone)').matches ? 'werkt' : 'te-testen', 'Open de app via het icoon op je startscherm en test opnieuw.'); break;
+        case 'kaart3d': {
+          const { supports3D } = await import('../../components/map3d/layout');
+          const mem = (navigator as { deviceMemory?: number }).deviceMemory;
+          set(id, supports3D() ? 'werkt' : 'werkt-niet', supports3D() ? `WebGL aanwezig${mem ? `, ${mem} GB geheugen` : ''}. Kijk zelf of het eiland vlot draait.` : 'Geen 3D op dit toestel: de gewone kaart wordt gebruikt.');
+          break;
+        }
+        case 'opslag': {
+          const ok = (await navigator.storage?.persist?.()) ?? false;
+          set(id, ok ? 'werkt' : 'te-testen', ok ? 'De browser bewaart de gegevens blijvend.' : 'De browser gaf (nog) geen blijvende opslag. Installeer de app op het startscherm en test opnieuw.');
+          break;
+        }
         case 'updates': { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); set(id, r ? 'werkt' : 'werkt-niet', r ? 'Gecontroleerd op updates' : 'Geen service worker'); break; }
       }
     } catch (e) {

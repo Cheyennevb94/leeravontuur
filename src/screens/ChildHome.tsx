@@ -124,6 +124,10 @@ export function ChildHome() {
         </div>
       </section>
 
+      {(() => { try { return !!sessionStorage.getItem('lv-koppelcode'); } catch { return false; } })() && (
+        <p className="card mt-4 font-bold" role="status">Koppelcode ontvangen van de ouder-gsm. Een ouder tikt onderaan op “Voor ouders” om deze tablet te koppelen.</p>
+      )}
+
       {/* Huiswerkhulp: zes grote knoppen */}
       <nav className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3" aria-label="Huiswerkhulp">
         {HW_TILES.map((t) => (

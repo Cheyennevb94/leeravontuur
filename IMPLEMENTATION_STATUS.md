@@ -31,16 +31,16 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D1 §28 Godsdiensten en levensbeschouwing | Geïmplementeerd: 7 erkende vakken + neutrale kaartjes (43); kinderen zien enkel nagekeken kaartjes; vak blijft lokaal (geen sync). Menselijke inhoudscontrole vereist | `content/religions/`, `screens/religions/` | unit, `v70.spec.ts` |
 | D2 §1 Ouderaccount met wachtwoord, verificatie, herstel | Geïmplementeerd (registreren, bevestigingsmail, aanmelden, wachtwoord vergeten/instellen; aanmeldlink blijft als alternatief). Live nog niet getest | `ai/cloud.ts`, `screens/family/FamilyCenter.tsx` | `password.test.ts` |
 | D2 §2 Volledige sync van voortgang | Automatisch getest (nagebootste cloud + lokale Postgres); live: wacht op SQL in Supabase | `sync/records.ts`, `sync/sync.ts`, migratie 7.0 | `records.test.ts`, `rls-test-70.sql` |
-| D2 §3 Apparaatkoppeling | 8-cijferige code met rate limiting (live 7/12); apparatenlijst met laatste synchronisatie, hernoemen, ontkoppelen: geïmplementeerd; QR: gepland | `FamilyCenter.tsx`, migratie 7.0 | `rls-test-70.sql` |
+| D2 §3 Apparaatkoppeling | 8-cijferige code met rate limiting (live 7/12) + QR-code op de ouder-gsm (code wordt ingevuld op de tablet, pincode blijft nodig); apparatenlijst, hernoemen, ontkoppelen | `FamilyCenter.tsx`, `ParentHw.tsx`, `main.tsx` | `rls-test-70.sql` |
 | D2 §4 Migratie lokale gegevens | Geïmplementeerd: back-up vooraf, nooit overschrijven, geen dubbels | `DATA_MIGRATION.md`, `repo.keepSafetyBackup` | `records.test.ts` |
 | D2 §5–6 Installatie en installatiecentrum | Automatisch getest: installatiecentrum (Android/iOS/Windows, eigen QR), iOS-meta, safe-area, veilige updates nooit tijdens een les. Fysiek te testen | `pwa/`, `screens/InstallCenter.tsx` | unit, `install.spec.ts` |
 | D2 §7 Offline leren | Gedeeltelijk (PWA-precache, lokale lessen) | `vite.config.ts` | – |
 | D2 §8 Ouderdashboard | Gedeeltelijk; schoolkalender en leerweek-keuze toegevoegd | `screens/ParentDashboard.tsx` | – |
 | D2 §9–10 Spelletjes, mascottes, beloningen | Bestaand (15 spelletjes, 20 levels, 59 badges); uitbreiding fase 10 | `games/`, `domain/gamification.ts` | `games.spec.ts` |
-| D2 §11 Werkboeken 1–6 | Geïmplementeerd: 16 werkboeken (rekenen + taal per leerjaar, plus WO 2de/3de); PDF's van nieuwe leerjaren nog te maken | `print/` | – |
-| D2 §12–13 AI-architectuur en kosten | Bestaand (4.1, budget server-side); budget €5 opnieuw te bevestigen door eigenaar | `supabase/functions/coach` | unit |
+| D2 §11 Werkboeken 1–6 | Geïmplementeerd: 16 PDF-werkboeken gemaakt (rekenen + taal per leerjaar, WO 2de/3de, Arabisch 2); steekproef bekeken | `print/`, `scripts/make-pdfs.mjs` | – |
+| D2 §12–13 AI-architectuur en kosten | Bestaand (4.1, budget server-side). Coach-functie in de code klaar voor leerjaar 1–6 (nog niet gedeployd: productie); budget €5 opnieuw te bevestigen door eigenaar | `supabase/functions/coach` | unit |
 | D2 §14 Beveiliging en privacy | Bestaand; volledige audit fase 11 | `SECURITY.md`, `PRIVACY.md` | – |
-| D2 §15 Back-up en herstel | Bestaand (lokale back-up); centrum fase 10 | – | – |
+| D2 §15 Back-up en herstel | Lokale back-up nu met schoolrapporten; veiligheidskopie vóór sync; herstel samenvoegen of vervangen (pincode nooit in back-up) | `db/repo.ts` | `repo.test.ts` |
 | D2 §16–17 Tests | Chromium: ja. Firefox/WebKit: niet geïnstalleerd (toestemming nodig) | `tests/e2e/` | – |
-| D2 §18 Fysiek testcentrum | Bestaand (4.1); 3D/sync/updates toe te voegen | `TestCenter.tsx` | – |
+| D2 §18 Fysiek testcentrum | Uitgebreid met 3D-kaart, blijvende opslag en veilige updates; resultaten blijven 'Nog te testen' tot echt getest | `TestCenter.tsx` | `v41.spec.ts` |
 | D2 §20 Preview en productie | Preview via branch `claude/project-thread-lewwe1`; productie enkel na toestemming | – | – |

@@ -13,7 +13,7 @@ export interface CoachTurn {
 
 export interface CoachRequest {
   mode: CoachMode;
-  grade: 2 | 3;
+  grade: 1 | 2 | 3 | 4 | 5 | 6;
   subject: 'rekenen' | 'nederlands' | 'wo' | 'arabisch' | 'onbekend';
   /** Gemaskeerde tekst van de oefening of leestekst (nooit namen). */
   exerciseText: string;

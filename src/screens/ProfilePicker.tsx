@@ -13,6 +13,9 @@ export function ProfilePicker() {
         <h1 className="mt-2 text-4xl font-bold">Mijn Leeravontuur</h1>
         <p className="mt-2 text-xl">{profiles.length ? 'Wie gaat er op avontuur?' : 'Welkom! Een ouder maakt eerst een profiel aan.'}</p>
       </div>
+      {(() => { try { return !!sessionStorage.getItem('lv-koppelcode'); } catch { return false; } })() && (
+        <p className="card mt-6 font-bold" role="status">Koppelcode ontvangen van de ouder-gsm. Tik op “Voor ouders” en geef de pincode in om deze tablet te koppelen.</p>
+      )}
       <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {profiles.map((p) => (
           <li key={p.id}>
