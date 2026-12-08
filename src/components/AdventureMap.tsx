@@ -6,7 +6,11 @@
 // - Afgewerkt = alle lessen van die week echt gedaan. Eerdere maanden worden
 //   nooit automatisch als afgewerkt getoond.
 // - Vakantieweken: oefenen mag, hoeft niet. Geen straf, geen verlies.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { initialMapMode, MAP_MODE_KEY, supports3D, type MapMode, type StoneInfo } from './map3d/layout';
+
+// Three.js laadt pas als de 3D-kaart echt getoond wordt.
+const Map3D = lazy(() => import('./map3d/Map3D'));
 import type { Week } from '../domain/types';
 import { Lumi } from './art/Lumi';
 import { calendarWeeks, MONTHS, SCHOOL_MONTH_ORDER, schoolToday, shortDate, type Period } from '../domain/schoolCalendar';
@@ -32,6 +36,16 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
   const nowMonth = cal[now - 1]?.month ?? st.month;
   const [month, setMonth] = useState<number>(nowMonth);
   const world = worldForMonth(month);
+  const [mode, setModeState] = useState<MapMode>(() => (simple ? '2d' : initialMapMode()));
+  const [can3D] = useState(() => !simple && supports3D());
+  const setMode = (m: MapMode) => { setModeState(m); try { localStorage.setItem(MAP_MODE_KEY, m); } catch { /* */ } };
+  const show3D = mode === '3d' && can3D && !simple;
+  const reducedMotion = typeof document !== 'undefined' && (document.documentElement.dataset.reducedMotion === 'true' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+  useEffect(() => {
+    const fail = () => setModeState('2d');
+    window.addEventListener('lv-3d-failed', fail);
+    return () => window.removeEventListener('lv-3d-failed', fail);
+  }, []);
   const chips = useRef<HTMLDivElement>(null);
   // Gekozen maand horizontaal in beeld brengen (zonder de pagina te verschuiven).
   useEffect(() => {
@@ -43,6 +57,13 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
   const lessonsInMonth = rows.reduce((s, c) => s + weeks[c.week - 1].lessons.length, 0);
   const doneInMonth = rows.reduce((s, c) => s + done(weeks[c.week - 1]), 0);
   const chestOpen = lessonsInMonth > 0 && doneInMonth >= lessonsInMonth;
+  const doneKey = rows.map((c) => done(weeks[c.week - 1])).join(',');
+  const stones3d = useMemo<StoneInfo[]>(() => rows.map((c) => {
+    const w = weeks[c.week - 1];
+    const n = done(w);
+    const complete = n >= w.lessons.length;
+    return { week: w.week, state: complete ? 'done' : w.week === now ? 'now' : n > 0 ? 'busy' : 'todo', isNow: w.week === now, holiday: !!c.holiday };
+  }), [month, now, doneKey, weeks]); // eslint-disable-line react-hooks/exhaustive-deps
   const ROW = 6.25; // rem, vaste rijhoogte zodat het pad exact klopt
   const xOf = (i: number) => (i % 2 === 0 ? 15 : 85);
   let path = '';
@@ -60,6 +81,12 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
         Schooljaar {st.year.label} · nu: {MONTHS[st.month]}
         {st.holiday ? ` · ${st.holiday.name}: oefenen mag, het hoeft niet` : ''}
       </p>
+      {can3D && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Soort kaart">
+          <button type="button" className="option !min-h-11" aria-pressed={show3D} onClick={() => setMode('3d')}>3D-eiland</button>
+          <button type="button" className="option !min-h-11" aria-pressed={!show3D} onClick={() => setMode('2d')}>Gewone kaart</button>
+        </div>
+      )}
       <div ref={chips} className="adv-months" role="group" aria-label="Kies een maand">
         {SCHOOL_MONTH_ORDER.map((m) => {
           const w = worldForMonth(m);
@@ -80,8 +107,14 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
           <span className="adv-decor" aria-hidden>{world.decor.slice(3).join(' ')}</span>
         </header>
 
-        <ol className={simple ? 'grid gap-2 p-3' : 'adv-trail'} style={simple ? undefined : { height: `${rows.length * ROW + 1}rem` }} aria-label={`Weken in ${MONTHS[month]}`}>
-          {!simple && rows.length > 0 && (
+        {show3D && rows.length > 0 && (
+          <Suspense fallback={<div className="adv-3d grid place-items-center">3D-eiland laden…</div>}>
+            <Map3D world={world} stones={stones3d} selected={selected} onSelect={onSelect} reducedMotion={reducedMotion} chestOpen={chestOpen} />
+          </Suspense>
+        )}
+        {show3D && <p className="px-3 pt-2 text-sm">Draai het eiland met je vinger. Tik op een steen of op een week hieronder.</p>}
+        <ol className={simple || show3D ? 'grid gap-2 p-3' : 'adv-trail'} style={simple || show3D ? undefined : { height: `${rows.length * ROW + 1}rem` }} aria-label={`Weken in ${MONTHS[month]}`}>
+          {!simple && !show3D && rows.length > 0 && (
             <svg className="adv-path" viewBox={`0 0 100 ${vbH}`} preserveAspectRatio="none" aria-hidden style={{ height: `${(vbH / 10) * ROW}rem` }}>
               <path d={path} fill="none" stroke="var(--w-path)" strokeWidth="22" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               <path d={path} fill="none" stroke="var(--w-accent)" strokeOpacity=".35" strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
@@ -96,7 +129,7 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
             const past = w.week < now && !complete;
             const label = `Week ${w.week}, ${shortDate(c.monday)} tot ${shortDate(c.sunday)}${c.holiday ? `, ${c.holiday.name}` : ''}: ${n} van ${w.lessons.length} lessen${w.week === now ? ', deze week' : ''}`;
             return (
-              <li key={w.week} className={simple ? 'adv-row-simple' : `adv-row ${left ? 'is-left' : 'is-right'}`} style={simple ? undefined : { top: `${i * ROW + 0.5}rem`, height: `${ROW}rem` }}>
+              <li key={w.week} className={simple || show3D ? 'adv-row-simple' : `adv-row ${left ? 'is-left' : 'is-right'}`} style={simple || show3D ? undefined : { top: `${i * ROW + 0.5}rem`, height: `${ROW}rem` }}>
                 <button className="stone adv-stone" data-state={state} data-kind={w.kind} data-holiday={!!c.holiday} aria-pressed={selected === w.week} aria-current={w.week === now ? 'step' : undefined} aria-label={label} onClick={() => onSelect(w.week)}>
                   <span aria-hidden>{complete ? '★' : c.holiday ? '☀' : w.kind === 'start-evaluatie' || w.kind === 'eind-evaluatie' ? '⚑' : w.week}</span>
                 </button>

@@ -2,6 +2,11 @@
 
 
 
+
+## 7.0.0-alpha.4 (8 december 2026, testversie)
+- 3D-avonturenkaart: elke maand een eigen eiland met een pad van weekstenen, Lumi bij de huidige week en een schatkist. Draaien met de vinger, tikken op een steen. De gewone kaart blijft beschikbaar.
+- Overgang naar een nieuw schooljaar: de ouder bevestigt, alles blijft bewaard, het vorige leerjaar blijft te herhalen.
+- Na een onafhankelijke controle: veiligere synchronisatie, een kind wissen in de cloud, updates nooit tijdens een les in een ander tabblad.
 ## 7.0.0-alpha.3 (8 december 2026, testversie)
 - Leerjaar 1 tot 6: elk een volledig jaarprogramma (rekenen, Nederlands, WO) en werkboeken. 2de en 3de leerjaar ongewijzigd.
 - Rapportscanner: rapport fotograferen of zelf invullen, verplicht nakijken, analyse en oefenvoorstel. Blijft op het toestel.

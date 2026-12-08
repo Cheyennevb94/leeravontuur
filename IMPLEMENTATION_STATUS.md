@@ -15,7 +15,7 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D1 §7 Uitleg huiswerkfoto onvoldoende | Automatisch getest: tips van klein naar groot, Volgende stap, uitleg stap voor stap, breuken, verdeel-tekeningen | `coach/`, `screens/hw/CoachScreen.tsx` | unit |
 | D1 §8 Mobile-first hele app | In ontwikkeling | kaart, toets en lezen klaar; rest van de schermen nog te controleren op 320 px | `v70.spec.ts` |
 | D1 §9 Kinderdashboard met categorieën | Gedeeltelijk (4.1-tegels; wereld van de maand toegevoegd) | `screens/ChildHome.tsx` | `v41.spec.ts` |
-| D1 §10 3D-avonturenkaart | Gepland (fase 5); 2D-kaart per maand is de terugval | – | – |
+| D1 §10 3D-avonturenkaart | Automatisch getest: 3D-eiland per maandwereld (Three.js 0.187, MIT, lokaal, pas geladen bij gebruik), tik op een steen, draaien, zuinig (geen schaduwen, max. pixelratio 1,5, enkel tekenen bij verandering); 2D-kaart als reserve en bij geen WebGL. Fysiek te testen op de Samsung-tablet | `components/map3d/` | `layout.test.ts`, `v70.spec.ts` |
 | D1 §11 Twaalf maandwerelden | Geïmplementeerd (kaart en kleuren); eigen landschappen/missies in 3D: gepland | `domain/worlds.ts` | `schoolCalendar.test.ts` |
 | D1 §12 Vlaamse schoolkalender, vakanties, studiedagen | Automatisch getest (2026–27, 2027–28 gecontroleerd) | `domain/schoolCalendar.ts`, `screens/SchoolCalendarSettings.tsx`, `SCHOOL_CALENDAR.md` | `schoolCalendar.test.ts` |
 | D1 §13 Schooljaarovergang | Automatisch getest: ouder bevestigt vanaf 15 juni, archief per schooljaar, niets gewist, vorig leerjaar te herhalen op de kaart | `domain/transition.ts`, `ParentDashboard.tsx`, `ChildHome.tsx` | unit, `v70.spec.ts` |

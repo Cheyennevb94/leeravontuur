@@ -292,3 +292,8 @@ h3 { font-family: 'Baloo 2', var(--font-sans); font-weight: 600; }
 .inst-qr { width: clamp(9rem, 40vw, 12rem); height: auto; flex: 0 0 auto; border-radius: .5rem; background: #fff; }
 .inst-url { font-family: ui-monospace, monospace; font-weight: 700; overflow-wrap: anywhere; }
 @media print { .inst-banner { display: none; } }
+
+/* 7.0 fase 5: 3D-eiland */
+.adv-3d { position: relative; width: 100%; height: clamp(16rem, 52vw, 26rem); border-radius: 1rem; overflow: hidden; background: var(--w-sky, #e3f0fb); }
+.adv-3d canvas { display: block; width: 100% !important; height: 100% !important; cursor: grab; }
+.adv-3d canvas:active { cursor: grabbing; }

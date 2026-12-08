@@ -174,3 +174,29 @@ test('nieuw schooljaar: ouder bevestigt de overgang, alles blijft bewaard en het
   await page.getByRole('button', { name: 'Herhaal 3de leerjaar' }).click();
   await expect(page.getByRole('button', { name: 'Herhaal 3de leerjaar' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('3D-eiland: laadt, toont de wereld van december en de weekknoppen blijven werken', async ({ page }) => {
+  await fixDate(page);
+  await page.addInitScript(() => localStorage.setItem('lv-kaart-modus', '3d'));
+  await page.goto('/');
+  await createProfile(page, 'Mila', 3, { firstTime: true, arabic: false, start: 'schooljaar' });
+  const map = page.getByTestId('kaart-3d');
+  await expect(map.locator('canvas')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('button', { name: '3D-eiland' })).toHaveAttribute('aria-pressed', 'true');
+  await map.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  await map.screenshot({ path: 'screenshots/7.0/kaart-3d-desktop.png' });
+  await expect(map).not.toHaveAttribute('data-failed', 'true');
+  expect(await map.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width * c.height)).toBeGreaterThan(10000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(500);
+  await map.scrollIntoViewIfNeeded();
+  await map.screenshot({ path: 'screenshots/7.0/kaart-3d-gsm.png' });
+  await assertNoHorizontalScroll(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: /^Week 16,/ }).click();
+  await expect(page.getByRole('button', { name: /^Week 16,/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Gewone kaart' }).click();
+  await expect(map).toHaveCount(0);
+  await assertNoHorizontalScroll(page);
+});
