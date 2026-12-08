@@ -52,6 +52,8 @@ export interface ChildProfile {
   stickerBoard?: Record<number, number>;
   gradeHistory: { grade: Grade; from: string }[];
   createdAt: string;
+  /** 7.0: laatste wijziging (synchronisatie: nieuwste wint). */
+  updatedAt?: string;
   schemaVersion: number;
 }
 
@@ -200,6 +202,8 @@ export interface ReviewItem {
   box: number; // Leitner-doos 0..4
   due: string; // ISO-datum
   lapses: number;
+  /** 7.0: laatste wijziging (voor synchronisatie). */
+  updatedAt?: string;
 }
 
 export interface ParentSettings {

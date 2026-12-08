@@ -47,7 +47,7 @@ const AppCtx = createContext<Ctx | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   // Terug van de aanmeldlink in de e-mail: meteen naar 'Ouder op gsm'.
-  const [route, setRoute] = useState<Route>(() => (typeof location !== 'undefined' && (/[?&]ouder=1/.test(location.search) || /access_token=|error_description=/.test(location.hash)) ? { name: 'gsmOuder' } : { name: 'pick' }) as Route);
+  const [route, setRoute] = useState<Route>(() => (typeof location !== 'undefined' && (/[?&](ouder|herstel)=1/.test(location.search) || /access_token=|error_description=/.test(location.hash)) ? { name: 'gsmOuder' } : { name: 'pick' }) as Route);
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
   const [childId, setChildId] = useState<string | null>(() => sessionStorage.getItem('childId'));
   const [balance, setBalance] = useState({ xp: 0, coins: 0 });
@@ -65,7 +65,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Tijdelijke foto's van huiswerk automatisch wissen na de bewaartermijn.
     import('../homework/hwRepo').then((m) => m.purgeExpiredScans()).catch(() => undefined);
     // Gekoppelde tablet: stil synchroniseren bij het opstarten (enkel als cloud ingesteld is).
-    if (import.meta.env.VITE_SUPABASE_URL) import('../sync/sync').then((m) => m.syncTablet()).catch(() => undefined);
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const sync = (force = false) => import('../sync/sync').then((m) => m.syncNow(force)).catch(() => undefined);
+      sync(true);
+      // 7.0: opnieuw synchroniseren zodra internet terug is en wanneer de app op de achtergrond gaat.
+      const onOnline = () => sync(true);
+      const onHide = () => { if (document.visibilityState === 'hidden') sync(); };
+      const onProfiles = () => reloadProfiles();
+      window.addEventListener('online', onOnline);
+      document.addEventListener('visibilitychange', onHide);
+      window.addEventListener('lv-profiles-changed', onProfiles);
+      return () => { window.removeEventListener('online', onOnline); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('lv-profiles-changed', onProfiles); };
+    }
   }, [reloadProfiles]);
 
   const child = profiles.find((p) => p.id === childId) ?? null;

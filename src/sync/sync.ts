@@ -8,6 +8,7 @@ import { getHw, listHw, putHw, deleteHw, getHwSettings, saveHwSettings } from '.
 import { childSummary } from '../homework/hwStats';
 import { splitExercises } from '../homework/analyze';
 import type { Homework, PlannedTest, WordList } from '../homework/types';
+import { fullSync } from './records';
 
 export interface LearningSummary { xp: number; coins: number; lessonsTotal: number; lessons7: number; minutes7: number; lessons30: number; minutes30: number; perSubject30: Record<string, number>; perSubjectTotal: Record<string, number>; firstTryPct30: number | null }
 export interface SyncReport { pushed: number; pulled: number; at: string }
@@ -34,6 +35,14 @@ export async function syncTablet(): Promise<SyncReport | null> {
   const profiles = await repo.listProfiles();
   if (profiles.length) {
     await sb.from('children').upsert(profiles.map((p) => ({ id: p.id, family_id: fid, display_name: p.name.slice(0, 20), grade: p.grade, updated_at: new Date().toISOString() })));
+  }
+  // 7.0: volledige synchronisatie van voortgang (enkel als de ouder dit aanzette op dit toestel).
+  if ((await getHwSettings()).fullSync) {
+    await repo.keepSafetyBackup(); // eenmalige lokale back-up vóór de eerste synchronisatie
+    const r = await fullSync(sb, fid, profiles.map((p) => p.id));
+    pushed += r.pushed;
+    pulled += r.pulled;
+    if (r.newChildren.length) window.dispatchEvent(new Event('lv-profiles-changed'));
   }
   // Ouderinstellingen uit de cloud gelden op de tablet (enkel een ouder kan ze wijzigen).
   const { data: fam } = await sb.from('families').select('ai_enabled, ai_consent_at, photos_to_ai, monthly_budget_eur, daily_ai_limit, ai_mode, online_speech').maybeSingle();
@@ -98,6 +107,31 @@ export async function syncTablet(): Promise<SyncReport | null> {
   const at = new Date().toISOString();
   localStorage.setItem('leeravontuur-last-sync', at);
   return { pushed, pulled, at };
+}
+
+// ---------- 7.0: synchronisatiestatus ----------
+export type SyncState = { kind: 'uit' } | { kind: 'bezig' } | { kind: 'ok'; at: string } | { kind: 'offline'; at?: string } | { kind: 'fout'; message: string; at?: string };
+let running: Promise<SyncReport | null> | null = null;
+let lastRun = 0;
+function publish(st: SyncState) {
+  localStorage.setItem('leeravontuur-sync-state', JSON.stringify(st));
+  window.dispatchEvent(new CustomEvent('lv-sync-state', { detail: st }));
+}
+export function readSyncState(): SyncState {
+  try { return JSON.parse(localStorage.getItem('leeravontuur-sync-state') ?? '') as SyncState; } catch { return { kind: 'uit' }; }
+}
+/** Synchroniseert veilig: nooit twee tegelijk, hoogstens om de 30 s (tenzij force). */
+export function syncNow(force = false): Promise<SyncReport | null> {
+  if (running) return running;
+  if (!force && Date.now() - lastRun < 30_000) return Promise.resolve(null);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) { publish({ kind: 'offline', at: localStorage.getItem('leeravontuur-last-sync') ?? undefined }); return Promise.resolve(null); }
+  lastRun = Date.now();
+  publish({ kind: 'bezig' });
+  running = syncTablet()
+    .then((r) => { publish(r ? { kind: 'ok', at: r.at } : { kind: 'uit' }); return r; })
+    .catch((e) => { publish({ kind: 'fout', message: (e as Error).message, at: localStorage.getItem('leeravontuur-last-sync') ?? undefined }); return null; })
+    .finally(() => { running = null; });
+  return running;
 }
 
 // ---------- Ouder op de gsm (rechtstreeks in de cloud) ----------

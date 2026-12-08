@@ -15,6 +15,7 @@ import { localDay } from '../domain/dates';
 import { WorldScene } from '../components/art/WorldScene';
 import { LumiSays } from '../components/art/Lumi';
 import { AdventureMap } from '../components/AdventureMap';
+import { SyncBadge } from './family/FamilyCenter';
 
 const SUBJECT_LABEL = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' } as const;
 const SUBJECT_ICON = { rekenen: '🔢', nederlands: '📖', wo: '🌍', arabisch: '🌙' } as const;
@@ -199,6 +200,7 @@ export function ChildHome() {
       <p className="mt-6 flex items-center gap-2 text-sm">
         <Sparkles aria-hidden size={16} /> Vandaag {minutesToday} van {child.dailyMinutesGoal} minuten geoefend. Stoppen mag altijd, je voortgang blijft bewaard.
       </p>
+      <SyncBadge />
     </Page>
   );
 }

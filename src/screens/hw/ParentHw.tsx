@@ -1,6 +1,7 @@
 // Ouderdelen voor 4.0: huiswerkoverzicht, woordenlijsten, toetsen, AI & privacy
 // en koppelen met de gsm. Gedeeld tussen de tablet (ouderdashboard) en de gsm.
 import { PREP_TOPICS } from '../../homework/testPrep';
+import { DevicesPanel, inRecovery, ParentAuth, SetPassword, SyncPanel } from '../family/FamilyCenter';
 import { useEffect, useState } from 'react';
 import { Camera, Cloud, Link2, ShieldCheck, Trash2 } from 'lucide-react';
 import type { ChildProfile } from '../../domain/types';
@@ -260,8 +261,8 @@ export function CloudLink({ phone }: { phone?: boolean }) {
         </>
       )}
       {!st.signedIn && phone && (
-        <>
-          <p>Meld je aan met je e-mailadres. Je krijgt een e-mail met een aanmeldlink. Er is geen wachtwoord nodig.</p>
+        <ParentAuth onDone={refresh} fallback={<>
+          <p className="text-sm">Je krijgt een e-mail met een aanmeldlink. Open die op dit toestel.</p>
           <input type="email" className={field} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jij@voorbeeld.be" aria-label="E-mailadres" autoComplete="email" />
           {!sent ? <button className="btn" onClick={run(async () => { await parentSendCode(email); setSent(true); })}>Stuur mij een aanmeldlink</button> : (
             <div className="grid gap-2">
@@ -271,8 +272,7 @@ export function CloudLink({ phone }: { phone?: boolean }) {
               </details>
             </div>
           )}
-          <p className="text-sm">Door je aan te melden geef je als ouder toestemming om de gegevens van je kind te verwerken zoals beschreven in de privacyuitleg. Je kan alles op elk moment wissen.</p>
-        </>
+        </>} />
       )}
       {st.signedIn && st.role === 'toestel' && (
         <>
@@ -281,11 +281,15 @@ export function CloudLink({ phone }: { phone?: boolean }) {
             <button className="btn" onClick={run(async () => { const r = await syncTablet(); setMsg(r ? `Gesynchroniseerd: ${r.pushed} verstuurd, ${r.pulled} ontvangen.` : 'Niet gekoppeld.'); })}>Nu synchroniseren</button>
             <button className="btn btn-ghost" onClick={run(async () => { await signOut(); const { getHwSettings, saveHwSettings } = await import('../../homework/hwRepo'); await saveHwSettings({ ...(await getHwSettings()), cloudManaged: false }); })}>Ontkoppelen</button>
           </div>
+          <SyncPanel role="toestel" />
         </>
       )}
       {st.signedIn && st.role === 'ouder' && (
         <>
           <p>Aangemeld als ouder.</p>
+          {inRecovery() ? <SetPassword title="Kies je nieuwe wachtwoord" onDone={refresh} /> : <details><summary className="cursor-pointer font-bold">Wachtwoord instellen of wijzigen</summary><div className="mt-2"><SetPassword /></div></details>}
+          <SyncPanel role="ouder" />
+          <DevicesPanel />
           <button className="btn btn-soft justify-self-start" onClick={run(async () => setPairCode(await createPairingCode()))}>Koppelcode voor de tablet maken</button>
           {pairCode && <p className="text-4xl font-bold tracking-widest" aria-live="polite" data-testid="koppelcode">{pairCode.length === 8 ? `${pairCode.slice(0, 4)} ${pairCode.slice(4)}` : pairCode}</p>}
           {pairCode && <p className="text-sm">Geldig voor 10 minuten, één keer bruikbaar.</p>}

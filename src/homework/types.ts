@@ -194,6 +194,8 @@ export interface HwSettings {
   conversationMode: boolean;
   /** AI-stand: zuinig, gebalanceerd (standaard) of extra ondersteuning. */
   aiMode: 'zuinig' | 'gebalanceerd' | 'extra';
+  /** 7.0: ouder zette volledige synchronisatie van voortgang tussen toestellen aan. */
+  fullSync?: boolean;
   /** true als de instellingen uit de cloud komen (gekoppelde tablet): beheer op de gsm. */
   cloudManaged?: boolean;
 }

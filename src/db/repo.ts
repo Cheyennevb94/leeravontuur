@@ -20,7 +20,7 @@ export async function getProfile(id: string): Promise<ChildProfile | undefined> 
 }
 export async function saveProfile(p: ChildProfile): Promise<void> {
   const prev = await getProfile(p.id);
-  const next = { ...p, schemaVersion: PROFILE_SCHEMA_VERSION };
+  const next = { ...p, schemaVersion: PROFILE_SCHEMA_VERSION, updatedAt: new Date().toISOString() };
   // Leerjaarwissel: geschiedenis bijhouden, resultaten blijven bewaard.
   if (prev && prev.grade !== p.grade) next.gradeHistory = [...prev.gradeHistory, { grade: p.grade, from: today() }];
   await (await getDB()).put('profiles', next);
@@ -36,7 +36,7 @@ export async function patchProfile(id: string, patch: (p: ChildProfile) => Parti
   const raw = await tx.store.get(id);
   if (!raw) { await tx.done; return undefined; }
   const cur = migrateProfile(raw);
-  const next = { ...cur, ...patch(cur), id: cur.id, grade: cur.grade, schemaVersion: PROFILE_SCHEMA_VERSION };
+  const next = { ...cur, ...patch(cur), id: cur.id, grade: cur.grade, schemaVersion: PROFILE_SCHEMA_VERSION, updatedAt: new Date().toISOString() };
   await tx.store.put(next);
   await tx.done;
   return next;
@@ -97,7 +97,7 @@ export async function recordAttempt(a: Attempt): Promise<void> {
   await tx.objectStore('attempts').put(a);
   const prev = await tx.objectStore('review').get(`${a.childId}:${a.questionId}`);
   const next = updateReview(prev, a, today());
-  if (next) await tx.objectStore('review').put(next);
+  if (next) await tx.objectStore('review').put({ ...next, updatedAt: a.at });
   await tx.done;
 }
 
@@ -301,6 +301,19 @@ export async function exportBackup(): Promise<Backup> {
   const homework: NonNullable<Backup['homework']> = {};
   for (const s of HW_BACKUP_STORES) homework[s] = await db.getAll(s);
   return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework };
+}
+
+/**
+ * 7.0: bewaart vóór de eerste synchronisatie een volledige lokale back-up in de
+ * app (meta-store). Wordt nooit overschreven: de eerste blijft bewaard.
+ */
+export async function keepSafetyBackup(key = 'backup-voor-sync'): Promise<boolean> {
+  const db = await getDB();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const meta = db as any;
+  if (await meta.get('meta', key)) return false;
+  await meta.put('meta', { key, at: new Date().toISOString(), backup: await exportBackup() });
+  return true;
 }
 
 const isStr = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length < 300;

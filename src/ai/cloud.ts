@@ -59,6 +59,72 @@ export async function parentVerifyCode(email: string, token: string) {
   const { error: e2 } = await sb.rpc('create_family');
   if (e2) throw new Error('Kon het gezin niet aanmaken.');
 }
+// ---------- 7.0: ouderaccount met wachtwoord ----------
+export const PASSWORD_MIN = 10;
+export function passwordProblem(pw: string): string | null {
+  if (pw.length < PASSWORD_MIN) return `Kies een wachtwoord van minstens ${PASSWORD_MIN} tekens.`;
+  if (!/[a-zA-Z]/.test(pw) || !/[0-9]/.test(pw)) return 'Gebruik letters én cijfers.';
+  return null;
+}
+const redirect = (q: string) => `${location.origin}/?${q}`;
+async function ensureFamily() {
+  const sb = await supabase();
+  const { data } = await sb.auth.getSession();
+  if (!data.session || data.session.user.is_anonymous) return;
+  const { data: m } = await sb.from('family_members').select('family_id').eq('user_id', data.session.user.id).maybeSingle();
+  if (!m) await sb.rpc('create_family');
+}
+/** Registreren: Supabase stuurt een bevestigingsmail. */
+export async function parentSignUp(email: string, password: string): Promise<'bevestig-mail' | 'aangemeld'> {
+  const p = passwordProblem(password);
+  if (p) throw new Error(p);
+  const sb = await supabase();
+  const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirect('ouder=1') } });
+  if (error) throw new Error(/registered|exists/i.test(error.message) ? 'Dit e-mailadres heeft al een account. Meld je aan of kies "Wachtwoord vergeten".' : 'Registreren lukte niet. Controleer het e-mailadres.');
+  if (data.session) { await ensureFamily(); return 'aangemeld'; }
+  return 'bevestig-mail';
+}
+export async function parentSignIn(email: string, password: string) {
+  const sb = await supabase();
+  const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(/confirm/i.test(error.message) ? 'Bevestig eerst je e-mailadres via de link in je mailbox.' : 'E-mailadres of wachtwoord klopt niet.');
+  await ensureFamily();
+}
+/** Wachtwoord vergeten: e-mail met een herstellink (komt terug op ?herstel=1). */
+export async function parentForgotPassword(email: string) {
+  const sb = await supabase();
+  const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirect('herstel=1') });
+  if (error) throw new Error('Kon de herstelmail niet sturen. Probeer het later opnieuw.');
+}
+/** Nieuw wachtwoord instellen (na herstellink, of als je aangemeld bent via de aanmeldlink). */
+export async function parentSetPassword(password: string) {
+  const p = passwordProblem(password);
+  if (p) throw new Error(p);
+  const sb = await supabase();
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw new Error('Het wachtwoord kon niet bewaard worden. Open de herstellink opnieuw.');
+}
+
+// ---------- 7.0: apparaten ----------
+export interface DeviceRow { user_id: string; role: 'ouder' | 'toestel'; device_label: string | null; created_at: string; last_sync_at: string | null; isMe: boolean }
+export async function listDevices(): Promise<DeviceRow[]> {
+  const sb = await supabase();
+  const { data: s } = await sb.auth.getSession();
+  const { data, error } = await sb.from('family_members').select('user_id, role, device_label, created_at, last_sync_at').order('created_at');
+  if (error) throw new Error('Kon de toestellen niet laden.');
+  return ((data ?? []) as Omit<DeviceRow, 'isMe'>[]).map((d) => ({ ...d, isMe: d.user_id === s.session?.user.id }));
+}
+export async function unlinkDevice(userId: string) {
+  const sb = await supabase();
+  const { error } = await sb.from('family_members').delete().eq('user_id', userId).eq('role', 'toestel');
+  if (error) throw new Error('Ontkoppelen lukte niet.');
+}
+export async function renameDevice(userId: string, label: string) {
+  const sb = await supabase();
+  const { error } = await sb.rpc('rename_device', { uid: userId, label: label.slice(0, 40) });
+  if (error) throw new Error('Naam wijzigen lukte niet.');
+}
+
 export async function createPairingCode(): Promise<string> {
   const sb = await supabase();
   const { data, error } = await sb.rpc('create_pairing_code');

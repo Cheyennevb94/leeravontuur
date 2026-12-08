@@ -29,10 +29,10 @@ Laatste update: 8 december 2026. Statussen volgens MASTER_SPEC deel 2 §22: Gepl
 | D1 §25 Frans | Gepland (fase 9) | – | – |
 | D1 §26–27 Arabisch, Baghdadi, Koran | Bestaand (4.1), uitbreiding fase 9; menselijke inhoudscontrole vereist | `content/arabic*` | unit |
 | D1 §28 Godsdiensten en levensbeschouwing | Gepland (fase 9); menselijke inhoudscontrole vereist | – | – |
-| D2 §1 Ouderaccount met wachtwoord, verificatie, herstel | Gepland (fase 2); nu magic link | `ai/`, `sync/` | – |
-| D2 §2 Volledige sync van voortgang | Gepland (fase 2); nu enkel woordenlijsten/toetsen/samenvatting | `sync/sync.ts` | – |
-| D2 §3 Apparaatkoppeling | Gedeeltelijk: 8-cijferige code, rate limiting (live gebruikt 7/12); QR, apparatenlijst: gepland | `supabase/` | RLS-test lokaal |
-| D2 §4 Migratie lokale gegevens | Gepland (fase 2) | – | – |
+| D2 §1 Ouderaccount met wachtwoord, verificatie, herstel | Geïmplementeerd (registreren, bevestigingsmail, aanmelden, wachtwoord vergeten/instellen; aanmeldlink blijft als alternatief). Live nog niet getest | `ai/cloud.ts`, `screens/family/FamilyCenter.tsx` | `password.test.ts` |
+| D2 §2 Volledige sync van voortgang | Automatisch getest (nagebootste cloud + lokale Postgres); live: wacht op SQL in Supabase | `sync/records.ts`, `sync/sync.ts`, migratie 7.0 | `records.test.ts`, `rls-test-70.sql` |
+| D2 §3 Apparaatkoppeling | 8-cijferige code met rate limiting (live 7/12); apparatenlijst met laatste synchronisatie, hernoemen, ontkoppelen: geïmplementeerd; QR: gepland | `FamilyCenter.tsx`, migratie 7.0 | `rls-test-70.sql` |
+| D2 §4 Migratie lokale gegevens | Geïmplementeerd: back-up vooraf, nooit overschrijven, geen dubbels | `DATA_MIGRATION.md`, `repo.keepSafetyBackup` | `records.test.ts` |
 | D2 §5–6 Installatie en installatiecentrum | Gedeeltelijk (PWA + installatiekaart 4.1) | `pwa/`, `TestCenter.tsx` | – |
 | D2 §7 Offline leren | Gedeeltelijk (PWA-precache, lokale lessen) | `vite.config.ts` | – |
 | D2 §8 Ouderdashboard | Gedeeltelijk; schoolkalender en leerweek-keuze toegevoegd | `screens/ParentDashboard.tsx` | – |
