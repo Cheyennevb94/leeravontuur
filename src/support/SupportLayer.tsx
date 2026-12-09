@@ -87,7 +87,7 @@ function Ruler({ lineFocus, canClose }: { lineFocus: boolean; canClose: boolean 
 }
 
 /** Routes waar het kind leest (geen ouderomgeving, profielkeuze, welkom of demo). */
-const CHILD_ROUTES = new Set(['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion']);
+const CHILD_ROUTES = new Set(['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion', 'atelier']);
 
 export function SupportLayer({ child, route }: { child: ChildProfile | null; route: string }) {
   const childRoute = !!child && CHILD_ROUTES.has(route);

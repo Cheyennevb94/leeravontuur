@@ -28,7 +28,7 @@ export function GamesHub() {
             <li key={g.id}>
               <button className="card flex w-full items-center gap-3 text-left" onClick={() => go({ name: 'game', game: g.id })}>
                 <span className="text-4xl" aria-hidden>{g.emoji}</span>
-                <span><span className="block text-xl font-bold">{g.title}</span><span className="block">{g.description}</span></span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere] hyphens-auto"><span className="block text-xl font-bold">{g.title}</span><span className="block">{g.description}</span></span>
               </button>
             </li>
           ))}
@@ -42,7 +42,7 @@ export function GamesHub() {
               <li key={g.id}>
                 <button className="card flex w-full items-center gap-3 text-left" style={w ? { borderLeft: `6px solid ${w.accent}` } : undefined} onClick={() => go({ name: 'game', game: g.id })}>
                   <span className="text-4xl" aria-hidden>{g.emoji}</span>
-                  <span><span className="block text-xl font-bold">{g.title}</span><span className="block">{g.description}</span>{w && <span className="block text-sm">{w.emoji} {w.name}</span>}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere] hyphens-auto"><span className="block text-xl font-bold">{g.title}</span><span className="block">{g.description}</span>{w && <span className="block text-sm">{w.emoji} {w.name}</span>}</span>
                 </button>
               </li>
             );

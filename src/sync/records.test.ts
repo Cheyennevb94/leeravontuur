@@ -156,6 +156,14 @@ describe('gevoelige velden', () => {
     expect(JSON.stringify(c.payload)).not.toContain('schoolCourse');
     expect((c.payload as unknown as { name: string }).name).toBe('Testkind');
   });
+  it('stuurt persoonlijke leerondersteuning nooit naar de cloud (profiel en pogingen)', async () => {
+    const { toCloudRecord } = await import('./records');
+    const p = toCloudRecord('profile', { id: 'k1', name: 'Testkind', support: { reading: { font: 'opendyslexic' } }, updatedAt: '2026-12-08T09:00:00Z' } as never, 'fam');
+    expect(JSON.stringify(p.payload)).not.toContain('support');
+    const a = toCloudRecord('attempts', { id: 'p1', childId: 'k1', correct: true, support: ['lettergrepen'], at: '2026-12-08T09:00:00Z' } as never, 'fam');
+    expect(JSON.stringify(a.payload)).not.toContain('lettergrepen');
+    expect((a.payload as unknown as { correct: boolean }).correct).toBe(true);
+  });
 });
 
 describe('na de code-review', () => {

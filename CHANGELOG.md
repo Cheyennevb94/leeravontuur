@@ -1,5 +1,17 @@
 # Changelog
 
+## 7.0.0-alpha.6 (9 december 2026: inclusief leren, welkomstpagina en demo)
+- Leesmodus voor het kind (ouder zet hem aan per kind): OpenDyslexic, Arial of Verdana, grotere letters, letter-, woord- en regelafstand, rustige achtergrond, leesliniaal, lettergrepen en klankgroepen, woorden aantikken, voorlezen met markering. Arabisch blijft in Noto Naskh.
+- Oudertab **Persoonlijke leerondersteuning** (met live voorbeeld) en tab **Leeranalyse** (spellingregels, woorden en klanken, gebruikte hulp, oefenblad en voortgangsrapport lokaal afdrukken).
+- **Lees- en spellingatelier**: 19 modules × 5 niveaus, gespreide herhaling (0-1-3-7-14 dagen), Lumi als geduldige coach (tip → andere uitleg → samen doen, pauzevoorstel).
+- Hulp bij rekenen: getallenlijn, blokjes, groepjes, breukcirkel, klok- en geldkaart; beweegpauze; les pauzeren en later verder.
+- 9 rustige spelletjes zonder klok of levens, elk in een maandwereld.
+- Aangepaste werkboeken (grotere letters, meer schrijfruimte, lettergrepen, eigen woorden, aparte antwoordbladen, zwart-wit).
+- Openbare welkomstpagina voor nieuwe toestellen en een demo met 10 onderdelen zonder account (niets bewaard, niets verstuurd). Bestaande gebruikers gaan rechtstreeks naar hun profielen.
+- Zichtbaar versienummer met "Wat is er nieuw?".
+- Updates gebeuren vanzelf zodra de app naar de achtergrond gaat, nooit tijdens een les; de knop "Bijwerken" blijft.
+- Privacy: persoonlijke leerondersteuning en gebruikte hulp blijven op het toestel (niet naar de cloud, niet naar de AI-coach).
+
 ## 7.0.0-alpha.5 (8 december 2026, testversie: verbeterfase na audit)
 - Gezin & apparaten: koppelen via QR of code, apparatenlijst, laatste synchronisatie, duidelijke foutmeldingen; huiswerk, beloningen en (optioneel) rapporten synchroniseren; verder waar je was op een ander toestel.
 - 3D-avatarstudio en kledingkast met kostuums, accessoires, seizoenskleding en huisdieren; extra's met verdiende munten.

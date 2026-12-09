@@ -54,7 +54,7 @@ export function ProfilePicker() {
         <button className="btn btn-ghost" onClick={() => go({ name: 'welcome' })}>
           <Info aria-hidden size={20} /> Over Mijn Leeravontuur
         </button>
-        <VersionLine />
+        <VersionLine notes />
       </div>
     </Page>
   );

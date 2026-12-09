@@ -43,3 +43,6 @@ Navigatie gebeurt via een eenvoudige route-state in `AppContext` (geen router no
 
 ## Verbeterfase na audit (8 december 2026)
 Volgorde: veiligheid en sync → avatar → 3D-werelden → UI → stem/coach/rapport → review → tests → docs. Zie `AUDIT_FASE_8DEC.md` en `VERSLAG_AUDIT_8DEC.md`. Volgende stap: fysieke test op Samsung-tablet en Android-gsm, daarna publicatie na goedkeuring.
+
+## Inclusieve fase (9 december 2026)
+Leesmodus en persoonlijke leerondersteuning (`src/support`), lees- en spellingatelier (`src/literacy`), rustige spelletjes (`src/games/inclusive`), leeranalyse (`src/domain/learningAnalysis.ts`), aangepaste werkboeken (`src/print/adapt.ts`), welkomstpagina en demo (`src/screens/welcome`, `src/demo`). Automatische updates zonder onderbreking (`src/pwa/update.ts`). Werkwijze vanaf 9/12: geteste, veilige verbeteringen gaan automatisch naar productie (zie DEPLOYMENT.md §5).

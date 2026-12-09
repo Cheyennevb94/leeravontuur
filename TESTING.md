@@ -1,5 +1,11 @@
 # Testen – Mijn Leeravontuur 4.1
 
+## Resultaat 9 december 2026, inclusieve fase 7.0.0-alpha.6 (cloud, Linux, Chrome)
+- Typecheck 0 fouten, build geslaagd.
+- Vitest: 791 tests geslaagd.
+- Playwright (volledige suite, desktop + layout op gsm/tablet-breedtes): 85 geslaagd, 1 overgeslagen (screenshots enkel met `LV_SHOTS`). Na de reviewfixes opnieuw: atelier, support, welcome-demo, install, layout, flows: 24 geslaagd.
+- Niet getest: echte toestellen (Samsung-tablet, iPhone), echte kinderstem, inhoudscontrole door leerkracht/logopedist.
+
 ## Resultaat 7 december 2026 (cloud, Linux, Chrome)
 - `tsc -b --noEmit`: geen fouten. Geen aparte ESLint ingesteld; strikte TypeScript is de lint-stap.
 - Vitest: 153 tests groen (nieuw: budget, intenties, persoonlijke herhaling/herinneringen, handschrift-statussen, auto-uitsnijden, modelkeuze en woordcontrole server-side).

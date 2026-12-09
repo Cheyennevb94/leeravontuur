@@ -161,7 +161,7 @@ export function InstallCenter() {
 
       <div className="card space-y-2" aria-live="polite">
         <h3 className="font-bold">Updates</h3>
-        <VersionLine />
+        <VersionLine notes />
         {upd.needRefresh ? (
           <>
             <p>Er is een nieuwe versie. Bijwerken wist geen gegevens.</p>

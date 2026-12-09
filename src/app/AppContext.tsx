@@ -73,6 +73,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setProfiles(ps);
       if (shouldShowWelcome(ps.length)) setRoute((r) => (r.name === 'pick' ? { name: 'welcome' } : r));
       setReady(true);
+    }).catch(() => {
+      // Database niet leesbaar: nooit als nieuw toestel behandelen (geen welkomstpagina),
+      // gewoon de profielkeuze tonen zodat back-up/herstel bereikbaar blijft.
+      setReady(true);
     });
     // Vraag persistente opslag aan zodat de browser de gegevens niet zomaar wist.
     navigator.storage?.persist?.().catch(() => undefined);
