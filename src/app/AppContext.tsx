@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { ChildProfile, Lesson } from '../domain/types';
 import * as repo from '../db/repo';
+import { shouldShowWelcome } from './welcome';
 import { applyTheme } from '../themes/themes';
 
 export type Route =
@@ -29,7 +30,10 @@ export type Route =
   | { name: 'toets' }
   | { name: 'gsmOuder' }
   | { name: 'french' }
-  | { name: 'religion' };
+  | { name: 'religion' }
+  // Inclusief 8/12: openbare welkomstpagina en demo zonder account.
+  | { name: 'welcome' }
+  | { name: 'demo' };
 
 interface Ctx {
   route: Route;
@@ -98,6 +102,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (ready && child && route.name === 'pick') setRoute({ name: 'home' });
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Nieuw toestel (geen profiel, niet gekoppeld): eerst de welkomstpagina, één keer bij het opstarten.
+  useEffect(() => {
+    if (ready && !child && route.name === 'pick' && shouldShowWelcome(profiles.length)) setRoute({ name: 'welcome' });
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectChild = (id: string | null) => {

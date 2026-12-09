@@ -1,4 +1,5 @@
 import { getDB, CHILD_STORES, DB_VERSION, HW_STORES, HW_BACKUP_STORES, type Unlock } from './db';
+import { defaultSupport, sanitizeSupport } from '../domain/support';
 import type { Attempt, ChildProfile, LedgerEntry, LessonResult, ParentSettings, ReviewItem, RewardItem, RewardRequest } from '../domain/types';
 import { earnedBadges, lessonAwards, levelForXp, totals, TROPHIES, STICKERS, type Stats } from '../domain/gamification';
 import { updateReview } from '../domain/adaptive';
@@ -51,6 +52,7 @@ export function newProfile(input: Pick<ChildProfile, 'name' | 'age' | 'grade' | 
     practiceMode: 'normaal',
     ...input,
     a11y: { largeText: false, highContrast: false, reducedMotion: false, simpleScreens: false, readAloud: true, darkMode: false },
+    support: defaultSupport(),
     dailyMinutesGoal: 15,
     programStart: today(),
     pausedWeeks: [],
@@ -471,6 +473,8 @@ export function sanitizeProfile(p: ChildProfile): ChildProfile {
   return {
     ...p,
     a11y,
+    // Deel 4: persoonlijke leerondersteuning, strikt gecontroleerd (onbekend → standaard).
+    support: sanitizeSupport(p.support),
     avatar: p.avatar && typeof p.avatar.emoji === 'string'
       ? {
           ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts', 'look']) as Partial<ChildProfile['avatar']>),

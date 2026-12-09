@@ -26,6 +26,9 @@ const TestPrep = lazy(() => import('./screens/hw/Practice').then((m) => ({ defau
 const FrenchHome = lazy(() => import('./screens/french/FrenchHome').then((m) => ({ default: m.FrenchHome })));
 const ReligionHome = lazy(() => import('./screens/religions/ReligionHome').then((m) => ({ default: m.ReligionHome })));
 const RemoteParent = lazy(() => import('./screens/hw/RemoteParent').then((m) => ({ default: m.RemoteParent })));
+// Inclusief 8/12: welkomstpagina en demo laden apart (hoofdbundel blijft even zwaar).
+const Welcome = lazy(() => import('./screens/welcome/Welcome').then((m) => ({ default: m.Welcome })));
+const DemoApp = lazy(() => import('./demo/DemoApp').then((m) => ({ default: m.DemoApp })));
 
 export default function App() {
   const { route, child, ready, go } = useApp();
@@ -60,6 +63,8 @@ export default function App() {
       case 'lezen': view = <ReadingCoach homeworkId={route.homeworkId} />; break;
       case 'toets': view = <TestPrep />; break;
       case 'gsmOuder': view = <RemoteParent />; break;
+      case 'welcome': view = <Welcome />; break;
+      case 'demo': view = <DemoApp />; break;
       case 'french': view = <FrenchHome grade={child!.grade} onBack={() => go({ name: 'home' })} />; break;
       case 'religion': view = <ReligionHome course={child!.schoolCourse ?? 'onbekend'} islamEnabled={child!.arabicEnabled} onBack={() => go({ name: 'home' })} />; break;
     }

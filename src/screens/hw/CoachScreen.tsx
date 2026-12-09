@@ -1,6 +1,7 @@
 // Huiswerkcoach: stap voor stap, hints, tekeningen, voorbeelden, vergelijkbare
 // oefeningen, vragen stellen (typen of praten) en nakijken zonder voorzeggen.
 import { BREAK_TEXT, detectIntent } from '../../coach/intents';
+import { numberWordMatches } from '../../support/numberWords';
 import { coachGrade } from '../../domain/grades';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, HelpCircle, Lightbulb, Plus, Send, Shuffle, Volume2 } from 'lucide-react';
@@ -92,7 +93,9 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
   function checkStep() {
     if (!plan) return;
     const step = plan.steps[stepIdx];
-    const n = Number(answer.replace(',', '.').trim());
+    let n = Number(answer.replace(',', '.').trim());
+    // Deel 4: getal in woorden met een spelfout ("drieentwintich") telt als het getal juist is.
+    if (Number.isNaN(n) && step.ask && Number.isInteger(step.ask.answer) && numberWordMatches(answer, step.ask.answer)) n = step.ask.answer;
     if (!answer.trim() || Number.isNaN(n)) return;
     pushKid(answer);
     setAnswer('');
@@ -254,6 +257,8 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if (plan) {
       const n = Number(t);
       if (!Number.isNaN(n)) { setAnswer(t); return; }
+      const ask = plan.steps[stepIdx]?.ask;
+      if (ask && numberWordMatches(t, ask.answer)) { setAnswer(t); return; }
     }
     if (aiOn) return ai(hw ? 'gesprek' : 'gesprek', t);
     pushCoach('Zonder internet kan ik vooral helpen met sommen. Typ een som, of vraag het aan mama, papa of de juf.');
