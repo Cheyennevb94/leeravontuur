@@ -35,3 +35,12 @@ In België beslist de ouder voor kinderen onder 13 jaar (art. 7 Wet van 30 juli 
 
 ## Ontwikkeling
 Voor tests worden enkel verzonnen voorbeeldkinderen gebruikt, nooit gegevens van echte kinderen.
+
+## Demo zonder account (welkomstpagina, december 2026)
+- De welkomstpagina en de demo ("Gratis uitproberen") vragen geen registratie en geen persoonsgegevens.
+- De demo gebruikt enkel verzonnen voorbeelden ("Voorbeeld met fictieve gegevens"): fictieve kinderen, een zelfgeschreven verhaal en een fictief ouderdashboard.
+- Alles leeft in het geheugen van de pagina. De demo schrijft en leest niets in IndexedDB of sessionStorage en bewaart niets in localStorage (enige uitzondering: zet je zelf het geluid van de 3D-kaart aan of uit, dan onthoudt het toestel die keuze, zonder gegevens over het kind). De demo ziet geen echte profielen, rapporten of oudergegevens. Sluit je de demo, dan is alles weg.
+- Geen verbinding met de cloud: de demo laadt de Supabase-code (`src/ai/cloud.ts`) niet en roept geen AI aan. De huiswerkcoach in de demo is een vooraf geschreven voorbeeld, duidelijk gemarkeerd als demo.
+- Geen uploads (geen camera, geen bestanden), geen tracking, geen advertenties.
+- Arabisch in de demo: enkel losse letters met Nederlandse uitleg, geen Koranttekst en geen computerstem als recitatie.
+- Bewijs: `tests/e2e/welcome-demo.spec.ts` vergelijkt alle IndexedDB-stores en web storage vóór en na alle tien demo's (identiek), controleert dat alle verzoeken naar de eigen oorsprong gaan en dat er geen supabase-js geladen wordt, en dat een bestaand profiel onaangeroerd blijft.

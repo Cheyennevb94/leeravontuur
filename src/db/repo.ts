@@ -421,6 +421,8 @@ export async function deleteChild(childId: string): Promise<void> {
   }
   // Fase 7: schoolrapporten van dit kind (store 'meta', sleutel schoolrapport:<kind>:…).
   await tx.objectStore('meta').delete(childReportRange(childId));
+  // Inclusief 8/12: voortgang van het lees- en spellingatelier (sleutel atelier:<kind>:…).
+  await tx.objectStore('meta').delete(IDBKeyRange.bound(`atelier:${childId}:`, `atelier:${childId}:\uffff`));
   // 7.0: de eenmalige veiligheidskopie (vóór sync) mag dit kind ook niet meer bevatten.
   const safety = (await tx.objectStore('meta').get('backup-voor-sync')) as { key: string; backup?: Record<string, unknown> } | undefined;
   if (safety?.backup) {

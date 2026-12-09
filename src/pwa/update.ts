@@ -20,7 +20,7 @@ export const LESSON_FLAG_KEY = 'lv-lesson-active';
 export const LESSON_FLAG_MAX_MS = 3 * 60 * 60 * 1000;
 
 /** Schermen (route-namen) waarin een kind bezig is: daar nooit een updatemelding. */
-export const BUSY_ROUTES = ['lesson', 'game', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'coach', 'scan', 'french', 'religion', 'arabic'] as const;
+export const BUSY_ROUTES = ['lesson', 'game', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'coach', 'scan', 'french', 'religion', 'arabic', 'atelier'] as const;
 export const isBusyRoute = (name: string) => (BUSY_ROUTES as readonly string[]).includes(name);
 
 declare global {

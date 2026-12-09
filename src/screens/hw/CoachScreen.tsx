@@ -2,6 +2,7 @@
 // oefeningen, vragen stellen (typen of praten) en nakijken zonder voorzeggen.
 import { BREAK_TEXT, detectIntent } from '../../coach/intents';
 import { numberWordMatches } from '../../support/numberWords';
+import { ReadableText } from '../../support/ReadableText';
 import { coachGrade } from '../../domain/grades';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, HelpCircle, Lightbulb, Plus, Send, Shuffle, Volume2 } from 'lucide-react';
@@ -317,7 +318,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
                 <li key={m.id} className={`flex items-end gap-2 ${m.from === 'kind' ? 'justify-end' : ''}`}>
                   {m.from === 'coach' && <Lumi mood="blij" size={44} />}
                   <div className={`max-w-[85%] rounded-3xl p-3 text-lg ${m.from === 'coach' ? 'bubble relative rounded-bl-md bg-surface' : 'rounded-br-md bg-primary text-primary-ink'}`}>
-                    <p>{m.text}</p>
+                    {m.from === 'coach' ? <ReadableText text={m.text} /> : <p>{m.text}</p>}
                     {m.steps && m.steps.length > 0 && <ol className="mt-2 list-decimal pl-6">{m.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>}
                     {m.visual && <div className="mt-2 overflow-x-auto"><CoachVisual v={m.visual} /></div>}
                     {m.from === 'coach' && <button className="mt-1 inline-flex items-center gap-1 text-sm underline" onClick={() => speaker.speak(m.text)}><Volume2 aria-hidden size={16} /> Lees voor</button>}

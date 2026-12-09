@@ -23,6 +23,7 @@ import { maskPII } from '../../ai/privacy';
 import { localDay, addDays } from '../../domain/dates';
 import { uid } from '../../domain/rng';
 import type { Homework, HwSubject, PlannedTest, SpellingItem, WordList } from '../../homework/types';
+import { SupportWord } from '../../support/ReadableText';
 
 // ---------------- Spellingtrainer ----------------
 export function SpellingTrainer() {
@@ -190,7 +191,7 @@ export function ReadingCoach({ homeworkId }: { homeworkId?: string }) {
               <li key={i} className="rounded-xl border-2 p-3">
                 <p className="text-xl leading-relaxed">
                   {s.split(/(\s+)/).map((tok, j) => /\p{L}/u.test(tok) ? (
-                    <button key={j} className={`rounded px-0.5 ${flagged.includes(wordsOf(tok)[0]) ? 'bg-amber-200 text-amber-950 underline decoration-dotted' : ''}`} onClick={() => explain(wordsOf(tok)[0] ?? tok)}>{tok}</button>
+                    <button key={j} className={`rounded px-0.5 ${flagged.includes(wordsOf(tok)[0]) ? 'bg-amber-200 text-amber-950 underline decoration-dotted' : ''}`} onClick={() => explain(wordsOf(tok)[0] ?? tok)}><SupportWord tok={tok} /></button>
                   ) : <span key={j}>{tok}</span>)}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">

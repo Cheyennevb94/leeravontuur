@@ -33,7 +33,9 @@ export type Route =
   | { name: 'religion' }
   // Inclusief 8/12: openbare welkomstpagina en demo zonder account.
   | { name: 'welcome' }
-  | { name: 'demo' };
+  | { name: 'demo' }
+  // Inclusief 8/12: lees- en spellingatelier.
+  | { name: 'atelier' };
 
 interface Ctx {
   route: Route;
@@ -65,7 +67,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    reloadProfiles().then(() => setReady(true));
+    // Inclusief 8/12: een nieuw toestel (geen profiel, niet gekoppeld) start op de
+    // welkomstpagina. Route en 'ready' in dezelfde render: geen flits van de profielkeuze.
+    repo.listProfiles().then((ps) => {
+      setProfiles(ps);
+      if (shouldShowWelcome(ps.length)) setRoute((r) => (r.name === 'pick' ? { name: 'welcome' } : r));
+      setReady(true);
+    });
     // Vraag persistente opslag aan zodat de browser de gegevens niet zomaar wist.
     navigator.storage?.persist?.().catch(() => undefined);
     // Tijdelijke foto's van huiswerk automatisch wissen na de bewaartermijn.
@@ -102,11 +110,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (ready && child && route.name === 'pick') setRoute({ name: 'home' });
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Nieuw toestel (geen profiel, niet gekoppeld): eerst de welkomstpagina, één keer bij het opstarten.
-  useEffect(() => {
-    if (ready && !child && route.name === 'pick' && shouldShowWelcome(profiles.length)) setRoute({ name: 'welcome' });
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectChild = (id: string | null) => {

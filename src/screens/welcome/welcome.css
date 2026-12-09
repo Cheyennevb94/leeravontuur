@@ -17,14 +17,17 @@
 .wl-island { position: relative; display: grid; place-items: center; min-height: 18rem; }
 .wl-island::before { content: ''; position: absolute; left: 6%; right: 6%; bottom: 1.2rem; height: 5.5rem; border-radius: 50%; background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, #74c365 55%, var(--c-surface)) 0%, color-mix(in srgb, #2f7d4a 40%, var(--c-surface)) 70%, transparent 71%); }
 .wl-island-row { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: .25rem; padding-bottom: 2.5rem; }
-.wl-island-row > * { flex: none; }
+.wl-hero > * { min-width: 0; }
+.wl-island-row { max-width: 100%; }
+.wl-island-row > * { flex: 0 1 auto; min-width: 0; max-width: 24%; height: auto; }
+.wl-island-row > .lumi { max-width: 32%; }
 .wl-bubble { position: absolute; top: .5rem; right: 8%; max-width: 14rem; background: var(--c-surface); border: 2px solid var(--wl-line); border-radius: 1.2rem 1.2rem 1.2rem .3rem; padding: .6rem .9rem; font-weight: 700; }
 
 /* Pad door de twaalf maandwerelden. */
 .wl-path { position: relative; overflow-x: auto; padding: .5rem 0 1rem; scrollbar-width: thin; }
 .wl-path ol { display: flex; gap: .4rem; list-style: none; margin: 0; padding: 0 .25rem; min-width: max-content; position: relative; }
 .wl-path ol::before { content: ''; position: absolute; left: 2rem; right: 2rem; top: 2.1rem; border-top: 4px dotted color-mix(in srgb, var(--c-ink) 22%, transparent); }
-.wl-world { position: relative; width: 6.4rem; text-align: center; font-size: .85rem; font-weight: 700; line-height: 1.25; }
+.wl-world { position: relative; width: 7.6rem; hyphens: auto; overflow-wrap: anywhere; text-align: center; font-size: .85rem; font-weight: 700; line-height: 1.25; }
 .wl-world span[aria-hidden] { display: grid; place-items: center; width: 4.2rem; height: 4.2rem; margin: 0 auto .4rem; border-radius: 50%; font-size: 2rem; border: 3px solid var(--c-surface); box-shadow: 0 3px 0 color-mix(in srgb, var(--c-ink) 14%, transparent); }
 
 .wl-section { padding: 2.5rem 0; border-top: 1px solid var(--wl-line); }
@@ -80,3 +83,6 @@
   html:not([data-reduced-motion='true']) .demo-pop { animation: demo-pop .35s ease-out; }
 }
 @keyframes demo-pop { from { transform: scale(.9); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+
+.wl-apples { display: flex; flex-wrap: wrap; gap: .25rem .6rem; font-size: 1.35rem; }
+.wl-apples span { white-space: nowrap; }

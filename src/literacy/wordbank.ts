@@ -19,7 +19,7 @@ export const SHORT_WORDS: BankWord[] = [
   W('pot', '🍯', 'In de pot zit honing.'), W('bus', '🚌', 'We nemen de bus.'), W('pen', '🖊️', 'Ik schrijf met een pen.'),
   W('zon', '☀️', 'De zon schijnt.'), W('bed', '🛏️', 'Mijn bed is zacht.'), W('mes', '🔪', 'Snij voorzichtig met het mes.'),
   W('pop', '🪆', 'De pop heeft een rok.'), W('mug', '🦟', 'Er zoemt een mug.'), W('tak', '🌿', 'De vogel zit op een tak.'),
-  W('kam', '🪮', 'Ik kam mijn haar met een kam.'), W('pan', '🍳', 'Papa bakt een ei in de pan.'), W('ster', '⭐', 'Ik zie een ster.'),
+  W('kam', '🪮', 'Mijn kam ligt in de badkamer.'), W('pan', '🍳', 'Papa bakt een ei in de pan.'), W('ster', '⭐', 'Ik zie een ster.'),
   W('bos', '🌳', 'We wandelen in het bos.'), W('hut', '🛖', 'We bouwen een hut.'), W('kar', '🛒', 'De kar is vol.')
 ];
 
@@ -53,7 +53,7 @@ export const S_PLURAL_WORDS: BankWord[] = [
 export const EI_IJ: BankWord[] = [
   W('ijs', '🍦', 'In de zomer eet ik graag ijs.'), W('ei', '🥚', 'Ik eet een ei.'), W('trein', '🚆', 'De trein rijdt snel.'),
   W('pijl', '➡️', 'Volg de pijl.'), W('geit', '🐐', 'De geit eet gras.'), W('rijst', '🍚', 'We eten rijst.'),
-  W('klein', '🐜', 'Een mier is klein.'), W('fiets', '🚲', 'Ik rijd met de fiets.'), W('wijn', '🍇', 'Druiven groeien aan de wijnstok.'),
+  W('klein', '🐜', 'Een mier is klein.'), W('vijf', '🖐️', 'Ik heb vijf vingers aan mijn hand.'), W('tijger', '🐯', 'De tijger heeft strepen.'),
   W('plein', '🛝', 'Op het plein spelen kinderen.'), W('ijzer', '🧲', 'Een magneet trekt ijzer aan.'), W('reis', '🧳', 'We gaan op reis.'),
   W('zeilboot', '⛵', 'De zeilboot vaart op het meer.'), W('spijker', '🔨', 'Papa slaat een spijker in de muur.'), W('eiland', '🏝️', 'Het eiland ligt in de zee.'),
   W('schrijven', '✍️', 'Ik leer schrijven.'), W('weide', '🐄', 'De koeien staan in de weide.'), W('rijden', '🚗', 'We rijden naar oma.')
@@ -65,8 +65,8 @@ export const AU_OU: BankWord[] = [
   W('hout', '🪵', 'De tafel is van hout.'), W('pauw', '🦚', 'De pauw heeft mooie veren.'), W('blauw', '🔵', 'De lucht is blauw.'),
   W('touw', '🪢', 'We springen over het touw.'), W('auto', '🚗', 'De auto staat in de garage.'), W('zout', '🧂', 'Doe een beetje zout in de soep.'),
   W('vrouw', '👩', 'De vrouw draagt een hoed.'), W('kauwgom', '🫧', 'Kauwgom hoort in de vuilbak.'), W('oud', '👴', 'Mijn opa is oud.'),
-  W('flauw', '😴', 'Die grap is flauw.'), W('mouw', '👕', 'Mijn mouw is nat.'), W('paus', '⛪', 'De paus woont in Rome.'),
-  W('fout', '❌', 'Een fout maken mag.')
+  W('flauw', '😴', 'Die grap is flauw.'), W('mouw', '👕', 'Mijn mouw is nat.'), W('kous', '🧦', 'Ik trek een kous aan.'),
+  W('klauw', '🐾', 'De kat heeft een scherpe klauw.')
 ];
 
 /** eu / ui / oe. */
@@ -74,7 +74,7 @@ export const EU_UI_OE: BankWord[] = [
   W('deur', '🚪', 'Doe de deur dicht.'), W('huis', '🏠', 'Ons huis is warm.'), W('boek', '📕', 'Ik lees een boek.'),
   W('neus', '👃', 'Mijn neus is koud.'), W('muis', '🐭', 'De muis eet kaas.'), W('koe', '🐄', 'De koe geeft melk.'),
   W('reus', '🧌', 'De reus is heel groot.'), W('duim', '👍', 'Steek je duim op.'), W('schoen', '👟', 'Mijn schoen is nat.'),
-  W('kleur', '🎨', 'Rood is mijn lievelingskleur.'), W('fluit', '🪈', 'Ik speel op een fluit.'), W('bloem', '🌼', 'De bloem is geel.'),
+  W('kleur', '🎨', 'Welke kleur heeft jouw fiets?'), W('fluit', '🪈', 'Ik speel op een fluit.'), W('bloem', '🌼', 'De bloem is geel.'),
   W('keuken', '🍳', 'Mama kookt in de keuken.'), W('ui', '🧅', 'Een ui maakt mijn ogen nat.'), W('hoed', '🎩', 'De goochelaar draagt een hoed.'),
   W('sleutel', '🔑', 'De sleutel past in het slot.'), W('buik', '🫃', 'Mijn buik is vol.'), W('stoel', '🪑', 'Ga op de stoel zitten.')
 ];
@@ -125,7 +125,7 @@ export const SENTENCES: { level: 1 | 2 | 3 | 4 | 5; s: string }[] = [
   { level: 2, s: 'De hond speelt met de bal.' }, { level: 2, s: 'Ik eet een appel.' }, { level: 2, s: 'Oma drinkt een tas thee.' }, { level: 2, s: 'De vogel zit op een tak.' },
   { level: 3, s: 'Na school speel ik in de tuin.' }, { level: 3, s: 'Mijn zus fietst naar de bakker.' }, { level: 3, s: 'De juf leest een mooi verhaal voor.' }, { level: 3, s: 'In de winter valt er sneeuw.' },
   { level: 4, s: 'Waar heb jij je nieuwe jas gekocht?' }, { level: 4, s: 'Wij bouwen een hut van takken in het bos.' }, { level: 4, s: 'De meester vraagt wie er wil helpen.' }, { level: 4, s: 'Morgen gaan we met de trein naar zee.' },
-  { level: 5, s: 'Omdat het regent, nemen we een paraplu mee.' }, { level: 5, s: 'De kikker springt in de vijver en zwemt weg.' }, { level: 5, s: 'Als ik groot ben, wil ik dieren verzorgen.' }, { level: 5, s: 'Na het eten poetsen we onze tanden.' }
+  { level: 5, s: 'Omdat het regent, nemen we een paraplu mee.' }, { level: 5, s: 'Als het regent, springt de kikker in de plas.' }, { level: 5, s: 'Als ik groot ben, wil ik dieren verzorgen.' }, { level: 5, s: 'Na het eten poetsen we onze tanden.' }
 ];
 
 /** Woordenschat: betekenis, synoniem of tegenstelling. Twee afleiders die zeker fout zijn. */

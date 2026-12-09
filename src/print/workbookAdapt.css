@@ -1,0 +1,43 @@
+/* Aangepaste werkboeken (deel 4, punt 8). Enkel actief met .wb-adapt; het gewone werkboek blijft ongewijzigd. */
+@import '@fontsource/opendyslexic/400.css';
+@import '@fontsource/opendyslexic/700.css';
+
+.wb-adapt { font-family: var(--wb-font, inherit); text-align: left; }
+.wb-adapt .wb-h2, .wb-adapt .wb-title, .wb-adapt .wb-brand, .wb-adapt .wb-card-title { font-family: var(--wb-font, 'Baloo 2', sans-serif); }
+.wb-adapt .wb-head-art { margin-left: auto; flex-shrink: 0; }
+
+/* Grote letters */
+.wb-adapt[data-large='true'] { font-size: 16pt; }
+.wb-adapt[data-large='true'] .wb-prompt { font-size: 16pt; }
+.wb-adapt[data-large='true'] .wb-read { font-size: 16pt; }
+.wb-adapt[data-large='true'] .wb-guide { font-size: 14pt; }
+.wb-adapt[data-large='true'] .wb-num { width: 9mm; height: 9mm; font-size: 12pt; }
+
+/* Meer regelafstand, letter- en woordafstand, ruime schrijflijnen */
+.wb-adapt[data-spacious='true'] { line-height: 1.75; letter-spacing: .03em; word-spacing: .14em; }
+.wb-adapt[data-spacious='true'] .wb-qs { gap: 9mm; }
+.wb-adapt[data-spacious='true'] .wb-line { height: 15mm; border-bottom: 2px solid #555; max-width: 120mm; }
+.wb-adapt[data-spacious='true'] .wb-options { gap: 4mm 12mm; }
+.wb-adapt[data-spacious='true'] .wb-read { line-height: 2; }
+
+/* Zwart-wit: geen kleurvlakken, duidelijke lijnen */
+.wb-adapt[data-bw='true'] { color: #000; }
+.wb-adapt[data-bw='true'] .wb-cover { background: #fff; }
+.wb-adapt[data-bw='true'] .wb-cover-scene, .wb-adapt[data-bw='true'] svg { filter: grayscale(1); }
+.wb-adapt[data-bw='true'] .wb-badge { background: #fff; color: #000; border: 2.5px solid #000; }
+.wb-adapt[data-bw='true'] .wb-guide { background: #fff; border: 2px solid #000; }
+.wb-adapt[data-bw='true'] .wb-name { border: 1.5px solid #000; }
+
+/* Persoonlijke woorden */
+.wb-pw { display: grid; gap: 3mm; margin-top: 4mm; }
+.wb-pw-row { display: grid; grid-template-columns: 52mm 24mm 1fr 1fr; align-items: end; gap: 4mm; break-inside: avoid; }
+.wb-pw-word { font-weight: 700; font-size: 1.15em; }
+.wb-pw-read { display: flex; gap: 1.5mm; padding-bottom: 2mm; }
+.wb-pw-row .wb-line { max-width: none; }
+.wb-line-long { max-width: none !important; }
+.wb-pw-sentences { display: grid; gap: 3mm; margin-top: 3mm; }
+.wb-pw-sentences .wb-answer { margin-left: 0; }
+.wb-pw-clap { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 8mm; margin-top: 3mm; font-size: 1.1em; }
+
+/* Aparte antwoordbladen */
+.wb-answer-sheet ol { list-style: decimal; padding-left: 8mm; font-size: 14pt; line-height: 1.8; margin-top: 3mm; }

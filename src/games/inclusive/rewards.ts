@@ -13,7 +13,7 @@ export const GAME_COINS = 3;
 export interface GameReward { xp: number; coins: number; capped: boolean }
 
 /** Welke ledger-boekingen horen bij deze sessie? (pure functie) */
-export function plannedGameEntries(ledger: Pick<LedgerEntry, 'id' | 'at'>[], childId: string, game: string, sessionId: string, day: string, at: string, dayOf: (iso: string) => string = localDay): LedgerEntry[] {
+export function plannedGameEntries(ledger: Pick<LedgerEntry, 'id' | 'at'>[], childId: string, game: string, sessionId: string, day: string, at: string, dayOf: (iso: string) => string = (iso) => localDay(new Date(iso))): LedgerEntry[] {
   const xpId = `game:${childId}:${game}:${sessionId}`;
   if (ledger.some((e) => e.id === xpId)) return []; // deze sessie is al beloond
   const today = ledger.filter((e) => e.id.startsWith(`game:${childId}:${game}:`) && dayOf(e.at) === day).length;
@@ -26,7 +26,7 @@ export function plannedGameEntries(ledger: Pick<LedgerEntry, 'id' | 'at'>[], chi
 export async function rewardInclusiveGame(childId: string, game: string, sessionId: string): Promise<GameReward> {
   const ledger = await repo.byChild('ledger', childId);
   const at = new Date().toISOString();
-  const planned = plannedGameEntries(ledger, childId, game, sessionId, localDay(), at, (iso) => localDay(new Date(iso)));
+  const planned = plannedGameEntries(ledger, childId, game, sessionId, localDay(), at);
   const added = planned.length ? await repo.addLedger(planned) : [];
   if (added.length) await repo.refreshUnlocks(childId);
   const xp = added.filter((e) => e.kind === 'xp').reduce((s, e) => s + e.amount, 0);

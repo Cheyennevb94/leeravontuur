@@ -27,6 +27,8 @@ export function setActiveSupport(childId: string | null, raw: unknown) {
   const settings = childId ? sanitizeSupport(raw) : defaultSupport();
   const calm = childId ? (state.childId === childId ? state.calmReading : readCalm()) : false;
   if (state.childId === childId && JSON.stringify(state.settings) === JSON.stringify(settings) && state.calmReading === calm) return;
+  // Ander kind (of geen kind): hulp van de vorige vraag telt niet mee.
+  if (state.childId !== childId) used = new Set();
   state = { ...state, childId, settings, calmReading: calm, rulerHidden: state.childId === childId ? state.rulerHidden : false };
   emit();
 }

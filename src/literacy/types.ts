@@ -34,9 +34,9 @@ interface TaskBase {
 }
 
 export type AtelierTask =
-  | (TaskBase & { kind: 'choice'; options: string[]; answer: string; /** Woord met gat of een zin, groot getoond. */ display?: string; /** Spiegelletters: toon steunbeeld. */ mirrorHelp?: boolean })
-  | (TaskBase & { kind: 'build'; tiles: string[]; answer: string[]; joiner: '' | ' ' | '-' })
-  | (TaskBase & { kind: 'type'; answer: string; sentence: string })
+  | (TaskBase & { kind: 'choice'; options: string[]; answer: string; /** Woord met gat of een zin, groot getoond. */ display?: string; /** Spiegelletters: toon steunbeeld. */ mirrorHelp?: boolean; /** Leestekst boven de vraag (begrijpend lezen). */ passage?: { title: string; lines: string[] } })
+  | (TaskBase & { kind: 'build'; /** Kaartjes in getoonde volgorde (kan één extra kaartje bevatten). */ tiles: string[]; answer: string[]; joiner: '' | ' ' | '-' })
+  | (TaskBase & { kind: 'type'; answer: string; /** Zin met ___ op de plaats van het woord. */ sentence: string })
   | (TaskBase & { kind: 'read'; title: string; lines: string[]; rounds: 1 | 3 });
 
 export interface ExplainCard {

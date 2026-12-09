@@ -15,6 +15,10 @@ import { ENCOURAGEMENTS, PRAISE, fewerOptions, similarQuestion, smallSteps } fro
 import { MOVEMENT_BREAKS } from '../content/dutchData';
 import { Lumi, LumiSays } from '../components/art/Lumi';
 import { Celebration } from '../components/Celebration';
+import { sanitizeSupport } from '../domain/support';
+import { resetSupportUses, supportUsesNow, noteSupport } from '../support/store';
+import { MathAids } from '../support/MathAids';
+import { clearPause, loadPause, savePause } from '../support/lessonPause';
 
 type Tired = 'fris' | 'beetje-moe' | 'moe';
 type Help = 'tip' | 'stappen' | 'minder' | 'voorbeeld';
@@ -27,9 +31,15 @@ const MODES: { id: PracticeMode; label: string; emoji: string; uitleg: string }[
 
 export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const { child, go, refreshBalance } = useApp();
-  const sessionId = useMemo(() => uid(), []);
+  // Deel 4: persoonlijke leerondersteuning (alles standaard uit).
+  const sup = useMemo(() => sanitizeSupport(child?.support), [child?.support]);
+  // Gepauzeerde les ("pauze en later verder"): enkel de plaats in de les, lokaal.
+  const [paused, setPaused] = useState(() => (child ? loadPause(child.id, lesson.id) : null));
+  const [sessionId, setSessionId] = useState(() => uid());
   const [tired, setTired] = useState<Tired | null>(null);
-  const [mode, setMode] = useState<PracticeMode>(child?.practiceMode ?? 'normaal');
+  const [mode, setMode] = useState<PracticeMode>(sup.focus.shortExercises ? 'rustig' : child?.practiceMode ?? 'normaal');
+  const [moveBreak, setMoveBreak] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [started, setStarted] = useState(false);
   const [i, setI] = useState(0);
   const [value, setValue] = useState<Answer>(null);
@@ -81,6 +91,8 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     setRevealed(false);
     setPractice(null);
     setPracticeFeedback(null);
+    setHelpOpen(false);
+    resetSupportUses();
   }, [i, q?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shownQ: Question = useMemo(() => {
@@ -109,7 +121,9 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
       id: `${child!.id}:${lesson.id}:${q.id}:${sessionId}`, childId: child!.id,
       lessonId: isReview ? lessonIdOfQuestion(q.id) : lesson.id,
       questionId: q.id, subject: q.subject, goal: q.goal, correct, firstTry,
-      hintsUsed: help.length, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString()
+      hintsUsed: help.length, tries: nextTries, ms: Date.now() - qStarted.current, at: new Date().toISOString(),
+      // Deel 4: gebruikte ondersteuning, enkel ter info (telt niet mee voor XP, munten of juist/fout).
+      ...(() => { const u = supportUsesNow(); return u.length ? { support: u } : {}; })()
     });
   }
 
@@ -148,6 +162,8 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
 
   async function next() {
     if (i + 1 < questions.length) {
+      // Deel 4: korte beweegpauze na elke 3 vragen (als de ouder dat aanzette). Overslaan mag.
+      if (sup.focus.movementBreaks && (i + 1) % 3 === 0) setMoveBreak(true);
       setI(i + 1);
       return;
     }
@@ -169,6 +185,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
       return;
     }
     setSaveError(false);
+    clearPause(child!.id, lesson.id);
     await refreshBalance();
     setDone({ awarded: res.awarded, unlocks: res.newUnlocks });
   }
@@ -181,6 +198,19 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
         <Page>
           <div className="mx-auto grid max-w-2xl gap-4">
             <LumiSays mood="zwaait">{lesson.intro}</LumiSays>
+            {paused && (
+              <section className="card grid gap-3" aria-labelledby="pauze-h" data-testid="les-hervatten">
+                <h2 id="pauze-h" className="display text-2xl">Welkom terug!</h2>
+                <p className="text-lg">Je nam een pauze bij vraag {paused.i + 1}. Wil je daar verder doen?</p>
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn" onClick={() => {
+                    setSessionId(paused.sessionId); setI(paused.i); setMode(paused.mode); setTired(paused.tired ?? 'fris');
+                    setStats(paused.stats); setBonusRight(paused.bonusRight); startedAt.current = Date.now(); setStarted(true);
+                  }}>Verder waar ik was</button>
+                  <button className="btn btn-soft" onClick={() => { clearPause(child.id, lesson.id); setPaused(null); }}>Opnieuw beginnen</button>
+                </div>
+              </section>
+            )}
             {lesson.questions.some((x) => x.needsReview) && (
               <p className="rounded-xl bg-soft p-3 text-sm">Deze les wordt nog nagekeken door een leerkracht. Twijfel je? Vraag het aan je juf, meester of ouder.</p>
             )}
@@ -257,7 +287,34 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     );
   }
 
-  const steps = help.includes('stappen') ? smallSteps(q) : [];
+  const pauseLesson = () => {
+    savePause(child.id, lesson.id, { sessionId, i: feedback === 'right' || revealed ? Math.min(i + 1, questions.length - 1) : i, mode, tired: tired ?? undefined, stats, bonusRight });
+    back();
+  };
+
+  // Deel 4: beweegpauze tussen de vragen.
+  if (moveBreak) {
+    return (
+      <>
+        <TopBar title={lesson.title} onBack={back} />
+        <Page>
+          <div className="card mx-auto grid max-w-xl gap-4 text-center" data-testid="beweegpauze">
+            <h2 className="display text-3xl">Even bewegen! 🤸</h2>
+            <p className="text-xl">{MOVEMENT_BREAKS[(i + lesson.week) % MOVEMENT_BREAKS.length]}</p>
+            <p>Klaar? Dan gaan we rustig verder.</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className="btn" autoFocus onClick={() => { noteSupport('beweegpauze'); setMoveBreak(false); }}>Verder oefenen</button>
+              {sup.comfort.pauseButton && <button className="btn btn-soft" onClick={() => { setMoveBreak(false); pauseLesson(); }}>Later verder</button>}
+            </div>
+          </div>
+        </Page>
+      </>
+    );
+  }
+
+  // Stap voor stap (rekenhulp van de ouder) staat meteen open en telt niet als gekozen hulp.
+  const autoSteps = sup.math.stepByStep && q.subject === 'rekenen';
+  const steps = help.includes('stappen') || autoSteps ? smallSteps(q) : [];
   const canFewer = (q.kind === 'choice' || q.kind === 'listen') && q.options.length > 2;
   const open = feedback !== 'right' && !revealed;
 
@@ -269,6 +326,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
         <div className="card grid gap-5" dir="ltr">
           {isBonus && <p className="rounded-2xl bg-soft p-2 text-center font-bold">🚀 Bonusvraag: extra uitdaging</p>}
           <QuestionView q={shownQ} value={value} onChange={(v) => { setValue(v); if (feedback === 'wrong' && !revealed) setFeedback(null); }} feedback={feedback} readAloud={child.a11y.readAloud} />
+          {open && <MathAids q={shownQ} m={sup.math} />}
 
           {open && (help.includes('tip') || tipAlways) && (
             <p className="flex items-start gap-2 rounded-2xl bg-soft p-3 text-lg" role="status"><Lightbulb aria-hidden className="shrink-0 text-accent" /> Tip: {q.hint}</p>
@@ -287,7 +345,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
           )}
           {saveError && <p role="alert" className="rounded-2xl border-2 p-3 font-bold">Bewaren lukte niet. Probeer nog eens op Klaar te tikken. Je antwoorden zijn niet weg.</p>}
           <div role="status">{feedback === 'wrong' && !revealed && (
-            <LumiSays mood="denkt" size={56}>{ENCOURAGEMENTS[(tries + i) % ENCOURAGEMENTS.length]} Je hebt nog {MAX_TRIES - tries} {MAX_TRIES - tries === 1 ? 'poging' : 'pogingen'}.</LumiSays>
+            <LumiSays mood="denkt" size={56}>{ENCOURAGEMENTS[(tries + i) % ENCOURAGEMENTS.length]}{sup.comfort.positiveFeedback ? ' Je mag het rustig nog eens proberen.' : ` Je hebt nog ${MAX_TRIES - tries} ${MAX_TRIES - tries === 1 ? 'poging' : 'pogingen'}.`}</LumiSays>
           )}</div>
           {revealed && (
             <div className="rounded-2xl border-2 border-dashed p-3 text-lg" role="status">
@@ -325,10 +383,14 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
           )}
 
           <div className="flex flex-wrap items-center justify-end gap-3">
-            {open && (
+            {sup.comfort.pauseButton && <button className="btn btn-soft" onClick={pauseLesson}>⏸️ Pauze, later verder</button>}
+            {open && sup.focus.oneAtATime && !helpOpen && (
+              <button className="btn btn-soft mr-auto" onClick={() => setHelpOpen(true)}><Lightbulb aria-hidden /> Ik wil hulp</button>
+            )}
+            {open && (!sup.focus.oneAtATime || helpOpen) && (
               <div className="mr-auto flex flex-wrap gap-2" aria-label="Hulp van Lumi">
                 {!tipAlways && !help.includes('tip') && <button className="btn btn-soft" onClick={() => addHelp('tip')}><Lightbulb aria-hidden /> Tip</button>}
-                {!help.includes('stappen') && <button className="btn btn-soft" onClick={() => addHelp('stappen')}><Footprints aria-hidden /> Kleine stappen</button>}
+                {!help.includes('stappen') && !autoSteps && <button className="btn btn-soft" onClick={() => addHelp('stappen')}><Footprints aria-hidden /> Kleine stappen</button>}
                 {canFewer && !help.includes('minder') && <button className="btn btn-soft" onClick={() => addHelp('minder')}><ListChecks aria-hidden /> Minder keuzes</button>}
                 {guide && !help.includes('voorbeeld') && <button className="btn btn-soft" onClick={() => addHelp('voorbeeld')}><Sparkles aria-hidden /> Voorbeeld</button>}
               </div>

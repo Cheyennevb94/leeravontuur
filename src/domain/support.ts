@@ -132,7 +132,7 @@ export function readingActive(r: ReadingSupport): boolean {
 }
 
 /** Korte, neutrale namen van hulpmiddelen die bij een poging geregistreerd worden. */
-export type SupportUse = 'lettertype' | 'grotere-letters' | 'afstand' | 'achtergrond' | 'leesliniaal' | 'focus' | 'lettergrepen' | 'klankgroepen' | 'voorgelezen' | 'zelf-gelezen' | 'woord-uitleg' | 'rustig-lezen';
+export type SupportUse = 'lettertype' | 'grotere-letters' | 'afstand' | 'achtergrond' | 'leesliniaal' | 'focus' | 'lettergrepen' | 'klankgroepen' | 'voorgelezen' | 'zelf-gelezen' | 'woord-uitleg' | 'rustig-lezen' | 'rekenhulp' | 'beweegpauze';
 
 /** Ondersteuning die op dit moment actief is door de instellingen (niet door een tik). */
 export function activeSupportUses(s: SupportSettings | undefined, calmReading = false): SupportUse[] {
@@ -154,8 +154,32 @@ export function activeSupportUses(s: SupportSettings | undefined, calmReading = 
 export const SUPPORT_USE_LABEL: Record<SupportUse, string> = {
   lettertype: 'ander lettertype', 'grotere-letters': 'grotere letters', afstand: 'meer ruimte tussen letters of regels', achtergrond: 'rustige achtergrond',
   leesliniaal: 'leesliniaal', focus: 'focus op tekstdeel', lettergrepen: 'lettergrepen', klankgroepen: 'klankgroepen', voorgelezen: 'voorgelezen',
-  'zelf-gelezen': 'zelf gelezen', 'woord-uitleg': 'woord aangetikt', 'rustig-lezen': 'rustig lezen'
+  'zelf-gelezen': 'zelf gelezen', 'woord-uitleg': 'woord aangetikt', 'rustig-lezen': 'rustig lezen', rekenhulp: 'rekenhulp (prent of stappen)', beweegpauze: 'beweegpauze'
 };
+
+/** Staat er minstens één rekenhulp aan? */
+export function mathActive(m: MathSupport): boolean {
+  return Object.values(m).some(Boolean);
+}
+
+/** CSS-lettertypefamilie per keuze. Arial en Verdana vallen terug op een schreefloos lettertype als het toestel ze niet heeft. */
+export const FONT_STACK: Record<SupportFont, string> = {
+  standaard: "var(--font-sans)",
+  arial: "Arial, 'Helvetica Neue', Helvetica, 'Liberation Sans', sans-serif",
+  verdana: "Verdana, 'DejaVu Sans', Geneva, sans-serif",
+  opendyslexic: "'OpenDyslexic', var(--font-sans)"
+};
+
+/** CSS-variabelen voor de leesmodus (op <html> of op een los voorbeeldblok). */
+export function readingVars(r: ReadingSupport): Record<string, string> {
+  return {
+    '--rd-font': FONT_STACK[r.font],
+    '--rd-letter': `${LETTER_EM[r.letterSpacing]}em`,
+    '--rd-word': `${WORD_EM[r.wordSpacing]}em`,
+    '--rd-line': String(LINE_HEIGHT[r.lineHeight]),
+    '--rd-scale': String(SIZE_PCT[r.size] / 100)
+  };
+}
 
 /** Lettergrootte in procent per stap. */
 export const SIZE_PCT = [100, 115, 130, 150] as const;
