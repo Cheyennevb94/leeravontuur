@@ -8,6 +8,7 @@ import { WritingPad, type WritingPadHandle } from '../../dictation/WritingPad';
 import { aiServerCheck, askCoach, cloudConfigured, cloudStatus } from '../../ai/cloud';
 import { listenWhisper, whisperEnabled } from '../../speech/whisper';
 import { loadVoices, rankVoices } from '../../speech/tts';
+import { VersionLine } from '../../components/VersionLine';
 
 type Status = 'werkt' | 'werkt-niet' | 'te-testen';
 interface Result { status: Status; note?: string; at?: string }
@@ -173,6 +174,7 @@ export function TestCenter() {
       <section className="card grid gap-2">
         <h2 className="display text-2xl">Testcentrum voor dit toestel</h2>
         <p>{done} van {TESTS.length} onderdelen werken op dit toestel. Een test staat pas op "Werkt" als hij hier echt gelukt is.</p>
+        <VersionLine notes />
         <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { if (e.target.files?.[0]) set('camera', 'werkt', 'Foto genomen'); e.target.value = ''; }} />
         <input ref={gal} type="file" accept="image/*" className="hidden" onChange={(e) => { if (e.target.files?.[0]) set('upload', 'werkt', 'Foto gekozen'); e.target.value = ''; }} />
       </section>

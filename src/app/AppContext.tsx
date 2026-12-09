@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { ChildProfile, Lesson } from '../domain/types';
 import * as repo from '../db/repo';
+import { shouldShowWelcome } from './welcome';
 import { applyTheme } from '../themes/themes';
 
 export type Route =
@@ -29,7 +30,12 @@ export type Route =
   | { name: 'toets' }
   | { name: 'gsmOuder' }
   | { name: 'french' }
-  | { name: 'religion' };
+  | { name: 'religion' }
+  // Inclusief 8/12: openbare welkomstpagina en demo zonder account.
+  | { name: 'welcome' }
+  | { name: 'demo' }
+  // Inclusief 8/12: lees- en spellingatelier.
+  | { name: 'atelier' };
 
 interface Ctx {
   route: Route;
@@ -61,7 +67,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    reloadProfiles().then(() => setReady(true));
+    // Inclusief 8/12: een nieuw toestel (geen profiel, niet gekoppeld) start op de
+    // welkomstpagina. Route en 'ready' in dezelfde render: geen flits van de profielkeuze.
+    repo.listProfiles().then((ps) => {
+      setProfiles(ps);
+      if (shouldShowWelcome(ps.length)) setRoute((r) => (r.name === 'pick' ? { name: 'welcome' } : r));
+      setReady(true);
+    }).catch(() => {
+      // Database niet leesbaar: nooit als nieuw toestel behandelen (geen welkomstpagina),
+      // gewoon de profielkeuze tonen zodat back-up/herstel bereikbaar blijft.
+      setReady(true);
+    });
     // Vraag persistente opslag aan zodat de browser de gegevens niet zomaar wist.
     navigator.storage?.persist?.().catch(() => undefined);
     // Tijdelijke foto's van huiswerk automatisch wissen na de bewaartermijn.

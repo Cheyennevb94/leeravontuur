@@ -21,3 +21,10 @@ Push de code naar een privé-repository. Zonder `.env`, `node_modules`, `dist`.
 ## 4. Controle
 - Open de link op de tablet, installeer (zie ANDROID_INSTALL.md), doorloop het Testcentrum.
 - Testcentrum › AI-coach: gratis controle of de sleutel staat.
+
+## 5. Automatische updates en terugdraaien (vanaf 7.0.0-alpha.6)
+- Elke push naar `main` publiceert via Vercel. Toestellen halen de nieuwe versie op de achtergrond op (elk uur en bij terugkeer naar de app).
+- De nieuwe versie wordt actief zodra de app naar de achtergrond gaat **en er geen les bezig is**, of als iemand op "Bijwerken" tikt. Nooit tijdens een les, spel, dictee, toets of atelier (`BUSY_ROUTES` in `src/pwa/update.ts`).
+- Updaten vervangt enkel de bestanden in de cache. IndexedDB (profielen, XP, munten, badges, rapporten, instellingen) blijft staan. Schemawijzigingen enkel via een nieuwe stap in `db.ts`/`migrations.ts`, nooit een oude stap wijzigen.
+- Versienummer: `package.json` (zichtbaar in de app). Bij elke publicatie: versie verhogen, `CHANGELOG.md` en `src/pwa/releaseNotes.ts` bijwerken (een test controleert dat ze overeenkomen).
+- **Terugdraaien:** Vercel › project leeravontuur › Deployments › vorige werkende productieversie › "Instant Rollback" (of "Promote to Production"). Toestellen krijgen die versie bij hun volgende controle; lokale gegevens blijven. Daarna de fout herstellen op een branch en opnieuw publiceren. Een terugdraai maakt een databasemigratie niet ongedaan: migraties zijn daarom altijd uitbreidend (geen kolommen wissen).

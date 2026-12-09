@@ -60,3 +60,19 @@ Opdracht: `AUDIT_FASE_8DEC.md`. Volledig verslag: `VERSLAG_AUDIT_8DEC.md`.
 | 7 Rapport → leerplan | Automatisch getest (fictieve rapporten) | `homework/report.ts`, `learningPlan.ts`, `ReportPlan.tsx` | `learningPlan.test.ts`, `ReportScanner.test.tsx` |
 | 8 Lezen, dictee, toetsen | Automatisch getest | `testPrep.ts`, `Practice.tsx`, `Dictation.tsx` | `testPrep.test.ts`, `v70.spec.ts` |
 | 9–11 Arabisch, werkboeken, installatie | Ongewijzigd t.o.v. alpha.4; menselijke inhoudscontrole en fysieke test vereist | – | bestaande tests groen |
+
+## Inclusieve fase (deel 4, 9 december 2026) – 7.0.0-alpha.6
+Opdracht: `INCLUSIEF_FASE_8DEC.md`. Verslag: `VERSLAG_INCLUSIEF_9DEC.md`.
+
+| Punt | Status | Bestanden | Tests |
+|---|---|---|---|
+| 1 Leesmodus | Automatisch getest | `support/*`, `domain/support.ts` | `support.test.ts(x)`, `support.spec.ts` |
+| 2 Lees- en spellingatelier | Automatisch getest; inhoud `needsReview` (leerkracht/logopedist) | `literacy/*`, `screens/atelier/*`, `LITERACY.md` | `atelier.test.ts`, `rules.test.ts`, `progress.test.ts`, `atelier.spec.ts` |
+| 3 Lumi geduldige coach | Automatisch getest | `literacy/coach.ts`, `components/LumiCoach.tsx` | `atelier.test.ts` (geen negatieve zinnen) |
+| 4 Ondersteuning per vak | Automatisch getest | `support/MathAids.tsx`, `LessonPlayer.tsx`, `lessonPause.ts` | `support.test.tsx`, `numberWords.test.ts` |
+| 5 Oudertab | Automatisch getest | `screens/support/*` | `support.spec.ts` |
+| 6 Nieuwe spelletjes | Automatisch getest | `games/inclusive/*` | `inclusive.test.ts`, `games-inclusief.spec.ts` |
+| 7 Ouderanalyse | Unit getest | `domain/learningAnalysis.ts`, `screens/parent/LearningAnalysis.tsx` | `learningAnalysis.test.ts`, `LearningAnalysis.test.tsx` |
+| 8 Aangepaste werkboeken | Automatisch getest, PDF bekeken | `print/adapt.ts`, `WorkbookDocument.tsx`, `make-pdfs.mjs --inclusief` | `adapt.test.ts`, `workbookAdapt.test.tsx` |
+| 9–11 Welkomstpagina, demo, demoveiligheid | Automatisch getest (opslag en netwerk identiek voor/na) | `screens/welcome/*`, `demo/*`, `app/welcome.ts` | `welcome.test.ts`, `welcome-demo.spec.ts` |
+| 12–13 Kwaliteit, versienummer, automatische updates | Automatisch getest | `components/VersionLine.tsx`, `pwa/releaseNotes.ts`, `pwa/update.ts` | `pwa.test.tsx` |

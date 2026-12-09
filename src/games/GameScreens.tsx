@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import * as repo from '../db/repo';
 import { GAMES, memoryPairs, ROUNDS_PER_GAME, type GameDef } from './games';
@@ -9,6 +9,11 @@ import { Page, TopBar } from '../components/ui';
 import { LETTERS } from '../content/arabicData';
 import { lookOf } from '../domain/avatar';
 import { AvatarView } from '../components/avatar3d/AvatarView';
+import { INCLUSIVE_GAMES } from './inclusive/data';
+import { isInclusiveGame } from './inclusive/session';
+import { MONTH_WORLDS } from '../domain/worlds';
+
+const InclusiveGameScreen = lazy(() => import('./inclusive/InclusiveGame'));
 
 export function GamesHub() {
   const { go, child } = useApp();
@@ -23,10 +28,25 @@ export function GamesHub() {
             <li key={g.id}>
               <button className="card flex w-full items-center gap-3 text-left" onClick={() => go({ name: 'game', game: g.id })}>
                 <span className="text-4xl" aria-hidden>{g.emoji}</span>
-                <span><span className="block text-xl font-bold">{g.title}</span><span className="block">{g.description}</span></span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere] hyphens-auto"><span className="block text-xl font-bold">{g.title}</span><span className="block">{g.description}</span></span>
               </button>
             </li>
           ))}
+        </ul>
+        <h2 className="mb-2 mt-6 text-2xl font-bold">Rustige spelletjes</h2>
+        <p className="mb-3">Eén vraag tegelijk, met tips en voorlezen. Fout is niet erg: je probeert gewoon opnieuw.</p>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="inclusive-games">
+          {INCLUSIVE_GAMES.map((g) => {
+            const w = MONTH_WORLDS.find((x) => x.id === g.world);
+            return (
+              <li key={g.id}>
+                <button className="card flex w-full items-center gap-3 text-left" style={w ? { borderLeft: `6px solid ${w.accent}` } : undefined} onClick={() => go({ name: 'game', game: g.id })}>
+                  <span className="text-4xl" aria-hidden>{g.emoji}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere] hyphens-auto"><span className="block text-xl font-bold">{g.title}</span><span className="block">{g.description}</span>{w && <span className="block text-sm">{w.emoji} {w.name}</span>}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </Page>
     </>
@@ -55,6 +75,11 @@ function Finished({ game, onAgain }: { game: GameDef; onAgain: () => void }) {
 }
 
 export function GameScreen({ id }: { id: string }) {
+  if (isInclusiveGame(id)) return <Suspense fallback={<p className="p-4">Even laden…</p>}><InclusiveGameScreen id={id} /></Suspense>;
+  return <ClassicGameScreen id={id} />;
+}
+
+function ClassicGameScreen({ id }: { id: string }) {
   const { go, child, refreshBalance } = useApp();
   const game = GAMES.find((g) => g.id === id)!;
   const [session, setSession] = useState(() => uid());

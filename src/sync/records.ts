@@ -99,7 +99,9 @@ export function childIdOf(store: SyncStore, r: Rec): string {
 export function toCloudRecord(store: SyncStore, r: Rec, familyId: string): CloudRecord {
   let payload: Rec = r;
   // 7.0: het levensbeschouwelijk vak is een gevoelig gegeven (AVG art. 9) en blijft op het toestel.
-  if (store === 'profile') payload = (({ schoolCourse: _sc, ...rest }) => rest)(r as Rec & { schoolCourse?: unknown }) as Rec;
+  // Inclusief 9/12: persoonlijke leerondersteuning is gevoelig en blijft ook op het toestel.
+  if (store === 'profile') payload = (({ schoolCourse: _sc, support: _su, ...rest }) => rest)(r as Rec & { schoolCourse?: unknown; support?: unknown }) as Rec;
+  if (store === 'attempts') payload = (({ support: _su, ...rest }) => rest)(r as Rec & { support?: unknown }) as Rec;
   // Huiswerk: enkel de gecontroleerde tekst (nooit foto's), begrensd in grootte.
   if (store === 'homework') payload = { ...r, text: String(r.text ?? '').slice(0, 6000), exercises: Array.isArray(r.exercises) ? r.exercises.slice(0, 100) : [] };
   // Schoolrapport: zonder godsdienst/zedenleer, zonder vrije tekst van de leerkracht en zonder herkende ruwe tekst.
@@ -175,8 +177,8 @@ async function localPut(store: SyncStore, r: Rec): Promise<boolean> {
     const old = (await tx.store.get(r.id)) as ChildProfile | undefined;
     if (old && !shouldApply('profile', old as unknown as Rec, versionOf('profile', r))) { await tx.done; return false; }
     // Lokale-only velden (levensbeschouwelijk vak) nooit overschrijven met cloudgegevens.
-    const { schoolCourse: _ignored, ...incoming } = r as Rec & { schoolCourse?: unknown };
-    await tx.store.put(sanitizeProfile(migrateProfile({ ...incoming, ...(old?.schoolCourse ? { schoolCourse: old.schoolCourse } : {}) } as unknown as ChildProfile)));
+    const { schoolCourse: _ignored, support: _support, ...incoming } = r as Rec & { schoolCourse?: unknown; support?: unknown };
+    await tx.store.put(sanitizeProfile(migrateProfile({ ...incoming, ...(old?.schoolCourse ? { schoolCourse: old.schoolCourse } : {}), ...(old?.support ? { support: old.support } : {}) } as unknown as ChildProfile)));
     await tx.done;
     return true;
   }

@@ -310,6 +310,12 @@ class Speaker {
     if (!this.supported) return undefined;
     return pickVoice(lang, window.speechSynthesis.getVoices(), this.opts.voiceURI, this.opts.allowOnline);
   }
+  private boundaryListeners = new Set<(b: { sentence: number; charIndex: number; spoken: string }) => void>();
+  /** Woordgrenzen tijdens het voorlezen (niet elke stem meldt ze). `spoken` = de uitgesproken tekst van dat stuk. */
+  onBoundary(l: (b: { sentence: number; charIndex: number; spoken: string }) => void) {
+    this.boundaryListeners.add(l);
+    return () => void this.boundaryListeners.delete(l);
+  }
   subscribe(l: Listener) {
     this.listeners.add(l);
     l(this.snapshot());
@@ -381,6 +387,11 @@ class Speaker {
       else this.playFrom(i + 1);
     };
     u.onend = next;
+    // Deel 4: woordmarkering bij voorlezen (enkel waar de stem 'boundary' meldt).
+    u.onboundary = (e: SpeechSynthesisEvent) => {
+      if (my !== this.token || e.name === 'sentence') return;
+      for (const b of this.boundaryListeners) b({ sentence: i, charIndex: e.charIndex, spoken: text });
+    };
     u.onerror = (e?: Event) => {
       if (my !== this.token || ended) return;
       const code = (e as SpeechSynthesisErrorEvent | undefined)?.error;

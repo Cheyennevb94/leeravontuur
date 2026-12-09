@@ -1,4 +1,5 @@
 import type { ChoiceQuestion, InputQuestion, OrderQuestion, Question, Subject } from '../domain/types';
+import { hasLetters, numberWordMatches } from '../support/numberWords';
 import { shuffle, type Rand } from '../domain/rng';
 
 interface Meta {
@@ -56,7 +57,9 @@ export function isCorrect(q: Question, given: unknown): boolean {
     case 'input': {
       const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ').replace(',', '.');
       const g = norm(String(given ?? ''));
-      return g === norm(q.answer) || (q.accept ?? []).some((a) => norm(a) === g);
+      if (g === norm(q.answer) || (q.accept ?? []).some((a) => norm(a) === g)) return true;
+      // Deel 4: bij rekenen kost een spelfout in een getal in woorden geen punten als het getal juist is.
+      return q.subject === 'rekenen' && /^\d{1,4}$/.test(norm(q.answer)) && hasLetters(g) && numberWordMatches(g, Number(norm(q.answer)));
     }
     case 'order':
       return Array.isArray(given) && given.join('|') === q.answer.join('|');

@@ -10,6 +10,10 @@ import type { Grade, Question, Subject, ThemeId } from '../domain/types';
 import { ClockFace } from '../components/Clock';
 import { Lumi } from '../components/art/Lumi';
 import { WorldScene } from '../components/art/WorldScene';
+import { FONT_LABEL, FONT_STACK, NO_ADAPTATIONS, firstSentence, markSyllables, shortInstruction, type Adaptations } from './adapt';
+import { syllables as wordSyllables } from '../literacy/syllables';
+import './workbookAdapt.css';
+import type { CSSProperties } from 'react';
 
 export interface Book { id: string; title: string; grade?: Grade; subject: Subject; arabicLevels?: number[]; theme: ThemeId }
 export const WORKBOOKS: Book[] = [
@@ -66,12 +70,13 @@ export function answerText(q: Question): string {
 
 const isAr = (s: string) => /[؀-ۿ]/.test(s);
 
-function PrintQuestion({ q, n }: { q: Question; n: number }) {
+function PrintQuestion({ q, n, a = NO_ADAPTATIONS }: { q: Question; n: number; a?: Adaptations }) {
+  const shown = adaptText(a.shortInstructions ? shortInstruction(q.prompt) : q.prompt, a);
   const text = q.visual?.startsWith('text:') ? READING_TEXTS.find((t) => t.id === q.visual!.slice(5)) : null;
   return (
     <li className="wb-q">
-      <p className="wb-prompt"><span className="wb-num">{n}</span>{q.kind === 'listen' || q.speak ? `${q.prompt} (Een volwassene leest het woord voor.)` : q.prompt}</p>
-      {text && <p className="wb-read">{text.emoji} <strong>{text.title}.</strong> {text.text}</p>}
+      <p className="wb-prompt"><span className="wb-num">{n}</span>{q.kind === 'listen' || q.speak ? `${shown} (Een volwassene leest het woord voor.)` : shown}</p>
+      {text && <p className="wb-read">{text.emoji} <strong>{text.title}.</strong> {adaptText(text.text, a)}</p>}
       {q.visual && !q.visual.includes(':') && <p className={q.rtl || isAr(q.visual) ? 'ar wb-visual-ar' : 'wb-visual'} lang={q.rtl ? 'ar' : undefined} style={{ whiteSpace: 'pre' }}>{q.visual}</p>}
       {q.visual?.startsWith('clock:') && <ClockFace h={Number(q.visual.split(':')[1])} m={Number(q.visual.split(':')[2])} size={120} />}
       {(q.kind === 'choice' || q.kind === 'listen') && (
@@ -90,15 +95,49 @@ function PrintQuestion({ q, n }: { q: Question; n: number }) {
   );
 }
 
-function GuideBox({ goal, grade }: { goal: string; grade: Grade }) {
+/** Lettergreepmarkering enkel als de ouder dat koos (nooit in antwoordopties: die kunnen spelling verklappen). */
+function adaptText(text: string, a: Adaptations): string {
+  return a.on && a.syllables ? markSyllables(text) : text;
+}
+
+function GuideBox({ goal, grade, a = NO_ADAPTATIONS }: { goal: string; grade: Grade; a?: Adaptations }) {
   const g = guideFor(goal, grade);
+  const short = a.on && a.shortInstructions;
   return (
     <aside className="wb-guide">
       <p className="wb-guide-title"><Lumi size={34} mood="denkt" /> Zo doe je het: {g.title}</p>
-      <p>{g.uitleg}</p>
-      <ol>{g.voorbeeld.map((s, i) => <li key={i}>{s}</li>)}</ol>
-      <p className="wb-tip">Tip: {g.tip}</p>
+      <p>{short ? firstSentence(g.uitleg) : g.uitleg}</p>
+      <ol>{(short ? g.voorbeeld.slice(0, 2) : g.voorbeeld).map((s, i) => <li key={i}>{s}</li>)}</ol>
+      {!short && <p className="wb-tip">Tip: {g.tip}</p>}
     </aside>
+  );
+}
+
+/** Persoonlijke lees- en spellingoefeningen met de eigen woorden van het kind. */
+function PersonalWords({ words, a }: { words: string[]; a: Adaptations }) {
+  return (
+    <>
+      <section className="print-page wb-page" data-testid="wb-personal">
+        <header className="wb-head"><Lumi size={60} mood="rustig" /><div><h2 className="wb-h2">Mijn eigen woorden</h2><p>Lees het woord. Schrijf het twee keer.</p></div></header>
+        <ol className="wb-pw">
+          {words.map((w) => (
+            <li key={w} className="wb-pw-row">
+              <span className="wb-pw-word">{a.syllables ? markSyllables(w) : w}</span>
+              <span className="wb-pw-read" aria-label="drie keer gelezen"><span className="wb-box" /> <span className="wb-box" /> <span className="wb-box" /></span>
+              <span className="wb-line" /><span className="wb-line" />
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="print-page wb-page">
+        <h2 className="wb-h2">Mijn eigen woorden in een zin</h2>
+        <p>Kies een woord. Maak er een zin mee.</p>
+        <div className="wb-pw-sentences">{Array.from({ length: 6 }, (_, i) => <div key={i} className="wb-answer"><span className="wb-line wb-line-long" /></div>)}</div>
+        <h2 className="wb-h2 mt-6">Klap de woorden</h2>
+        <p>Hoeveel stukjes hoor je? Kleur zoveel bolletjes.</p>
+        <ul className="wb-pw-clap">{words.slice(0, 8).map((w) => <li key={w}><span>{w}</span> <span aria-hidden>{'○ '.repeat(Math.max(2, Math.min(5, wordSyllables(w.split(' ')[0]).length + 1))).trim()}</span></li>)}</ul>
+      </section>
+    </>
   );
 }
 
@@ -141,19 +180,23 @@ function ArabicTracing({ levels }: { levels: number[] }) {
   );
 }
 
-export function WorkbookDocument({ book, from, to }: { book: Book; from: number; to: number }) {
+export function WorkbookDocument({ book, from, to, adapt = NO_ADAPTATIONS }: { book: Book; from: number; to: number; adapt?: Adaptations }) {
+  const a: Adaptations = book.subject === 'arabisch' ? { ...adapt, syllables: false } : adapt;
   const sheets = sheetsFor(book, from, to);
   const grade = book.grade ?? 2;
   const range = book.subject === 'arabisch' ? `Niveaus ${book.arabicLevels![0] + 1} tot ${book.arabicLevels!.at(-1)! + 1}` : from === to ? `Weekblad week ${from}` : `Week ${from} tot ${to}`;
   const cardsFor = sheets.length > 4 ? Array.from({ length: Math.ceil(sheets.length / 4) }, (_, i) => sheets.slice(i * 4, i * 4 + 4)) : [sheets];
   return (
-    <div className="workbook" data-testid="workbook" data-pages-ready="true">
+    <div className={`workbook${a.on ? ' wb-adapt' : ''}`} data-testid="workbook" data-pages-ready="true"
+      data-large={a.on && a.large ? 'true' : undefined} data-spacious={a.on && a.spacious ? 'true' : undefined} data-bw={a.on && a.blackWhite ? 'true' : undefined}
+      style={a.on && a.font !== 'standaard' ? ({ '--wb-font': FONT_STACK[a.font] } as CSSProperties) : undefined}>
       <section className="print-page wb-cover">
         <div className="wb-cover-scene"><WorldScene theme={book.theme} /></div>
         <div className="wb-cover-text">
           <p className="wb-brand">Mijn Leeravontuur</p>
           <h1 className="wb-title">{book.title}</h1>
           <p className="wb-range">{range}</p>
+          {a.on && <p className="wb-range" data-testid="wb-adapted">Aangepaste versie: {[a.large && 'grote letters', a.spacious && 'meer ruimte', a.syllables && 'lettergrepen', FONT_LABEL[a.font] !== 'Standaard' && FONT_LABEL[a.font]].filter(Boolean).join(', ')}</p>}
           <Lumi size={150} mood="zwaait" />
           <p className="wb-name">Dit werkboek is van: <span className="wb-line wb-name-line" /></p>
         </div>
@@ -167,9 +210,12 @@ export function WorkbookDocument({ book, from, to }: { book: Book; from: number;
           <li>De oplossingen staan apart achteraan, zodat het kind ze niet meteen ziet.</li>
           <li>Achteraan zitten beloningskaartjes om uit te knippen: voor inzet, niet voor een perfecte score.</li>
           <li>De leerdoelen volgen een eigen verdeling naar de Vlaamse minimumdoelen (ankerpunten einde 4de en 6de leerjaar). Stem af met het leerplan van de school.</li>
+          {a.on && <li><strong>Aangepaste versie.</strong> Gekozen door de ouder: {[a.large && 'grotere letters', a.spacious && 'meer regelafstand en schrijfruimte', a.shortInstructions && 'korte instructies', a.syllables && 'lettergrepen gemarkeerd met ·', a.separateAnswers && 'aparte antwoordbladen', a.blackWhite && 'zwart-wit', `lettertype ${FONT_LABEL[a.font]}`].filter(Boolean).join(', ')}. Dit is een comfortkeuze, geen behandeling.</li>}
           {book.subject === 'arabisch' && <li><strong>Arabisch:</strong> dit werkboek bevat geen Koranttekst. De oefeningen zijn nog niet nagekeken door een bevoegde Arabisch- of Koranleerkracht.</li>}
         </ul>
       </section>
+
+      {a.on && a.personalWords.length > 0 && <PersonalWords words={a.personalWords} a={a} />}
 
       {book.subject === 'arabisch' && <><ArabicLetterTable /><ArabicTracing levels={book.arabicLevels!} /></>}
 
@@ -177,10 +223,11 @@ export function WorkbookDocument({ book, from, to }: { book: Book; from: number;
         <section key={s.key} className="print-page wb-page">
           <header className="wb-head">
             <span className="wb-badge">{book.subject === 'arabisch' ? s.badge : <><small>week</small>{s.badge}</>}</span>
-            <div><h2 className="wb-h2">{s.heading}</h2><p>{s.sub}</p></div>
+            <div><h2 className="wb-h2">{s.heading}</h2><p>{a.on && a.shortInstructions ? firstSentence(s.sub) : s.sub}</p></div>
+            {a.on && <span className="wb-head-art"><Lumi size={52} mood="blij" /></span>}
           </header>
-          {s.goals[0] && <GuideBox goal={s.goals[0]} grade={grade} />}
-          <ol className="wb-qs">{s.questions.map((q, i) => <PrintQuestion key={q.id} q={q} n={i + 1} />)}</ol>
+          {s.goals[0] && <GuideBox goal={s.goals[0]} grade={grade} a={a} />}
+          <ol className="wb-qs">{s.questions.map((q, i) => <PrintQuestion key={q.id} q={q} n={i + 1} a={a} />)}</ol>
           {s.creative && (
             <div className="wb-creative"><p><strong>Creatieve opdracht:</strong> {s.creative}</p><div className="wb-draw" /></div>
           )}
@@ -188,6 +235,13 @@ export function WorkbookDocument({ book, from, to }: { book: Book; from: number;
         </section>
       ))}
 
+      {a.on && a.separateAnswers ? sheets.map((s) => (
+        <section key={`sol-${s.key}`} className="print-page wb-page wb-answer-sheet" data-testid="wb-answer-sheet">
+          <h2 className="wb-h2">Antwoordblad – {book.subject === 'arabisch' ? s.heading : `week ${s.badge}`}</h2>
+          <p>Voor de volwassene. Kijk samen na en benoem wat al goed gaat.</p>
+          <ol>{s.questions.map((q) => <li key={q.id}><span className={isAr(answerText(q)) ? 'ar' : ''} lang={isAr(answerText(q)) ? 'ar' : undefined}>{answerText(q)}</span></li>)}</ol>
+        </section>
+      )) : (
       <section className="print-page wb-page wb-solutions">
         <h2 className="wb-h2">Oplossingen (voor ouders)</h2>
         <div className="wb-sol-grid">
@@ -199,6 +253,7 @@ export function WorkbookDocument({ book, from, to }: { book: Book; from: number;
           ))}
         </div>
       </section>
+      )}
 
       <section className="print-page wb-page">
         <h2 className="wb-h2">Beloningskaartjes</h2>

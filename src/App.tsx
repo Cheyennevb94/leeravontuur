@@ -11,6 +11,7 @@ import { ParentGateRoute } from './screens/ParentGate';
 import { ParentDashboard } from './screens/ParentDashboard';
 import { PrintWorkbook } from './screens/PrintWorkbook';
 import { UpdateBanner } from './pwa/UpdateBanner';
+import { SupportLayer } from './support/SupportLayer';
 import { isBusyRoute, setLessonActive } from './pwa/update';
 import { lazy, Suspense, useEffect } from 'react';
 
@@ -26,13 +27,17 @@ const TestPrep = lazy(() => import('./screens/hw/Practice').then((m) => ({ defau
 const FrenchHome = lazy(() => import('./screens/french/FrenchHome').then((m) => ({ default: m.FrenchHome })));
 const ReligionHome = lazy(() => import('./screens/religions/ReligionHome').then((m) => ({ default: m.ReligionHome })));
 const RemoteParent = lazy(() => import('./screens/hw/RemoteParent').then((m) => ({ default: m.RemoteParent })));
+// Inclusief 8/12: welkomstpagina en demo laden apart (hoofdbundel blijft even zwaar).
+const Welcome = lazy(() => import('./screens/welcome/Welcome').then((m) => ({ default: m.Welcome })));
+const DemoApp = lazy(() => import('./demo/DemoApp').then((m) => ({ default: m.DemoApp })));
+const AtelierHome = lazy(() => import('./screens/atelier/AtelierHome').then((m) => ({ default: m.AtelierHome })));
 
 export default function App() {
   const { route, child, ready, go } = useApp();
   // Tijdens een les, spel of dictee nooit een update tonen of uitvoeren.
   useEffect(() => { setLessonActive(isBusyRoute(route.name)); }, [route.name]);
   if (!ready) return <p className="p-8 text-center text-xl">Even laden…</p>;
-  const needsChild = ['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'scan', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion'].includes(route.name);
+  const needsChild = ['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'scan', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion', 'atelier'].includes(route.name);
   let view;
   if (needsChild && !child) view = <ProfilePicker />;
   else
@@ -60,11 +65,16 @@ export default function App() {
       case 'lezen': view = <ReadingCoach homeworkId={route.homeworkId} />; break;
       case 'toets': view = <TestPrep />; break;
       case 'gsmOuder': view = <RemoteParent />; break;
+      case 'welcome': view = <Welcome />; break;
+      case 'demo': view = <DemoApp />; break;
+      case 'atelier': view = <AtelierHome />; break;
       case 'french': view = <FrenchHome grade={child!.grade} onBack={() => go({ name: 'home' })} />; break;
       case 'religion': view = <ReligionHome course={child!.schoolCourse ?? 'onbekend'} islamEnabled={child!.arabicEnabled} onBack={() => go({ name: 'home' })} />; break;
     }
   return (
     <>
+      {/* Deel 4: persoonlijke leerondersteuning (leesmodus, liniaal, Rustig lezen) vóór de schermen. */}
+      <SupportLayer child={child} route={route.name} />
       <Suspense fallback={<p className="p-8 text-center text-xl">Even laden…</p>}>{view}</Suspense>
       <UpdateBanner />
     </>

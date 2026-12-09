@@ -9,6 +9,9 @@ import { getProgram } from '../content/program';
 import { WorldScene } from '../components/art/WorldScene';
 import { THEMES } from '../themes/themes';
 import { Avatar, Page, TopBar } from '../components/ui';
+import { sanitizeSupport, type ReadingSupport } from '../domain/support';
+import { ReadingControls } from './support/ReadingControls';
+import { ReadableText } from '../support/ReadableText';
 
 export function Shop() {
   const { child, go, balance, refreshBalance } = useApp();
@@ -206,8 +209,38 @@ export function ChildSettings() {
             </label>
           ))}
         </section>
+        {/* Deel 4: het kind kiest zelf hoe het leest (lettertype, afstand, achtergrond, ...). */}
+        <ChildReadingSettings />
       </Page>
     </>
+  );
+}
+
+function ChildReadingSettings() {
+  const { child, reloadProfiles } = useApp();
+  const [open, setOpen] = useState(false);
+  // Meteen tonen wat het kind koos; het profiel volgt na het bewaren.
+  const [local, setLocal] = useState<ReadingSupport | null>(null);
+  if (!child) return null;
+  const s = sanitizeSupport(child.support);
+  if (local) s.reading = local;
+  const set = async (patch: Partial<ReadingSupport>) => {
+    setLocal({ ...s.reading, ...patch });
+    await repo.patchProfile(child.id, (p) => ({ support: { ...sanitizeSupport(p.support), reading: { ...sanitizeSupport(p.support).reading, ...patch } } }));
+    await reloadProfiles();
+  };
+  return (
+    <section className="card mt-4 grid gap-3" aria-labelledby="leeshulp-h">
+      <h2 id="leeshulp-h" className="text-xl font-bold">Mijn leeshulp</h2>
+      <p>Probeer gerust uit wat voor jou fijn leest. Je kunt alles altijd terugzetten.</p>
+      <button type="button" className="btn btn-soft justify-self-start" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Verberg leeshulp' : 'Leeshulp aanpassen'}</button>
+      {open && (
+        <>
+          <ReadingControls r={s.reading} set={(p) => void set(p)} compact />
+          <ReadableText text="Lumi leest graag een boek in het bos. Lees je mee?" className="text-xl" />
+        </>
+      )}
+    </section>
   );
 }
 

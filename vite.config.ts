@@ -3,6 +3,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
+
+// Zichtbaar versienummer (welkomstpagina, profielkeuze, installatiecentrum).
+const APP_VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 // 4.0: 'wasm-unsafe-eval' is nodig voor de lokale tekstherkenning (Tesseract,
 // WebAssembly). connect-src krijgt enkel de eigen Supabase-URL als die bij het
@@ -18,6 +22,7 @@ const CONNECT = ["'self'", ...(SUPABASE ? [SUPABASE, SUPABASE.replace(/^http/, '
 const CSP = `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; connect-src ${CONNECT}; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'`;
 
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   plugins: [
     {
       name: 'csp-in-build',

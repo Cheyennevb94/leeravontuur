@@ -1,6 +1,7 @@
 // Kerntypes van Mijn Leeravontuur. Wijzigingen aan opgeslagen types vereisen
 // een migratie in src/db/migrations.ts (zie CLAUDE.md).
 
+export type { SupportSettings } from './support';
 export type Grade = 1 | 2 | 3 | 4 | 5 | 6;
 export type Subject = 'rekenen' | 'nederlands' | 'wo' | 'arabisch';
 export type ThemeId =
@@ -58,6 +59,12 @@ export interface ChildProfile {
   schoolYears?: import('./transition').ArchivedYear[];
   /** v3.1, optioneel: weekplanning door ouder gekozen (0 = maandag). */
   plan?: { lessonDays: number[]; arabicDays: number[] };
+  /**
+   * Deel 4 (8/12/2026), optioneel: persoonlijke leerondersteuning (leesmodus, rekenhulp,
+   * concentratie, prikkels, schrijven, comfort). Allemaal standaard uit, zonder diagnose.
+   * Gevoelig gegeven: gaat mee in back-up en gezinssync, NOOIT naar de AI-coach. Zie domain/support.ts.
+   */
+  support?: import('./support').SupportSettings;
   /** v3.1, optioneel: stickerbord. Sleutel = plek 0..11, waarde = stickerindex. */
   stickerBoard?: Record<number, number>;
   gradeHistory: { grade: Grade; from: string }[];
@@ -153,6 +160,8 @@ export interface Attempt {
   tries: number;
   ms: number;
   at: string;
+  /** Deel 4, optioneel: gebruikte ondersteuning (bv. 'voorgelezen', 'lettergrepen'). Telt nooit mee voor XP, munten of juist/fout. */
+  support?: string[];
 }
 
 export interface LessonResult {

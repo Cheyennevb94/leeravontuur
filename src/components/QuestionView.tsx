@@ -3,6 +3,8 @@ import type { Question } from '../domain/types';
 import { ClockFace, ClockSetter } from './Clock';
 import { SpeakButton, speak } from './ui';
 import { READING_TEXTS } from '../content/dutchData';
+import { ReadableText } from '../support/ReadableText';
+import { ReadingPassage } from '../support/ReadingPassage';
 
 export type Answer = string | string[] | number | { h: number; m: number } | null;
 
@@ -29,16 +31,8 @@ function Visual({ v, rtl }: { v: string; rtl?: boolean }) {
   if (v.startsWith('text:')) {
     const t = READING_TEXTS.find((x) => x.id === v.slice(5));
     if (!t) return null;
-    return (
-      <article className="card text-left">
-        <div className="mb-2 flex items-center gap-2">
-          <span className="text-3xl" aria-hidden>{t.emoji}</span>
-          <h3 className="flex-1 text-xl font-bold">{t.title}</h3>
-          <SpeakButton text={`${t.title}. ${t.text}`} label="Lees de tekst voor" />
-        </div>
-        <p className="text-xl leading-loose">{t.text}</p>
-      </article>
-    );
+    // Deel 4: met leesondersteuning lettergrepen, focus, voorlezen met markering en de keuze zelf lezen/voorlezen.
+    return <ReadingPassage title={t.title} text={t.text} emoji={t.emoji} />;
   }
   if (v.includes('\n')) return <pre className="mx-auto w-fit rounded-xl bg-soft p-4 text-2xl font-bold">{v}</pre>;
   return <div className={`text-center ${rtl ? 'ar text-6xl' : 'text-5xl'} break-words`} aria-hidden={!rtl}>{v}</div>;
@@ -55,7 +49,7 @@ export function QuestionView({ q, value, onChange, feedback, readAloud }: { q: Q
 
   const header = (
       <div className="flex items-start gap-3">
-        <h2 className="flex-1 text-2xl font-bold leading-snug" id={`${q.id}-prompt`}>{q.prompt}</h2>
+        <ReadableText as="h2" className="flex-1 text-2xl font-bold leading-snug" blockClassName="flex-1" id={`${q.id}-prompt`} text={q.prompt} />
         {(readAloud || q.speak) && <SpeakButton text={q.speak ?? q.prompt} label={q.speak ? 'Luister opnieuw' : 'Lees de vraag voor'} lang={q.speak && q.rtl ? 'ar' : 'nl-BE'} />}
       </div>
   );

@@ -28,7 +28,7 @@ export function UpdateBanner() {
     <div className="no-print inst-banner" role="status">
       {!online && <span>Je bent offline. Alles werkt gewoon verder.</span>}
       {showReady && <span>De app werkt nu ook zonder internet.</span>}
-      {showUpdate && <span>Er is een nieuwe versie. Je gegevens blijven bewaard.</span>}
+      {showUpdate && <span>Er is een nieuwe versie. Je gegevens blijven bewaard. Ze komt ook vanzelf als je de app even sluit.</span>}
       {showUpdate && <button className="btn !min-h-10" onClick={() => { void applyUpdate(); }}>Bijwerken</button>}
       {(showReady || showUpdate) && (
         <button className="btn btn-soft !min-h-10" onClick={() => { dismissOfflineReady(); dismissUpdate(); }}>Sluiten</button>

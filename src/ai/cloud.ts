@@ -5,6 +5,7 @@ import { resetWatermarks } from '../sync/records';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CoachError, CoachRequest, CoachResponse } from '../../supabase/functions/_shared/contract.ts';
 import { logAiUsage } from '../homework/hwRepo';
+import { coachBody } from './payload';
 import { MAX_BUDGET_EUR, rowCost, type AiMode, type UsageRow } from './budget';
 import { thisDevice, type Platform } from '../sync/device';
 
@@ -298,7 +299,7 @@ export async function askCoach(req: CoachRequest, childId?: string): Promise<Coa
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, code: 'dienst-fout', message: 'Geen internet. De oefencoach op de tablet helpt je.' };
   try {
     const sb = await supabase();
-    const { data, error } = await sb.functions.invoke('coach', { body: { ...req, childId: req.childId ?? childId } });
+    const { data, error } = await sb.functions.invoke('coach', { body: coachBody(req, childId) });
     if (error) {
       // supabase-js geeft bij een foutstatus de body in error.context
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -167,6 +167,7 @@ export function ChildHome() {
         {child.arabicEnabled && <button className="tile" onClick={() => go({ name: 'arabic' })}><Moon aria-hidden className="tile-icon" /> Arabisch en Koran</button>}
         {child.grade >= 3 && <button className="tile" onClick={() => go({ name: 'french' })}><Languages aria-hidden className="tile-icon" /> Frans</button>}
         <button className="tile" onClick={() => go({ name: 'religion' })}><HeartHandshake aria-hidden className="tile-icon" /> Samen leven en geloven</button>
+        <button className="tile" onClick={() => go({ name: 'atelier' })} data-testid="tegel-atelier"><BookOpen aria-hidden className="tile-icon" /> Lees- en spellingatelier</button>
         <button className="tile" onClick={() => go({ name: 'games' })}><Gamepad2 aria-hidden className="tile-icon" /> Mijn spelletjes</button>
         <button className="tile" onClick={() => go({ name: 'shop' })}><Gift aria-hidden className="tile-icon" /> Mijn beloningen</button>
         <button className="tile" onClick={() => document.getElementById('trailtitle')?.scrollIntoView({ behavior: child.a11y.reducedMotion ? 'auto' : 'smooth' })}><MapIcon aria-hidden className="tile-icon" /> Mijn avontuur</button>

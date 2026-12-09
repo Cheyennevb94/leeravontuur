@@ -4,6 +4,7 @@ import './styles/index.css';
 import App from './App';
 import { AppProvider } from './app/AppContext';
 import { WORKBOOKS, WorkbookDocument } from './print/WorkbookDocument';
+import { adaptFromParams } from './print/adapt';
 import { initInstallCapture } from './pwa/install';
 import { initUpdates } from './pwa/update';
 import { checkWhisperCrash } from './speech/whisper';
@@ -30,7 +31,7 @@ if (book) {
   const clamp = (v: string | null, d: number) => Math.max(1, Math.min(52, Number(v) || d));
   document.documentElement.dataset.print = 'true';
   document.title = `Mijn Leeravontuur – ${book.title}`;
-  root.render(<WorkbookDocument book={book} from={clamp(params.get('van'), 1)} to={clamp(params.get('tot'), 52)} />);
+  root.render(<WorkbookDocument book={book} from={clamp(params.get('van'), 1)} to={clamp(params.get('tot'), 52)} adapt={adaptFromParams(params)} />);
 } else {
   root.render(
     <StrictMode>

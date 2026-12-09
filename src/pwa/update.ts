@@ -20,7 +20,7 @@ export const LESSON_FLAG_KEY = 'lv-lesson-active';
 export const LESSON_FLAG_MAX_MS = 3 * 60 * 60 * 1000;
 
 /** Schermen (route-namen) waarin een kind bezig is: daar nooit een updatemelding. */
-export const BUSY_ROUTES = ['lesson', 'game', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'coach', 'scan', 'french', 'religion', 'arabic'] as const;
+export const BUSY_ROUTES = ['lesson', 'game', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'coach', 'scan', 'french', 'religion', 'arabic', 'atelier'] as const;
 export const isBusyRoute = (name: string) => (BUSY_ROUTES as readonly string[]).includes(name);
 
 declare global {
@@ -84,6 +84,20 @@ export function setLessonActive(active: boolean) {
   set({ lessonActive: isLessonActive() });
 }
 
+/**
+ * Automatisch bijwerken (9/12): staat er een nieuwe versie klaar en gaat de app
+ * naar de achtergrond (tabblad weg, app dicht, scherm uit) terwijl er GEEN les
+ * bezig is, dan wordt meteen bijgewerkt. Het kind ziet bij terugkeer gewoon de
+ * nieuwe versie; niemand hoeft opnieuw te installeren. Tijdens een les gebeurt
+ * er niets: dan wacht de update tot de volgende keer.
+ */
+export function autoUpdateWhenHidden(hidden: boolean): boolean {
+  if (!hidden || !state.needRefresh || state.updating || !doUpdate) return false;
+  if (isLessonActive()) return false;
+  void applyUpdate();
+  return true;
+}
+
 /** Moet de melding "Er is een nieuwe versie" nu zichtbaar zijn? */
 export const shouldShowUpdate = (s: UpdateState = state) => s.needRefresh && !s.lessonActive && !s.updating;
 
@@ -111,8 +125,9 @@ export function __simulateUpdate(fn: (reload?: boolean) => Promise<void> = async
 
 /**
  * Registreert de service worker (één keer, vanuit main.tsx).
- * Zoekt elk uur en bij terugkeer naar de app naar een nieuwe versie,
- * maar installeert die nooit zonder toestemming.
+ * Zoekt elk uur en bij terugkeer naar de app naar een nieuwe versie.
+ * Installeert die nooit tijdens een les: ofwel via de knop "Bijwerken",
+ * ofwel vanzelf wanneer de app naar de achtergrond gaat (autoUpdateWhenHidden).
  */
 export async function initUpdates() {
   if (started || typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
@@ -127,7 +142,10 @@ export async function initUpdates() {
     onRegisteredSW(_url, reg) {
       if (!reg) return;
       const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+        else autoUpdateWhenHidden(true);
+      });
       setInterval(check, 60 * 60 * 1000);
     }
   });

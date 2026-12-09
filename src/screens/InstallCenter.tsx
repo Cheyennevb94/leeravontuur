@@ -6,6 +6,7 @@ import { CheckCircle2, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { canPromptInstall, detectPlatform, isInstalled, onInstallChange, promptInstall, type Platform } from '../pwa/install';
 import { applyUpdate, getUpdateState, subscribeUpdate } from '../pwa/update';
 import { makeQr, qrPath } from '../pwa/qr';
+import { VersionLine } from '../components/VersionLine';
 
 type Target = 'android' | 'iphone' | 'ipad' | 'windows';
 
@@ -160,6 +161,7 @@ export function InstallCenter() {
 
       <div className="card space-y-2" aria-live="polite">
         <h3 className="font-bold">Updates</h3>
+        <VersionLine notes />
         {upd.needRefresh ? (
           <>
             <p>Er is een nieuwe versie. Bijwerken wist geen gegevens.</p>

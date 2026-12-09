@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { detectPlatform } from './install';
-import { LESSON_FLAG_KEY, LESSON_FLAG_MAX_MS, __simulateUpdate, applyUpdate, dismissUpdate, getUpdateState, isBusyRoute, isLessonActive, setLessonActive, shouldShowUpdate } from './update';
+import { LESSON_FLAG_KEY, LESSON_FLAG_MAX_MS, __simulateUpdate, applyUpdate, autoUpdateWhenHidden, dismissUpdate, getUpdateState, isBusyRoute, isLessonActive, setLessonActive, shouldShowUpdate } from './update';
 import { UpdateBanner } from './UpdateBanner';
 import { InstallCenter, shareUrl } from '../screens/InstallCenter';
 
@@ -78,6 +78,35 @@ describe('veilige updates', () => {
     expect(screen.getByText(/Er is een nieuwe versie/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sluiten' }));
     expect(screen.queryByText(/nieuwe versie/)).toBeNull();
+  });
+});
+
+describe('automatisch bijwerken', () => {
+  it('werkt vanzelf bij als de app naar de achtergrond gaat en er geen les bezig is', () => {
+    const update = vi.fn(async () => {});
+    __simulateUpdate(update);
+    expect(autoUpdateWhenHidden(false)).toBe(false);
+    expect(autoUpdateWhenHidden(true)).toBe(true);
+    expect(update).toHaveBeenCalledWith(true);
+  });
+  it('werkt nooit vanzelf bij tijdens een les', () => {
+    const update = vi.fn(async () => {});
+    __simulateUpdate(update);
+    setLessonActive(true);
+    expect(autoUpdateWhenHidden(true)).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+  });
+  it('doet niets zonder klaarstaande update', () => {
+    dismissUpdate();
+    expect(autoUpdateWhenHidden(true)).toBe(false);
+  });
+});
+
+describe('wat is er nieuw', () => {
+  it('de nieuwste notitie hoort bij de versie in package.json', async () => {
+    const { latestNote } = await import('./releaseNotes');
+    const pkg = await import('../../package.json');
+    expect(latestNote().version).toBe(pkg.version);
   });
 });
 

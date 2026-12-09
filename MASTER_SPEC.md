@@ -1376,3 +1376,10 @@ Geef mij uiteindelijk een duidelijk Nederlandstalig eindrapport met uitgevoerde 
 Letterlijke tekst: zie AUDIT_FASE_8DEC.md (bericht van de eigenaar). Twee referentiebeelden (avatarstudio, kledingkast, winterkasteel-eiland, huisdieren) dienen enkel als stijlinspiratie; alle graphics zijn origineel.
 
 Status: uitgevoerd op de testversie (7.0.0-alpha.5), zie VERSLAG_AUDIT_8DEC.md.
+
+
+# Deel 4 — Inclusief leren, welkomstpagina en demo (ontvangen 8 december 2026, 21:41)
+
+Samenvatting zonder persoonlijke gegevens: zie INCLUSIEF_FASE_8DEC.md.
+
+Status: uitgevoerd in 7.0.0-alpha.6, zie VERSLAG_INCLUSIEF_9DEC.md en IMPLEMENTATION_STATUS.md.

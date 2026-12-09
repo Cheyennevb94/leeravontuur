@@ -1,9 +1,10 @@
-import { Lock, Smartphone, Plus } from 'lucide-react';
+import { Info, Lock, Smartphone, Plus } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { Avatar, Page } from '../components/ui';
 import { getTheme } from '../themes/themes';
 import { gradeLabel } from '../domain/grades';
 import { Lumi } from '../components/art/Lumi';
+import { VersionLine } from '../components/VersionLine';
 
 export function ProfilePicker() {
   const { profiles, selectChild, go } = useApp();
@@ -48,6 +49,12 @@ export function ProfilePicker() {
         <button className="btn btn-ghost" onClick={() => go({ name: 'gsmOuder' })}>
           <Smartphone aria-hidden size={20} /> Ouder op gsm
         </button>
+      </div>
+      <div className="mt-6 flex flex-col items-center gap-2 text-center">
+        <button className="btn btn-ghost" onClick={() => go({ name: 'welcome' })}>
+          <Info aria-hidden size={20} /> Over Mijn Leeravontuur
+        </button>
+        <VersionLine notes />
       </div>
     </Page>
   );
