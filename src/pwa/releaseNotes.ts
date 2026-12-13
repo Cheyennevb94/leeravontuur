@@ -4,6 +4,11 @@ export interface ReleaseNote { version: string; date: string; items: string[] }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '7.0.0-alpha.7',
+    date: '13 december 2026',
+    items: ['Deelbare demolink: wie /?demo=1 opent, ziet meteen de demo met verzonnen voorbeelden. Er wordt niets bewaard.']
+  },
+  {
     version: '7.0.0-alpha.6',
     date: '9 december 2026',
     items: [

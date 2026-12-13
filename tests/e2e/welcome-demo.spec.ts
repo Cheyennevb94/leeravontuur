@@ -205,6 +205,16 @@ test('bestaande gebruiker: rechtstreeks naar de profielkeuze; demo laat het prof
   await expect(page.getByTestId('app-versie').first()).toHaveText(`Versie ${VERSION}`);
 });
 
+test('deelbare demolink ?demo=1: opent meteen de demo, ook op een toestel met profielen, zonder iets te bewaren', async ({ page }) => {
+  await page.goto('/');
+  await createProfile(page, 'Noor', 2, { firstTime: true });
+  const before = await storageSnapshot(page);
+  await page.goto('/?demo=1');
+  await expect(page.getByText('Voorbeeld met fictieve gegevens').first()).toBeVisible();
+  await playAllDemos(page);
+  expect(await storageSnapshot(page)).toEqual(before);
+});
+
 test('screenshots welkomstpagina en demo’s (enkel met LV_SHOTS)', async ({ browser }) => {
   test.skip(!SHOTS, 'Zet LV_SHOTS=<map> om screenshots te maken.');
   test.setTimeout(300_000);
