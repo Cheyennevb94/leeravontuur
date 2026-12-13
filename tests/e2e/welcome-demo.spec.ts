@@ -34,6 +34,40 @@ async function storageSnapshot(page: Page) {
   });
 }
 
+/** Rondleiding 'Probeer zonder account': lezen met Leeshulp, rekensom met groepjes, avatar. */
+async function playTour(page: Page, shot?: (name: string) => Promise<void>) {
+  await expect(page.getByRole('heading', { level: 1, name: 'Lezen met Leeshulp' })).toBeVisible();
+  await page.getByRole('button', { name: /^Leeshulp/ }).click();
+  await expect(page.getByLabel('Leesliniaal')).toBeChecked();
+  await page.getByRole('button', { name: 'Regel lager' }).click();
+  await expect(page.getByRole('group', { name: 'Voorlezen' })).toBeVisible();
+  await shot?.('rondleiding-1-lezen');
+  // één vraag tegelijk
+  await expect(page.getByText('Vraag 1 van 2')).toBeVisible();
+  await page.getByRole('group', { name: 'Wat trekt Sami aan?' }).getByRole('button', { name: 'zijn muts' }).click();
+  await expect(page.getByText(/Bijna\. Kijk in de tweede zin/)).toBeVisible();
+  await page.getByRole('group', { name: 'Wat trekt Sami aan?' }).getByRole('button', { name: 'zijn warme laarzen' }).click();
+  await page.getByRole('button', { name: 'Volgende' }).click();
+  await page.getByRole('group', { name: 'Wat wordt de neus van de sneeuwman?' }).getByRole('button', { name: 'een wortel' }).click();
+  await page.getByRole('button', { name: 'Volgende' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Rekenen met groepjes' })).toBeVisible();
+  await expect(page.getByText(/Dus 2 × 4 = 8/)).toBeVisible();
+  await page.getByRole('button', { name: 'Ik snap het, geef mij een vraag' }).click();
+  await page.getByRole('group', { name: '3 maal 4' }).getByRole('button', { name: '12', exact: true }).click();
+  await expect(page.getByText('✔ Juist! 4 + 4 + 4 = 12.')).toBeVisible();
+  await shot?.('rondleiding-2-rekenen');
+  await page.getByRole('button', { name: 'Volgende' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Maak je figuur' })).toBeVisible();
+  await page.getByRole('button', { name: 'Krullen' }).click();
+  await page.getByRole('button', { name: 'Verhaalheld' }).click();
+  await expect(page.getByRole('img', { name: 'Jouw figuur' })).toBeVisible();
+  await shot?.('rondleiding-3-avatar');
+  await page.getByRole('button', { name: 'Klaar' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Goed gedaan!' })).toBeVisible();
+}
+
 /** Opent elke demo en doet er iets in (zonder iets te bewaren). */
 async function playAllDemos(page: Page, shot?: (name: string) => Promise<void>) {
   const open = async (title: string) => {
@@ -129,7 +163,7 @@ test('nieuwe bezoeker ziet de welkomstpagina met versie, knoppen en uitleg', asy
   await expect(page.getByRole('heading', { level: 1, name: 'Mijn Leeravontuur' })).toBeVisible();
   await expect(page.getByText('Samen leren, spelen en groeien!')).toBeVisible();
   await expect(page.getByTestId('app-versie')).toHaveText(`Versie ${VERSION}`);
-  for (const b of ['Gratis uitproberen', 'Account aanmaken', 'Aanmelden']) await expect(page.getByRole('button', { name: b }).first()).toBeVisible();
+  for (const b of ['Probeer zonder account', 'Profiel aanmaken', 'Aanmelden']) await expect(page.getByRole('button', { name: b }).first()).toBeVisible();
   await expect(page.getByText(/leesmoeilijkheden zoals dyslexie/)).toBeVisible();
   await expect(page.getByText(/vervangt geen school of logopedist/)).toBeVisible();
   await expect(page.getByText(/maximum € 2 per maand per gezin/)).toBeVisible();
@@ -141,7 +175,7 @@ test('nieuwe bezoeker ziet de welkomstpagina met versie, knoppen en uitleg', asy
   await expect(page.getByRole('heading', { name: /Ouder op gsm/ }).first()).toBeVisible();
   // Account aanmaken → profiel maken (eerst de pincode van de ouder)
   await page.goto('/');
-  await page.getByRole('button', { name: 'Account aanmaken' }).first().click();
+  await page.getByRole('button', { name: 'Profiel aanmaken' }).first().click();
   await expect(page.getByLabel('Pincode', { exact: true })).toBeVisible();
 });
 
@@ -149,10 +183,14 @@ test('demo: 10 demo’s, niets in IndexedDB of web storage, enkel eigen oorspron
   const origin = new URL(baseURL!).origin;
   const net = watchRequests(page, origin);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Gratis uitproberen' }).first().click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Probeer Mijn Leeravontuur' })).toBeVisible();
+  await page.getByRole('button', { name: 'Probeer zonder account' }).first().click();
   await expect(page.getByText('Voorbeeld met fictieve gegevens')).toBeVisible();
   const before = await storageSnapshot(page);
+  // Geen naam of e-mailadres gevraagd
+  await expect(page.locator('input[type="email"], input[type="text"]')).toHaveCount(0);
+  await playTour(page);
+  await page.getByRole('button', { name: 'Meer voorbeelden bekijken' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Probeer Mijn Leeravontuur' })).toBeVisible();
 
   // Leerjaarkeuze met voorbeeldoefeningen uit het programma
   for (const g of ['1ste leerjaar', '6de leerjaar', '3de leerjaar']) {
@@ -172,7 +210,7 @@ test('demo: 10 demo’s, niets in IndexedDB of web storage, enkel eigen oorspron
   expect(net.scripts.length).toBeGreaterThan(0);
   expect(net.scripts.some((t) => /supabase-js|GoTrueClient/.test(t))).toBe(false);
 
-  await page.getByRole('button', { name: 'Account aanmaken' }).click();
+  await page.getByRole('button', { name: 'Profiel aanmaken' }).click();
   await expect(page.getByLabel('Pincode', { exact: true })).toBeVisible();
 });
 
@@ -188,11 +226,14 @@ test('bestaande gebruiker: rechtstreeks naar de profielkeuze; demo laat het prof
   const before = await storageSnapshot(page);
   await page.getByRole('button', { name: 'Over Mijn Leeravontuur' }).click();
   await expect(page.getByText('Samen leren, spelen en groeien!')).toBeVisible();
-  await page.getByRole('button', { name: 'Gratis uitproberen' }).first().click();
+  await expect(page.getByTestId('welkom-terug')).toBeVisible();
+  await page.getByRole('button', { name: 'Probeer zonder account' }).first().click();
+  await playTour(page);
+  await page.getByRole('button', { name: 'Meer voorbeelden bekijken' }).click();
   await playAllDemos(page);
   expect(await storageSnapshot(page)).toEqual(before);
   await page.getByRole('button', { name: 'Terug' }).click();
-  await page.getByRole('button', { name: 'Terug naar de profielen' }).click();
+  await page.getByRole('button', { name: 'Verder naar mijn profiel' }).click();
   await expect(page.getByRole('button', { name: /Yara/ })).toBeVisible();
 
   // Versienummer ook in het installatiecentrum en het testcentrum
@@ -211,7 +252,43 @@ test('deelbare demolink ?demo=1: opent meteen de demo, ook op een toestel met pr
   const before = await storageSnapshot(page);
   await page.goto('/?demo=1');
   await expect(page.getByText('Voorbeeld met fictieve gegevens').first()).toBeVisible();
+  await playTour(page);
+  await expect(page.getByRole('button', { name: 'Verder naar mijn profiel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Meer voorbeelden bekijken' }).click();
   await playAllDemos(page);
+  expect(await storageSnapshot(page)).toEqual(before);
+});
+
+test('welkomstlink ?welkom=1 met een bestaand profiel: welkomstpagina + knop naar het profiel; gewone start blijft kort', async ({ page }) => {
+  await page.goto('/');
+  await createProfile(page, 'Sami', 3, { firstTime: true });
+  await page.evaluate(() => sessionStorage.clear());
+  const before = await storageSnapshot(page);
+  await page.goto('/?welkom=1');
+  await expect(page.getByText('Samen leren, spelen en groeien!')).toBeVisible();
+  await expect(page.getByTestId('welkom-terug')).toContainText('Welkom terug!');
+  await page.getByRole('button', { name: 'Verder naar mijn profiel' }).click();
+  await expect(page.getByRole('button', { name: /Sami/ })).toBeVisible();
+  // gewone startroute voor terugkerende kinderen: meteen de profielkeuze
+  await page.goto('/');
+  await expect(page.getByText('Wie gaat er op avontuur?')).toBeVisible();
+  await expect(page.getByText('Samen leren, spelen en groeien!')).toHaveCount(0);
+  expect(await storageSnapshot(page)).toEqual(before);
+});
+
+test('testpreview ?stijlen=1: drie avatarstijlen naast elkaar, niets bewaard', async ({ page }) => {
+  await page.goto('/');
+  await createProfile(page, 'Lina', 3, { firstTime: true });
+  const before = await storageSnapshot(page);
+  await page.goto('/?stijlen=1');
+  await expect(page.getByRole('heading', { level: 1, name: 'Welke avatar vind jij het mooist?' })).toBeVisible();
+  for (const t of ['Verhaalheld', 'Cartoonheld', 'Fantasieheld']) {
+    await expect(page.getByRole('heading', { level: 3, name: new RegExp(t) })).toBeVisible();
+    for (const v of ['van voren', 'op driekwart', 'op het dashboard']) await expect(page.getByRole('img', { name: `${t} ${v}` })).toBeVisible();
+  }
+  await page.getByRole('button', { name: '2. Cartoonheld' }).click();
+  await page.getByRole('button', { name: 'Hoofddoek' }).click();
+  await page.getByRole('button', { name: 'Zwaaien' }).click();
   expect(await storageSnapshot(page)).toEqual(before);
 });
 
@@ -230,9 +307,19 @@ test('screenshots welkomstpagina en demo’s (enkel met LV_SHOTS)', async ({ bro
     await page.screenshot({ path: `${SHOTS}/welkom-${vp.n}-${vp.w}x${vp.h}-boven.png` });
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(scroll, `horizontale scroll op ${vp.w}px`).toBeLessThanOrEqual(0);
-    await page.getByRole('button', { name: 'Gratis uitproberen' }).first().click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Probeer Mijn Leeravontuur' })).toBeVisible();
+    await page.getByRole('button', { name: 'Probeer zonder account' }).first().click();
     await dismissToast(page);
+    await playTour(page, async (name) => {
+      await page.waitForTimeout(name.includes('avatar') ? 2500 : 150);
+      await page.screenshot({ path: `${SHOTS}/${name}-${vp.n}-${vp.w}x${vp.h}.png`, fullPage: true });
+    });
+    await page.goto('/?stijlen=1');
+    await page.waitForTimeout(6000);
+    await page.screenshot({ path: `${SHOTS}/stijlen-${vp.n}-${vp.w}x${vp.h}.png`, fullPage: true });
+    await page.goto('/?demo=1');
+    await playTour(page);
+    await page.getByRole('button', { name: 'Meer voorbeelden bekijken' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Probeer Mijn Leeravontuur' })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/demo-${vp.n}-${vp.w}x${vp.h}-menu.png`, fullPage: true });
     await playAllDemos(page, async (name) => {
       await page.waitForTimeout(name === 'wereld' ? 2500 : 150);

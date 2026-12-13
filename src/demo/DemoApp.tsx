@@ -39,7 +39,7 @@ export function DemoApp() {
   const toMenu = () => { setOpen(null); window.scrollTo?.(0, 0); };
 
   const create = (
-    <button type="button" className="btn" onClick={() => go({ name: 'onboarding' })}><UserPlus aria-hidden size={22} /> Account aanmaken</button>
+    <button type="button" className="btn" onClick={() => go({ name: 'onboarding' })}><UserPlus aria-hidden size={22} /> Profiel aanmaken</button>
   );
 
   return (

@@ -34,6 +34,10 @@ export type Route =
   // Inclusief 8/12: openbare welkomstpagina en demo zonder account.
   | { name: 'welcome' }
   | { name: 'demo' }
+  // Herontwerp 13/12: 'demo' = rondleiding van 2 minuten, 'demoMenu' = de tien losse demo's.
+  | { name: 'demoMenu' }
+  // Herontwerp 13/12: testpreview met drie avatarstijlen (?stijlen=1).
+  | { name: 'stijlen' }
   // Inclusief 8/12: lees- en spellingatelier.
   | { name: 'atelier' };
 
@@ -58,6 +62,7 @@ export function initialRoute(search = typeof location !== 'undefined' ? location
   if (/[?&](ouder|herstel)=1/.test(search) || /access_token=|error_description=/.test(hash)) return { name: 'gsmOuder' };
   if (/[?&]demo(=1)?(&|$)/.test(search)) return { name: 'demo' };
   if (/[?&]welkom(=1)?(&|$)/.test(search)) return { name: 'welcome' };
+  if (/[?&]stijlen(=1)?(&|$)/.test(search)) return { name: 'stijlen' };
   return { name: 'pick' };
 }
 

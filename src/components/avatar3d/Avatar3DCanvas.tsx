@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { AvatarAnimation, AvatarLook } from '../../domain/avatar';
 import { animateAvatar, buildAvatarMesh, disposeAvatarMesh, resetPose } from './buildAvatar';
 import { frameCamera, prepareRenderer, setupLights, type Framing } from './stage';
+import { buildStyledAvatar, frameStyled, type AvatarStyle } from './styled';
 
 export interface AvatarControls {
   rotate(deltaRad: number): void;
@@ -28,6 +29,10 @@ export interface Avatar3DCanvasProps {
   className?: string;
   onControls?: (c: AvatarControls | null) => void;
   onFail?: () => void;
+  /** Herontwerp 13/12: een van de drie nieuwe stijlen i.p.v. het chibi-figuur. */
+  styleId?: AvatarStyle;
+  /** Wereld (JS-maand) voor de fantasiestijl. */
+  month?: number;
 }
 
 function sparkleTexture(): THREE.CanvasTexture {
@@ -44,7 +49,7 @@ function sparkleTexture(): THREE.CanvasTexture {
   return t;
 }
 
-export default function Avatar3DCanvas({ look, framing = 'volledig', animation, reducedMotion = false, interactive = false, sparkles = false, className, onControls, onFail }: Avatar3DCanvasProps) {
+export default function Avatar3DCanvas({ look, framing = 'volledig', animation, reducedMotion = false, interactive = false, sparkles = false, className, onControls, onFail, styleId, month }: Avatar3DCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ setLook(l: AvatarLook): void; play(a: AvatarAnimation): void } | null>(null);
   const lookRef = useRef(look);
@@ -79,9 +84,11 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
     const camera = new THREE.PerspectiveCamera(28, width() / height(), 0.1, 60);
     const lights = setupLights(scene, renderer);
 
-    let figure = buildAvatarMesh(lookRef.current, { pet: framing === 'volledig' });
+    const build = (l: AvatarLook) => (styleId ? buildStyledAvatar(l, styleId, { month }) : buildAvatarMesh(l, { pet: framing === 'volledig' }));
+    const place = (l: AvatarLook) => (styleId ? frameStyled(camera, figure, framing) : frameCamera(camera, framing, framing === 'volledig' && l.pet !== 'geen'));
+    let figure = build(lookRef.current);
     scene.add(figure);
-    let target = frameCamera(camera, framing, framing === 'volledig' && lookRef.current.pet !== 'geen');
+    let target = place(lookRef.current);
     const baseDist = camera.position.distanceTo(target);
 
     // glinsters
@@ -147,9 +154,9 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
       setLook(l) {
         scene.remove(figure);
         disposeAvatarMesh(figure);
-        figure = buildAvatarMesh(l, { pet: framing === 'volledig' });
+        figure = build(l);
         scene.add(figure);
-        if (!controls) target = frameCamera(camera, framing, framing === 'volledig' && l.pet !== 'geen');
+        if (!controls) target = place(l);
         kick();
       },
       play(name) {
@@ -179,7 +186,7 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
         kick();
       },
       reset() {
-        target = frameCamera(camera, framing, framing === 'volledig' && lookRef.current.pet !== 'geen');
+        target = place(lookRef.current);
         if (controls) { controls.target.copy(target); controls.update(); }
         figure.rotation.y = 0;
         kick();
@@ -191,7 +198,7 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
       camera.updateProjectionMatrix();
       renderer.setSize(width(), height());
       // Nieuwe maat (bv. na het laden of draaien van het scherm): opnieuw kadreren.
-      target = frameCamera(camera, framing, framing === 'volledig' && lookRef.current.pet !== 'geen');
+      target = place(lookRef.current);
       if (controls) {
         const d = camera.position.distanceTo(target);
         controls.target.copy(target);
@@ -221,7 +228,7 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [framing, interactive, reducedMotion, sparkles]);
+  }, [framing, interactive, reducedMotion, sparkles, styleId, month]);
 
   // Ander uiterlijk: enkel het figuur opnieuw opbouwen (renderer en camera blijven).
   const lookKey = JSON.stringify(look);

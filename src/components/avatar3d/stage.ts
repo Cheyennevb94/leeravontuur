@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { AvatarLook } from '../../domain/avatar';
 import { buildAvatarMesh, disposeAvatarMesh } from './buildAvatar';
+import { buildStyledAvatar, frameStyled, type AvatarStyle } from './styled';
 
 export type Framing = 'volledig' | 'portret';
 
@@ -97,6 +98,34 @@ export function snapshotAvatar(look: AvatarLook, px: number, framing: Framing): 
   const g = buildAvatarMesh(look, { pet: framing === 'volledig', shadow: framing === 'volledig', detail: size < 140 ? 'laag' : 'normaal' });
   s.scene.add(g);
   frameCamera(s.camera, framing, framing === 'volledig' && look.pet !== 'geen', framing === 'volledig' ? 1.15 : 1);
+  s.renderer.render(s.scene, s.camera);
+  const url = s.renderer.domElement.toDataURL('image/png');
+  s.scene.remove(g);
+  disposeAvatarMesh(g);
+  if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value as string);
+  cache.set(key, url);
+  releaseSoon();
+  return url;
+}
+
+/**
+ * PNG van een gestileerde avatar (herontwerp 13/12), van voren (yaw 0) of op
+ * driekwart (yaw ±0,6). Zelfde gedeelde renderer en cache als hierboven.
+ */
+export function snapshotStyled(look: AvatarLook, style: AvatarStyle, px: number, framing: Framing, yaw = 0, month?: number): string {
+  const size = Math.max(32, Math.min(768, Math.round(px)));
+  const key = `stijl|${style}|${framing}|${size}|${yaw}|${month ?? ''}|${JSON.stringify(look)}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const s = getShared();
+  s.renderer.setPixelRatio(1);
+  s.renderer.setSize(size, size, false);
+  s.camera.aspect = 1;
+  s.camera.updateProjectionMatrix();
+  const g = buildStyledAvatar(look, style, { month, shadow: framing === 'volledig', detail: size < 140 ? 'laag' : 'normaal' });
+  g.rotation.y = yaw;
+  s.scene.add(g);
+  frameStyled(s.camera, g, framing);
   s.renderer.render(s.scene, s.camera);
   const url = s.renderer.domElement.toDataURL('image/png');
   s.scene.remove(g);

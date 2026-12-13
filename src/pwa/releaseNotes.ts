@@ -4,6 +4,15 @@ export interface ReleaseNote { version: string; date: string; items: string[] }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '7.1.0-alpha.1',
+    date: '13 december 2026',
+    items: [
+      'Testversie: drie nieuwe avatarstijlen om te vergelijken (/?stijlen=1). Je eigen avatar verandert nog niet.',
+      'Nieuw: “Probeer zonder account”, een korte rondleiding met Leeshulp, een rekensom met groepjes en een avatar.',
+      'De welkomstlink (/?welkom=1) toont nu ook met een bestaand profiel een knop “Verder naar mijn profiel”.'
+    ]
+  },
+  {
     version: '7.0.0-alpha.7',
     date: '13 december 2026',
     items: ['Deelbare demolink: wie /?demo=1 opent, ziet meteen de demo met verzonnen voorbeelden. Er wordt niets bewaard.']

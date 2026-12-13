@@ -86,3 +86,23 @@
 
 .wl-apples { display: flex; flex-wrap: wrap; gap: .25rem .6rem; font-size: 1.35rem; }
 .wl-apples span { white-space: nowrap; }
+
+/* Herontwerp 13/12: drie avatarstijlen naast elkaar */
+.stijl-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); list-style: none; padding: 0; }
+.stijl-nr { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 999px; background: var(--c-primary, #0e7490); color: #fff; font-size: 1.2rem; margin-right: .3rem; }
+
+/* Rondleiding 'Probeer zonder account' */
+.tour-steps { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; counter-reset: st; }
+.tour-steps li { counter-increment: st; padding: .35rem .8rem; border-radius: 999px; background: var(--c-soft); font-weight: 700; font-size: .95rem; }
+.tour-steps li::before { content: counter(st) ". "; }
+.tour-steps li[aria-current="step"] { background: var(--c-primary, #0e7490); color: #fff; }
+.tour-steps li.done::before { content: "✔ "; }
+.tour-groups { display: flex; flex-wrap: wrap; gap: .8rem; }
+.tour-group { display: grid; grid-template-columns: repeat(2, 1.6rem); gap: .35rem; padding: .6rem; border-radius: 1rem; border: 3px dashed color-mix(in srgb, var(--c-ink) 30%, transparent); background: #fff; }
+.tour-dot { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffb3a1, #e8553f); box-shadow: inset 0 -2px 0 rgba(0,0,0,.15); }
+.leeshulp-btn { background: #ffe58a; color: #3b2a00; border-color: #c79a1e; }
+.leeshulp-btn[aria-pressed="true"] { background: #ffd23f; }
+.wl-hero-cta { font-size: 1.25rem; min-height: 3.75rem; padding-inline: 1.6rem; }
+.wl-back-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem 1.25rem; border-radius: 1.25rem; background: #fff; border: 3px solid var(--c-primary, #0e7490); margin-bottom: 1rem; }
+.wl-link { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; color: var(--c-ink); background: none; border: 0; padding: 0; cursor: pointer; }
+@media (max-width: 480px) { .tour-steps { display: none; } }

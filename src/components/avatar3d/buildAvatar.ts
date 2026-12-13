@@ -1166,9 +1166,15 @@ export function disposeAvatarMesh(g: THREE.Object3D) {
 export const ANIMATION_SECONDS: Record<AvatarAnimation, number> = { zwaaien: 2.4, wandelen: 3.2, springen: 1.8, dansen: 3.6, juichen: 2.4 };
 
 /** Rustpositie terugzetten. */
+/** Heuphoogte van de rig (de gestileerde avatars van styled.ts hebben andere verhoudingen). */
+function hipOf(r: AvatarRig): number {
+  return (r as AvatarRig & { hipY?: number }).hipY ?? HIP_Y;
+}
+
 export function resetPose(g: THREE.Object3D) {
   const r = g.userData.rig as AvatarRig | undefined;
   if (!r) return;
+  const HIP_Y = hipOf(r);
   r.body.position.set(0, 0, 0); r.body.rotation.set(0, 0, 0); r.body.scale.set(1, 1, 1);
   r.head.rotation.set(0, 0, 0);
   r.armL.rotation.set(0, 0, 0.16); r.armR.rotation.set(0, 0, -0.16);
@@ -1185,6 +1191,7 @@ export function resetPose(g: THREE.Object3D) {
 export function animateAvatar(g: THREE.Object3D, name: AvatarAnimation, t: number, reducedMotion = false): boolean {
   const r = g.userData.rig as AvatarRig | undefined;
   if (!r) return false;
+  const HIP_Y = hipOf(r);
   resetPose(g);
   const dur = ANIMATION_SECONDS[name];
   if (reducedMotion) {
