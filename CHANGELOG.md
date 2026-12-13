@@ -1,5 +1,8 @@
 # Changelog
 
+## 7.0.0-alpha.7 (13 december 2026)
+- Deelbare demolink `/?demo=1` (en `/?welkom=1` voor de welkomstpagina): opent meteen de demo met fictieve gegevens, ook op een toestel met profielen. Niets bewaard, niets verstuurd (e2e-getest).
+
 ## 7.0.0-alpha.6 (9 december 2026: inclusief leren, welkomstpagina en demo)
 - Leesmodus voor het kind (ouder zet hem aan per kind): OpenDyslexic, Arial of Verdana, grotere letters, letter-, woord- en regelafstand, rustige achtergrond, leesliniaal, lettergrepen en klankgroepen, woorden aantikken, voorlezen met markering. Arabisch blijft in Noto Naskh.
 - Oudertab **Persoonlijke leerondersteuning** (met live voorbeeld) en tab **Leeranalyse** (spellingregels, woorden en klanken, gebruikte hulp, oefenblad en voortgangsrapport lokaal afdrukken).

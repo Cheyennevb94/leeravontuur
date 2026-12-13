@@ -53,9 +53,17 @@ interface Ctx {
 
 const AppCtx = createContext<Ctx | null>(null);
 
+/** Startscherm uit de adresbalk. ?demo=1 is een deelbare link naar de demo (verzonnen gegevens, niets bewaard). */
+export function initialRoute(search = typeof location !== 'undefined' ? location.search : '', hash = typeof location !== 'undefined' ? location.hash : ''): Route {
+  if (/[?&](ouder|herstel)=1/.test(search) || /access_token=|error_description=/.test(hash)) return { name: 'gsmOuder' };
+  if (/[?&]demo(=1)?(&|$)/.test(search)) return { name: 'demo' };
+  if (/[?&]welkom(=1)?(&|$)/.test(search)) return { name: 'welcome' };
+  return { name: 'pick' };
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   // Terug van de aanmeldlink in de e-mail: meteen naar 'Ouder op gsm'.
-  const [route, setRoute] = useState<Route>(() => (typeof location !== 'undefined' && (/[?&](ouder|herstel)=1/.test(location.search) || /access_token=|error_description=/.test(location.hash)) ? { name: 'gsmOuder' } : { name: 'pick' }) as Route);
+  const [route, setRoute] = useState<Route>(() => initialRoute());
   const [profiles, setProfiles] = useState<ChildProfile[]>([]);
   const [childId, setChildId] = useState<string | null>(() => sessionStorage.getItem('childId'));
   const [balance, setBalance] = useState({ xp: 0, coins: 0 });

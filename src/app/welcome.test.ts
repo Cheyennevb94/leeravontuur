@@ -13,3 +13,15 @@ describe('welkomstpagina: wie ziet ze bij het opstarten?', () => {
     expect(shouldShowWelcome(0, true)).toBe(false);
   });
 });
+
+describe('deelbare demolink', () => {
+  it('?demo=1 opent de demo, ?welkom=1 de welkomstpagina, ouderlink blijft voorrang hebben', async () => {
+    const { initialRoute } = await import('./AppContext');
+    expect(initialRoute('?demo=1', '')).toEqual({ name: 'demo' });
+    expect(initialRoute('?demo', '')).toEqual({ name: 'demo' });
+    expect(initialRoute('?welkom=1', '')).toEqual({ name: 'welcome' });
+    expect(initialRoute('?ouder=1&demo=1', '')).toEqual({ name: 'gsmOuder' });
+    expect(initialRoute('', '')).toEqual({ name: 'pick' });
+    expect(initialRoute('?demonstratie=1', '')).toEqual({ name: 'pick' });
+  });
+});
