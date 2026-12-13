@@ -57,7 +57,7 @@ export async function syncTablet(): Promise<SyncReport | null> {
     const r = await fullSync(sb, fid, profiles.map((p) => p.id), { extra, reports: extra && hs.syncReports === true });
     pushed += r.pushed;
     pulled += r.pulled;
-    if (r.newChildren.length) window.dispatchEvent(new Event('lv-profiles-changed'));
+    if (r.newChildren.length || r.pulled) window.dispatchEvent(new Event('lv-profiles-changed'));
   }
   // Ouderinstellingen uit de cloud gelden op de tablet (enkel een ouder kan ze wijzigen).
   const { data: fam } = await sb.from('families').select('ai_enabled, ai_consent_at, photos_to_ai, monthly_budget_eur, daily_ai_limit, ai_mode, online_speech').maybeSingle();
@@ -177,6 +177,30 @@ export async function remoteChildren() {
   const sb = await supabase();
   const { data } = await sb.from('children').select('id, display_name, grade').order('display_name');
   return (data ?? []) as { id: string; display_name: string; grade: number }[];
+}
+/** Gsm: lees of Arabisch en islamitische inhoud aan staat (uit het gesynchroniseerde profiel). null = tablet nog niet gesynchroniseerd. */
+export async function remoteArabic(childId: string): Promise<boolean | null> {
+  const sb = await supabase();
+  const { data } = await sb.from('child_records').select('payload').eq('store', 'profile').eq('id', childId).maybeSingle();
+  const p = (data as { payload?: { arabicEnabled?: unknown } } | null)?.payload;
+  return p ? p.arabicEnabled === true : null;
+}
+/**
+ * Gsm: zet Arabisch en islamitische inhoud aan of uit voor één kind. Schrijft een
+ * nieuwere versie van het profiel; de tablet neemt die over bij de volgende sync.
+ * Enkel dit ene veld verandert; de rest van het profiel blijft zoals de tablet het stuurde.
+ */
+export async function remoteSetArabic(childId: string, on: boolean): Promise<void> {
+  const sb = await supabase();
+  const { data, error } = await sb.from('child_records').select('payload, updated_at').eq('store', 'profile').eq('id', childId).maybeSingle();
+  if (error) throw new Error('Kon het profiel niet ophalen. Is er internet?');
+  const row = data as { payload: Record<string, unknown>; updated_at: string } | null;
+  if (!row) throw new Error('Zet op de tablet eerst "Voortgang synchroniseren" aan (Voor ouders › Gezin & apparaten).');
+  // Altijd nieuwer dan de laatste versie, ook als de klok van de tablet wat voorloopt.
+  const when = new Date(Math.max(Date.now(), new Date(row.updated_at).getTime() + 1000)).toISOString();
+  const payload = { ...row.payload, arabicEnabled: on, updatedAt: when };
+  const { data: upd, error: e2 } = await sb.from('child_records').update({ payload, updated_at: when }).eq('store', 'profile').eq('id', childId).select('updated_at');
+  if (e2 || !upd?.length) throw new Error('Opslaan lukte niet. Probeer opnieuw.');
 }
 export async function remoteBalance(childId: string): Promise<{ xp: number; coins: number }> {
   const sb = await supabase();

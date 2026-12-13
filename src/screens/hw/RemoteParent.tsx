@@ -9,7 +9,7 @@ import { useApp } from '../../app/AppContext';
 import { Page, TopBar } from '../../components/ui';
 import { cloudConfigured, cloudStatus, type CloudStatus } from '../../ai/cloud';
 import type { LearningSummary } from '../../sync/sync';
-import { remoteAddHomework, remoteChildren, remoteDeleteList, remoteLists, remoteSaveList, remoteSaveTest, remoteSummary, remoteTests } from '../../sync/sync';
+import { remoteAddHomework, remoteArabic, remoteSetArabic, remoteChildren, remoteDeleteList, remoteLists, remoteSaveList, remoteSaveTest, remoteSummary, remoteTests } from '../../sync/sync';
 import type { HwSummary } from '../../homework/hwStats';
 import type { HwSubject, PlannedTest, WordList } from '../../homework/types';
 import { FamilyAiCloud, HwSummaryView, SUBJECT_NAMES, TestForm, WordListForm } from './ParentHw';
@@ -82,6 +82,7 @@ function RemoteChild({ childId }: { childId: string }) {
   useEffect(() => { load(); }, [childId]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="grid gap-4">
+      <ArabicSwitch childId={childId} />
       {sum ? <><p className="text-sm">Laatste update van de tablet: {new Date(sum.updated_at).toLocaleString('nl-BE')}</p>{sum.payload.learning && <LearningView l={sum.payload.learning} />}<HwSummaryView s={sum.payload} /></> : <p className="card">Nog geen samenvatting. Ze komt na de eerste synchronisatie van de tablet.</p>}
       <section className="card grid gap-3">
         <h2 className="display text-2xl">Woordenlijst toevoegen</h2>
@@ -117,6 +118,37 @@ function LearningView({ l }: { l: LearningSummary }) {
       <p>Laatste 7 dagen: {l.lessons7} lessen, {l.minutes7} minuten. Laatste 30 dagen: {l.lessons30} lessen, {l.minutes30} minuten{l.firstTryPct30 !== null ? `, ${l.firstTryPct30}% in één keer juist` : ''}.</p>
       <p>Per vak (30 dagen): {Object.entries(l.perSubject30).map(([k, v]) => `${SUBJ_NL[k] ?? k} ${v}`).join(' · ')}</p>
       <p className="text-sm">Twijfelgevallen van dictees kijk je na op de tablet (Voor ouders › Huiswerk), omdat de foto's van het handschrift op de tablet blijven.</p>
+    </section>
+  );
+}
+
+/** Ouder op gsm: Arabisch en islamitische inhoud aan/uit voor dit kind (zelfde schakelaar als op de tablet). */
+function ArabicSwitch({ childId }: { childId: string }) {
+  const [on, setOn] = useState<boolean | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { remoteArabic(childId).then(setOn).catch(() => setOn(null)); }, [childId]);
+  if (on === undefined) return null;
+  return (
+    <section className="card grid gap-2" aria-labelledby={`ar-${childId}`}>
+      <h2 id={`ar-${childId}`} className="display text-2xl">Arabisch en islamitische inhoud</h2>
+      {on === null ? (
+        <p className="text-sm">Nog niet beschikbaar. Zet op de tablet eerst <b>Voortgang synchroniseren op dit toestel</b> aan (Voor ouders › Gezin & apparaten) en open daarna deze pagina opnieuw.</p>
+      ) : (
+        <>
+          <label className="flex items-center gap-3 text-lg">
+            <input type="checkbox" className="h-7 w-7" checked={on} disabled={busy} onChange={async (e) => {
+              const v = e.target.checked; setBusy(true); setMsg('');
+              try { await remoteSetArabic(childId, v); setOn(v); setMsg(v ? 'Aangezet. De tablet neemt dit over zodra de app daar opnieuw geopend wordt.' : 'Uitgezet. De tablet neemt dit over zodra de app daar opnieuw geopend wordt. De voortgang blijft bewaard.'); }
+              catch (err) { setMsg(err instanceof Error ? err.message : 'Opslaan lukte niet.'); }
+              finally { setBusy(false); }
+            }} />
+            Arabisch en islamitische inhoud tonen
+          </label>
+          <p className="text-sm">Arabische letters, Koranvoorbereiding, soera’s, verhalen en waarden. Staat dit uit, dan ziet je kind er niets van. Niet elk gezin wil dit; jij kiest.</p>
+        </>
+      )}
+      {msg && <p role="status">{msg}</p>}
     </section>
   );
 }
