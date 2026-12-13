@@ -479,13 +479,15 @@ export function sanitizeProfile(p: ChildProfile): ChildProfile {
     support: sanitizeSupport(p.support),
     avatar: p.avatar && typeof p.avatar.emoji === 'string'
       ? {
-          ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts', 'look']) as Partial<ChildProfile['avatar']>),
+          ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts', 'look', 'style']) as Partial<ChildProfile['avatar']>),
           kind: p.avatar.kind === 'jongen' || p.avatar.kind === 'meisje' ? p.avatar.kind : 'eigen',
           emoji: p.avatar.emoji.slice(0, 8),
           accessories: Array.isArray(p.avatar.accessories) ? p.avatar.accessories.filter((a): a is string => typeof a === 'string' && a.length <= 20).slice(0, 5) : [],
           parts: sanitizeParts(p.avatar.parts),
           // 8.0: volledig uiterlijk; ongeldige waarden → veilige standaard, geen look → weggelaten.
-          ...((look) => (look ? { look } : {}))(sanitizeLook(p.avatar.look))
+          ...((look) => (look ? { look } : {}))(sanitizeLook(p.avatar.look)),
+          // Herontwerp 13/12: gekozen avatarstijl (enkel gekende waarden; anders de klassieke figuur).
+          ...(p.avatar.style === 'verhaal' || p.avatar.style === 'cartoon' || p.avatar.style === 'fantasie' ? { style: p.avatar.style } : {})
         }
       : { kind: 'eigen', emoji: '🙂', accessories: [] },
     pausedWeeks: Array.isArray(p.pausedWeeks) ? p.pausedWeeks.filter((n) => Number.isInteger(n)) : [],

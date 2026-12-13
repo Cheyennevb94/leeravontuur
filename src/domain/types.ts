@@ -38,7 +38,9 @@ export interface ChildProfile {
    * look (v5, 8.0): volledig uiterlijk (3D/2D-avatar, kleren, kostuum, huisdier), zie domain/avatar.ts.
    * De oude velden blijven staan; look is de bron zodra die bestaat. Geen look = emoji-avatar.
    */
-  avatar: { kind: AvatarKind; emoji: string; accessories: string[]; parts?: { skin: number; hair: number; hairColor: number; shirt: number; eyes: number }; look?: import('./avatar').AvatarLook };
+  avatar: { kind: AvatarKind; emoji: string; accessories: string[]; parts?: { skin: number; hair: number; hairColor: number; shirt: number; eyes: number }; look?: import('./avatar').AvatarLook;
+    /** Herontwerp 13/12: gekozen avatarstijl. Leeg = de vertrouwde (klassieke) figuur; enkel het kind/de ouder kiest zelf. */
+    style?: 'verhaal' | 'cartoon' | 'fantasie' };
   practiceMode: PracticeMode;
   favoriteColors: string[];
   favoriteThemes: ThemeId[];

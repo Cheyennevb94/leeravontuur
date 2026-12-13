@@ -41,7 +41,7 @@ async function tour(page: Page, label: string) {
   await page.getByRole('button', { name: 'Ander profiel kiezen' }).click();
   await checkWidths(page, `${label} profielkeuze`);
   await page.getByRole('button', { name: /Mila/ }).first().click();
-  await page.getByRole('button', { name: /Start de volgende les/ }).click();
+  await page.getByRole('button', { name: /Verder oefenen/ }).click();
   await checkWidths(page, `${label} les (start)`);
   await startLesson(page);
   await checkWidths(page, `${label} les (vraag)`);

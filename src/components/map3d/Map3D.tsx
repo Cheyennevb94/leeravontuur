@@ -13,6 +13,7 @@ import { Crosshair, Minus, Plus, Volume2, VolumeX } from 'lucide-react';
 import type { MonthWorld } from '../../domain/worlds';
 import type { AvatarLook } from '../../domain/avatar';
 import { animateAvatar, ANIMATION_SECONDS, buildAvatarMesh, resetPose } from '../avatar3d/buildAvatar';
+import { buildStyledAvatar, type AvatarStyle } from '../avatar3d/styled';
 import { initialMapSound, MAP_SOUND_KEY, missionFor, trailLayout, type StoneInfo } from './layout';
 import { MapEngine, type Pick } from './engine';
 import { loadWorld } from './worlds';
@@ -46,10 +47,13 @@ export interface Map3DProps {
   avatarFactory?: () => THREE.Object3D;
   /** Uiterlijk van het kind (lookOf(child.avatar)); undefined = Lumi wandelt. */
   avatarLook?: AvatarLook;
+  /** Herontwerp 13/12: gekozen avatarstijl van het kind (leeg = klassiek). */
+  avatarStyle?: AvatarStyle;
 }
 
 /** Persoonlijke 3D-avatar (zelfde figuur als in de kleerkast), zonder huisdier, weinig polygonen. */
-function lookFactory(look: AvatarLook) {
+function lookFactory(look: AvatarLook, style?: AvatarStyle, month?: number) {
+  if (style) return () => buildStyledAvatar(look, style, { shadow: true, detail: 'laag', month });
   return () => buildAvatarMesh(look, { pet: false, shadow: true, detail: 'laag' });
 }
 
@@ -66,7 +70,7 @@ type Focus = { kind: 'week'; week: number } | { kind: 'finale' } | null;
 
 const STATE_ICON: Record<StoneInfo['state'], string> = { done: '★', now: '●', busy: '◐', todo: '○' };
 
-export default function Map3D({ world, stones, now, selected, onSelect, reducedMotion, chestOpen, finale, avatarFactory, avatarLook }: Map3DProps) {
+export default function Map3D({ world, stones, now, selected, onSelect, reducedMotion, chestOpen, finale, avatarFactory, avatarLook, avatarStyle }: Map3DProps) {
   const host = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<MapEngine | null>(null);
@@ -77,7 +81,7 @@ export default function Map3D({ world, stones, now, selected, onSelect, reducedM
   const voiceRef = useRef<{ base: number; wave: OscillatorType }>({ base: 523.25, wave: 'sine' });
   const [loading, setLoading] = useState(true);
   const [focus, setFocus] = useState<Focus>(null);
-  const factoryRef = useRef(avatarFactory ?? (avatarLook ? lookFactory(avatarLook) : undefined));
+  const factoryRef = useRef(avatarFactory ?? (avatarLook ? lookFactory(avatarLook, avatarStyle, world.month) : undefined));
 
   const play = useCallback((name: SfxName) => {
     if (!soundRef.current) return;

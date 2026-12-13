@@ -139,7 +139,7 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
         {show3D && rows.length > 0 && (
           <Suspense fallback={<div className="adv-3d-wrap"><div className="adv-3d grid place-items-center">3D-wereld laden…</div></div>}>
             <Map3D world={world} stones={stones3d} now={now} selected={selected} onSelect={onSelect} reducedMotion={reducedMotion} chestOpen={chestOpen}
-              finale={{ text: world.finale, done: doneInMonth, total: lessonsInMonth, nextWeek }} avatarFactory={avatarFactory} avatarLook={avatarLook} key={avatarLook ? JSON.stringify(avatarLook) : 'lumi'} />
+              finale={{ text: world.finale, done: doneInMonth, total: lessonsInMonth, nextWeek }} avatarFactory={avatarFactory} avatarLook={avatarLook} avatarStyle={app?.child?.avatar.style} key={avatarLook ? JSON.stringify(avatarLook) + (app?.child?.avatar.style ?? '') : 'lumi'} />
           </Suspense>
         )}
         {show3D && <p className="px-3 pt-2 text-sm">Draai het eiland met je vinger. Tik op een week of op de eindmissie: je figuurtje wandelt erheen. Alle weken staan ook hieronder.</p>}

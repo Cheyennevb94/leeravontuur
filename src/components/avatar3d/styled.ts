@@ -21,16 +21,16 @@
  */
 import * as THREE from 'three';
 import {
-  CLOTH_COLORS, EYE_COLORS, HAIR_COLORS, SKIN_TONES, isScarf,
+  CLOTH_COLORS, EYE_COLORS, HAIR_COLORS, OUTFIT_BY_ID, SKIN_TONES, isScarf,
   type AvatarLook, type HairStyle
 } from '../../domain/avatar';
 import { MONTH_WORLDS } from '../../domain/worlds';
 
 export type AvatarStyle = 'verhaal' | 'cartoon' | 'fantasie';
-export const AVATAR_STYLES: { id: AvatarStyle; title: string; sub: string }[] = [
-  { id: 'verhaal', title: 'Verhaalheld', sub: 'Zoals in een prentenboek: echte verhoudingen en zachte stoffen.' },
-  { id: 'cartoon', title: 'Cartoonheld', sub: 'Vrolijk en expressief, met duidelijke lijnen en grote gebaren.' },
-  { id: 'fantasie', title: 'Fantasieheld', sub: 'Een avonturier met een cape die past bij de wereld van de maand.' }
+export const AVATAR_STYLES: { id: AvatarStyle; title: string; short: string; sub: string }[] = [
+  { id: 'verhaal', title: 'Verhaalheld', short: 'Verhaal', sub: 'Zoals in een prentenboek: echte verhoudingen en zachte stoffen.' },
+  { id: 'cartoon', title: 'Cartoonheld', short: 'Cartoon', sub: 'Vrolijk en expressief, met duidelijke lijnen en grote gebaren.' },
+  { id: 'fantasie', title: 'Fantasieheld', short: 'Fantasie', sub: 'Een avonturier met een cape die past bij de wereld van de maand.' }
 ];
 
 export interface StyledOptions {
@@ -438,12 +438,14 @@ export interface StyledRig {
 }
 
 function clothesColors(look: AvatarLook, style: AvatarStyle, month: number) {
-  const top = CLOTH_COLORS[look.topColor].hex;
-  const bottom = CLOTH_COLORS[look.bottomColor].hex;
-  const dress = look.dress !== 'geen' ? CLOTH_COLORS[look.dressColor].hex : null;
+  // Pyjama, kostuum of seizoenskleding vervangt de gewone kleren (zelfde regel als de klassieke avatar).
+  const outfit = look.outfit !== 'geen' ? OUTFIT_BY_ID[look.outfit] : undefined;
+  const top = outfit ? outfit.colors[0] : CLOTH_COLORS[look.topColor].hex;
+  const bottom = outfit ? outfit.colors[1] : CLOTH_COLORS[look.bottomColor].hex;
+  const dress = !outfit && look.dress !== 'geen' ? CLOTH_COLORS[look.dressColor].hex : outfit?.id === 'prinses' ? outfit.colors[0] : null;
   const shoe = CLOTH_COLORS[look.shoeColor].hex;
   const world = MONTH_WORLDS.find((w) => w.month === month) ?? MONTH_WORLDS[0];
-  return { top, bottom, dress, shoe, world, fantasy: style === 'fantasie' };
+  return { top, bottom, dress, shoe, world, fantasy: style === 'fantasie', outfit };
 }
 
 /** Trim-textuur in het motief van de maandwereld (sneeuwvlokjes in december, sterren, golfjes …). */
@@ -493,7 +495,7 @@ export function buildStyledAvatar(look: AvatarLook, style: AvatarStyle, opts: St
   const torsoH = shoulderY - hipY;
 
   // ---- romp (draaivorm, iets plat) ----
-  const shirtTop = look.outfit !== 'geen' ? CLOTH_COLORS[look.topColor].hex : col.dress ?? col.top;
+  const shirtTop = col.dress ?? col.top;
   const shirtMat = k.mat(shirtTop, 'cloth', fabric);
   const torsoProfile: [number, number][] = [
     [0.001, -0.04], [S.waistHalf * 1.03, -0.035], [S.waistHalf * 1.04, 0.04], [S.waistHalf * 0.97, torsoH * 0.4], [S.shoulderHalf * 0.88, torsoH * 0.68],
@@ -776,6 +778,50 @@ export function buildStyledAvatar(look: AvatarLook, style: AvatarStyle, opts: St
     // riem met de wereldrand
     body.add(mesh(k.own(new THREE.CylinderGeometry(S.waistHalf * 1.1, S.waistHalf * 1.1, 0.07, 24, 1, true)), k.mat('#ffffff', 'cloth', trim), [0, hipY + 0.12, 0], [1, 1, 0.72]));
   }
+
+  // ---- jas of vestje: open jas over de romp ----
+  if (look.jacket !== 'geen' && !col.outfit) {
+    const jc = CLOTH_COLORS[look.jacketColor].hex;
+    const jm = k.mat(jc, 'cloth', fabric);
+    const gap = look.jacket === 'vest' ? 0.75 : 0.42; // open voorkant (radialen naar elke kant)
+    const coat = mesh(k.own(new THREE.CylinderGeometry(S.shoulderHalf * 0.94, S.waistHalf * 1.12, torsoH + (look.jacket === 'winterjas' ? 0.22 : 0.12), 28, 1, true, gap, Math.PI * 2 - gap * 2)), jm, [0, hipY + torsoH / 2 - 0.04, 0], [1.04, 1, 0.74]);
+    (coat.material as THREE.Material).side = THREE.DoubleSide;
+    body.add(coat);
+    k.outlineTargets.push(coat);
+    if (look.jacket === 'winterjas') body.add(mesh(k.own(new THREE.TorusGeometry(S.headR * 0.34, 0.06, 10, 24)), k.mat('#fbf7f2', 'cloth', fabric), [0, shoulderY + 0.03, -0.01], [1, 1, 0.8], [Math.PI / 2, 0, 0]));
+  }
+
+  // ---- kostuumdetails (cape, hoed) ----
+  const o = col.outfit;
+  if (o && ['superheld', 'tovenaar', 'prins', 'seizoen-kasteel'].includes(o.id) && !col.fantasy) {
+    const cape = mesh(k.own(new THREE.CylinderGeometry(S.shoulderHalf * 0.95, S.shoulderHalf * 1.5, torsoH + 0.35, 24, 1, true, Math.PI * 0.62, Math.PI * 0.76)), k.mat(o.colors[o.id === 'superheld' ? 1 : 2], 'cloth', fabric), [0, hipY + torsoH / 2 - 0.15, -0.03], [1, 1, 0.78]);
+    (cape.material as THREE.Material).side = THREE.DoubleSide;
+    body.add(cape);
+  }
+  if (o?.id === 'tovenaar') head.add(mesh(k.own(new THREE.ConeGeometry(S.headR * 0.95, S.headR * 1.7, 24)), k.mat(o.colors[0], 'cloth', fabric), [0, S.headR * 1.55, -0.02], 1, [-0.12, 0, 0]));
+  if (o && (o.id === 'prinses' || o.id === 'prins')) head.add(mesh(k.own(new THREE.TorusGeometry(S.headR * 0.55, 0.035, 8, 20)), k.mat('#ffd166', 'detail'), [0, S.headR * 0.98, -0.02], [1, 1, 1], [Math.PI / 2 + 0.15, 0, 0]));
+  if (o?.id === 'astronaut') head.add(mesh(k.sphere(), k.own(new THREE.MeshStandardMaterial({ color: '#cfe9ff', transparent: true, opacity: 0.28, roughness: 0.1, depthWrite: false })), [0, 0, 0.02], [hs[0] * 1.35, hs[1] * 1.3, hs[2] * 1.35]));
+
+  // ---- accessoires op het hoofd en gezicht (de meest gekozen) ----
+  const acc = new Set(look.accessories);
+  const capY = hs[1] * 0.96;
+  if (acc.has('muts')) {
+    const mc = CLOTH_COLORS[(look.topColor + 6) % CLOTH_COLORS.length].hex;
+    head.add(mesh(k.sphere(), k.mat(mc, 'cloth', fabric), [0, S.headR * 0.42, -0.02], [hs[0] * 1.12, hs[1] * 0.82, hs[2] * 1.12]));
+    head.add(mesh(k.sphere(12, 10), k.mat('#ffffff', 'cloth', fabric), [0, capY + 0.1, -0.03], 0.075));
+  }
+  if (acc.has('pet')) {
+    const pc = CLOTH_COLORS[(look.topColor + 4) % CLOTH_COLORS.length].hex;
+    head.add(mesh(k.sphere(), k.mat(pc, 'cloth', fabric), [0, S.headR * 0.42, -0.02], [hs[0] * 1.08, hs[1] * 0.62, hs[2] * 1.08]));
+    head.add(mesh(k.own(new THREE.CylinderGeometry(S.headR * 0.62, S.headR * 0.62, 0.025, 20, 1, false, 0, Math.PI)), k.mat(pc, 'cloth'), [0, S.headR * 0.5, S.headR * 0.62], [1, 1, 1], [0, Math.PI / 2, 0.12]));
+  }
+  if (acc.has('kroon') || acc.has('tiara')) head.add(mesh(k.own(new THREE.CylinderGeometry(S.headR * 0.5, S.headR * 0.55, 0.16, 10, 1, true)), k.mat('#ffd166', 'detail'), [0, capY + 0.05, -0.02], 1));
+  if (acc.has('leesbril') || acc.has('bril') || acc.has('sterren')) {
+    const fc = acc.has('bril') ? '#2b2d42' : '#7a4a2a';
+    for (const side of [1, -1]) head.add(mesh(k.own(new THREE.TorusGeometry(S.headR * 0.17, 0.012, 8, 20)), k.mat(fc, 'detail'), [side * S.headR * 0.32, -0.005, S.headR * 0.95], 1, [0, side * 0.3, 0]));
+    head.add(mesh(k.own(new THREE.BoxGeometry(S.headR * 0.18, 0.015, 0.015)), k.mat(fc, 'detail'), [0, 0.02, S.headR * 1.0]));
+  }
+  if (acc.has('sjaal')) body.add(mesh(k.own(new THREE.TorusGeometry(S.headR * 0.36, 0.07, 10, 24)), k.mat(CLOTH_COLORS[(look.topColor + 7) % CLOTH_COLORS.length].hex, 'cloth', fabric), [0, shoulderY + 0.04, 0], [1, 1, 0.8], [Math.PI / 2, 0, 0]));
 
   // ---- rugzak (accessoire dat in elke stijl zit) ----
   if (look.accessories.includes('rugzak')) {
