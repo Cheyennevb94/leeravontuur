@@ -67,7 +67,7 @@ const VERKEER: Theme[] = [
       { q: 'Er is geen voetpad en geen berm. Je moet op de rijbaan wandelen. Waar?', a: 'zo dicht mogelijk bij de linkerrand', w: ['in het midden van de weg', 'zigzag over de weg', 'waar je maar wil'] }
     ],
     pairs: [
-      { a: 'een groen mannetje', b: 'je mag oversteken als het veilig is' },
+      { a: 'een groen mannetje', b: 'het voetgangerslicht zegt dat je mag oversteken' },
       { a: 'een rood mannetje', b: 'je mag niet oversteken' },
       { a: 'een zebrapad', b: 'een plek om over te steken' },
       { a: 'het voetpad', b: 'de strook naast de rijbaan waar voetgangers wandelen' },
@@ -221,7 +221,8 @@ const NATUUR: Theme[] = [
       { q: 'Hoe noem je een dier dat alleen planten eet?', a: 'een planteneter', w: ['een vleeseter', 'een alleseter'] }
     ],
     pairs: [
-      { a: 'bij', b: 'korf' }, { a: 'vogel', b: 'nest' }, { a: 'vos', b: 'hol' }, { a: 'paard', b: 'stal' }, { a: 'spin', b: 'web' }, { a: 'bever', b: 'burcht' }
+      // Geen nest/hol/burcht: veel dieren wonen in een nest of hol, dan is een 'Nee' bij 'Klopt het?' niet zeker.
+      { a: 'bij', b: 'bijenkorf' }, { a: 'paard', b: 'stal' }, { a: 'spin', b: 'web' }, { a: 'hond', b: 'hondenhok' }
     ],
     ask: 'Waar woont een {a}?', rev: 'Welk dier woont in een {b}?', say: 'Een {a} woont in een {b}.',
     cats: [

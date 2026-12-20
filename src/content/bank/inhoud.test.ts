@@ -6,7 +6,7 @@ import { bankItem, TOPICS } from './index';
 import type { Question } from '../../domain/types';
 import type { BankItem } from './types';
 import { FACT_DB } from './facts';
-import { DIMS, SENTENCES } from './taal/vormen';
+import { DIMS, MVS, SENTENCES } from './taal/vormen';
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
 
@@ -93,6 +93,11 @@ describe('WO: elke vraag heeft precies één verdedigbaar antwoord', () => {
     }
   });
 
+  it('woonplaatsen en verkeerskoppels zonder twijfel (bij in een nest, opzichter en groen licht)', () => {
+    expect(hits(list, (it) => /\b(nest|hol|burcht)\b/.test(it.question.prompt) && /woont/.test(it.question.prompt))).toEqual([]);
+    expect(hits(list, (it) => /gemachtigd opzichter: je mag oversteken/i.test(allText(it)))).toEqual([]);
+  });
+
   it('werkwoord past bij een meervoud (eieren komen, ribben zitten)', () => {
     expect(hits(list, (it) => /Waar komt eieren|Eieren komt|Waar zit je ribben|Je ribben zit\b/.test(allText(it)))).toEqual([]);
     const lichaam = FACT_DB['wo-lichaam'].flatMap((t) => t.pairs ?? []);
@@ -173,6 +178,13 @@ describe('kleine taalfouten', () => {
     expect(hits(list, (it) => /🫃|🫄/u.test(allText(it)))).toEqual([]);
     expect(hits(list, (it) => /poppenhuis/.test(allText(it)))).toEqual([]);
     expect(hits(list, (it) => /een kleine (boek|huis|raam|ei|brood|dak|bed)\b/.test(allText(it)))).toEqual([]);
+  });
+
+  it('meervoud: -s en -\'s (of -en en -eren) staan niet samen als keuze', () => {
+    const fam = (w: string) => { const m = MVS.find((x) => x.w === w)!.m; return m.endsWith('s') ? 's' : 'en'; };
+    const list = items('nl-meervoud', 600).filter((it) => it.question.prompt.startsWith('Welk woord krijgt in het meervoud ook'));
+    expect(list.length).toBeGreaterThan(50);
+    expect(hits(list, (it) => { const q = it.question as { answer: string; options: string[] }; return q.options.some((o) => o !== q.answer && fam(o) === fam(q.answer)); })).toEqual([]);
   });
 
   it('verkleinwoorden: geen twijfelgevallen zoals omaatje', () => {

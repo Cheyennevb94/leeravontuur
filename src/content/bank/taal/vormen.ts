@@ -86,6 +86,11 @@ function soortOf(x: Mv): MvSoort {
   if (x.m.endsWith('s')) return 'met -s';
   return 'met -en';
 }
+/** -s en -'s, -en en -eren lijken te veel op elkaar om als afleider samen te staan (baby's eindigt ook op s, kalveren ook op en). */
+function lijktOp(a: MvSoort, b: MvSoort): boolean {
+  const fam = (x: MvSoort) => (x === 'met -s' || x === "met -'s" ? 's' : 'en');
+  return fam(a) === fam(b);
+}
 function wrongMv(x: Mv): string[] {
   const w = x.w;
   const last = w.slice(-1);
@@ -102,7 +107,7 @@ const MV_FORMS: Form<Mv>[] = [
   { id: 'schrijf', make: (r, x, _p, L) => (L <= 2 ? { q: choose(r, L, `Hoe schrijf je het meervoud van ${x.w}?`, x.m, shuffle(r, wrongMv(x)), mvX(x)), check: ref(`mv:${x.w}`) } : { q: inp(`Schrijf het meervoud: één ${x.w}, veel …`, x.m, mvX(x), 'text'), check: ref(`mv:${x.w}`) }) },
   { id: 'enkelvoud', make: (r, x, _p, L) => { const ds = [x.m.replace(/(eren|en|'s|s)$/, ''), x.m.replace(/en$/, ''), x.m.replace(/n$/, ''), x.m].filter((v) => v !== x.w); return { q: choose(r, L, `Veel ${x.m}, één …`, x.w, ds, mvX(x)), check: ref(`ev:${x.m}`) }; } },
   { id: 'soort', make: (_r, x) => ({ q: fixed(`Hoe maak je het meervoud van ${x.w}?`, soortOf(x), MV_SOORTEN, mvX(x)), check: ref(`mvsoort:${x.w}`) }) },
-  { id: 'zelfde', make: (r, x, pool, L) => { const s = soortOf(x); const ds = shuffle(r, pool.filter((p) => soortOf(p) !== s)).map((p) => p.w); return { q: choose(r, L, `Welk woord krijgt in het meervoud ook ${s.replace('met ', '')}?`, x.w, ds, mvX(x)), check: ref(`mvsel:${s}`) }; } },
+  { id: 'zelfde', make: (r, x, pool, L) => { const s = soortOf(x); const ds = shuffle(r, pool.filter((p) => !lijktOp(soortOf(p), s))).map((p) => p.w); return { q: choose(r, L, `Welk woord krijgt in het meervoud ook ${s.replace('met ', '')}?`, x.w, ds, mvX(x)), check: ref(`mvsel:${s}`) }; } },
   { id: 'klopt', make: (r, x) => { const ok = r() < 0.5; const c = ok ? x.m : pick(r, wrongMv(x)); return { q: yesNo(`Klopt het? één ${x.w}, twee ${c}`, ok, mvX(x)), check: ref(`mvklopt:${x.w}|${c}`) }; } },
   { id: 'fout', make: (r, x, pool, L) => { const good = sample(r, pool.filter((p) => p.w !== x.w), nOpts(L) - 1).map((p) => `${p.w} → ${p.m}`); return { q: choose(r, L, 'Welk meervoud is FOUT?', `${x.w} → ${pick(r, wrongMv(x))}`, good, { hint: H_MV, explain: `Juist is: ${x.w} → ${x.m}.` }), check: ref('mvpairs') }; } },
   { id: 'zin', make: (r, x, _p, L) => ({ q: choose(r, L, `Kies het juiste woord. Op de prent zie ik drie …  (${x.w})`, x.m, shuffle(r, wrongMv(x)), { ...mvX(x), visual: x.e.repeat(3) }), check: ref(`mv:${x.w}`) }) }

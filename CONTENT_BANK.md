@@ -79,7 +79,7 @@ Verder: de oefeningen zijn deterministisch met stabiele sleutels, `pickFresh` he
 - **Begrijpend lezen:** 33 eigen korte teksten met invulplekken (namen, dieren, kleuren, steden). Kijk na of alle combinaties natuurlijk klinken.
 - **WO – verkeer:** volgens de Belgische regels in december 2026. **Op 1 juni 2027 verandert de wegcode** (onder meer fietsen op het voetpad tot en met 11 jaar). De vraag daarover is zo gesteld dat ze onder beide regels juist is (een kind van 8 jaar), maar kijk de verkeersvragen na die datum opnieuw na.
 - **WO – lichaam, natuur, tijd en ruimte:** algemene feiten in eigen woorden (bv. 20 melktanden, 5 zintuigen, 100 graden kookpunt). Het lichaam wordt beschreven zonder medische uitspraken.
-- **Frans:** Belgisch Frans, alleen kennismaking. Synoniemen (bonjour/salut) staan nooit samen als keuze.
+- **Frans:** Belgisch Frans, alleen kennismaking. Frans is in deze leeftijdsgroep een **vrijblijvende kennismaking**: in Vlaanderen start het formele Frans pas in het 5de leerjaar. Het onderwerp is dus geen verplichte leerstof voor het 2de of 3de leerjaar en telt niet mee als achterstand. Synoniemen (bonjour/salut) staan nooit samen als keuze.
 - **Rekenen – meetkunde en symmetrie** (al gemarkeerd in deel 1).
 - **Geen Arabisch of Koran** in de bank.
 
