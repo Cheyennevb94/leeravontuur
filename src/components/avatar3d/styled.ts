@@ -26,18 +26,19 @@ import {
 } from '../../domain/avatar';
 import { MONTH_WORLDS } from '../../domain/worlds';
 
-export type AvatarStyle = 'verhaal' | 'cartoon' | 'fantasie';
-export const AVATAR_STYLES: { id: AvatarStyle; title: string; short: string; sub: string }[] = [
-  { id: 'verhaal', title: 'Verhaalheld', short: 'Verhaal', sub: 'Zoals in een prentenboek: echte verhoudingen en zachte stoffen.' },
-  { id: 'cartoon', title: 'Cartoonheld', short: 'Cartoon', sub: 'Vrolijk en expressief, met duidelijke lijnen en grote gebaren.' },
-  { id: 'fantasie', title: 'Fantasieheld', short: 'Fantasie', sub: 'Een avonturier met een cape die past bij de wereld van de maand.' }
-];
+import { buildHeroAvatar } from './hero';
+export type { AvatarStyle } from './styleList';
+export { AVATAR_STYLES } from './styleList';
+import type { AvatarStyle } from './styleList';
+type OldStyle = Exclude<AvatarStyle, 'held'>;
 
 export interface StyledOptions {
   /** Kies de maandwereld voor de fantasierand (JS-maand 0..11). Standaard: december (Sneeuwkoninkrijk). */
   month?: number;
   shadow?: boolean;
   detail?: 'laag' | 'normaal';
+  /** Enkel 'held': huisdier naast het figuur. */
+  pet?: boolean;
 }
 
 interface StyleSpec {
@@ -52,7 +53,7 @@ interface StyleSpec {
   outline: number; // 0 = geen omlijning
 }
 
-const SPECS: Record<AvatarStyle, StyleSpec> = {
+const SPECS: Record<OldStyle, StyleSpec> = {
   verhaal: { headR: 0.34, headSY: 1.08, hipY: 1.24, shoulderHalf: 0.4, waistHalf: 0.33, limb: 0.095, legR: 0.122, neck: 0.11, outline: 0 },
   cartoon: { headR: 0.45, headSY: 1.02, hipY: 1.0, shoulderHalf: 0.42, waistHalf: 0.37, limb: 0.11, legR: 0.13, neck: 0.06, outline: 0.015 },
   fantasie: { headR: 0.375, headSY: 1.1, hipY: 1.3, shoulderHalf: 0.37, waistHalf: 0.3, limb: 0.088, legR: 0.112, neck: 0.1, outline: 0 }
@@ -475,6 +476,8 @@ function worldTrim(k: Kit, month: number, base: string, accent: string) {
 }
 
 export function buildStyledAvatar(look: AvatarLook, style: AvatarStyle, opts: StyledOptions = {}): THREE.Group {
+  // Upgrade december 2026: de nieuwe 'Held' (eigen bouwer, zachte toonshading).
+  if (style === 'held') return buildHeroAvatar(look, { shadow: opts.shadow, detail: opts.detail, pet: opts.pet });
   const S = SPECS[style];
   const k = new Kit(style, opts.detail === 'laag' ? 18 : 30);
   const month = opts.month ?? 11;
@@ -856,11 +859,11 @@ export function buildStyledAvatar(look: AvatarLook, style: AvatarStyle, opts: St
 
 /** Camera voor een gestileerde avatar: heel figuur, of hoofd en schouders (dashboard). */
 export function frameStyled(camera: THREE.PerspectiveCamera, g: THREE.Object3D, framing: 'volledig' | 'portret', zoom = 1): THREE.Vector3 {
-  const f = g.userData.frame as { headY: number; headR: number; top: number };
+  const f = g.userData.frame as { headY: number; headR: number; top: number; w?: number; cx?: number };
   const aspect = camera.aspect || 1;
-  const target = framing === 'portret' ? new THREE.Vector3(0, f.headY - f.headR * 0.35, 0) : new THREE.Vector3(0, f.top / 2, 0);
+  const target = framing === 'portret' ? new THREE.Vector3(0, f.headY - f.headR * 0.35, 0) : new THREE.Vector3(f.cx ?? 0, f.top / 2, 0);
   const h = framing === 'portret' ? f.headR * 3.3 : f.top * 1.02;
-  const w = framing === 'portret' ? f.headR * 3.3 : 1.6;
+  const w = framing === 'portret' ? f.headR * 3.3 : f.w ?? 1.6;
   const fov = THREE.MathUtils.degToRad(camera.fov);
   const d = Math.max(h / 2 / Math.tan(fov / 2), w / 2 / (Math.tan(fov / 2) * aspect)) / zoom;
   camera.position.set(target.x, target.y + d * 0.06, target.z + d);

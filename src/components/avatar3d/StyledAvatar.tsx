@@ -3,7 +3,7 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import type { AvatarAnimation, AvatarLook } from '../../domain/avatar';
 import { LookArt } from '../art/AvatarArt';
-import type { AvatarStyle } from './styled';
+import type { AvatarStyle } from './styleList';
 import { supportsAvatar3D, useReducedMotion } from './AvatarView';
 import type { AvatarControls } from './Avatar3DCanvas';
 

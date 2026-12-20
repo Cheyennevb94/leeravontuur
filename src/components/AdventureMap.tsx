@@ -19,6 +19,7 @@ import { calendarWeeks, MONTHS, SCHOOL_MONTH_ORDER, schoolToday, shortDate, type
 import { worldForMonth } from '../domain/worlds';
 import { lookOf } from '../domain/avatar';
 import { useAppOptional } from '../app/AppContext';
+import { WorldAreas } from './adventure/WorldAreas';
 
 type State = 'done' | 'now' | 'busy' | 'todo';
 
@@ -186,6 +187,7 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
             <p className="text-sm">{chestOpen ? 'De schatkist is open. Knap gewerkt!' : `${doneInMonth} van ${lessonsInMonth} lessen van ${MONTHS[month]} gedaan. Elke les telt.`}</p>
           </div>
         </footer>
+        {!simple && <WorldAreas world={world} yearLabel={st.year.label} done={doneInMonth} total={lessonsInMonth} />}
       </section>
       {month !== nowMonth && (
         <button type="button" className="btn btn-soft justify-self-start !min-h-11" onClick={() => setMonth(nowMonth)}>Terug naar {MONTHS[nowMonth]}</button>

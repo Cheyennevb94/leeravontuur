@@ -11,12 +11,12 @@ test('avatarstijl kiezen, bewaren en terugzien op het dashboard', async ({ page 
   await expect(page.getByTestId('verder-oefenen')).toContainText('Verder oefenen');
   await expect(page.getByRole('heading', { name: 'Huiswerkhulp' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mijn avontuur' })).toBeVisible();
-  // klassiek: geen nieuwe stijl
-  await expect(page.locator('[data-stijl-2d]')).toHaveCount(0);
+  // upgrade dec 2026: een nieuw profiel start met de stijl 'Held'
+  await expect(page.locator('[data-stijl-2d="held"]').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Kledingkast' }).first().click();
   await expect(page.getByText('Stijl van je figuur')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Klassiek', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Held', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // eerst een kleur van de kleren kiezen (moet blijven na de stijlwissel)
   await page.getByRole('tab', { name: /Kleren/ }).click();
   await page.getByRole('button', { name: /Kleur van je bovenstuk: roze|bovenstuk.*roze/i }).first().click().catch(() => undefined);

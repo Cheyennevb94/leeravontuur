@@ -1,0 +1,49 @@
+/* Upgrade december 2026: dagmissies, gebieden en medailles.
+   Gebruikt enkel de thematokens (--c-*), zodat alle thema's, donker en hoog contrast kloppen. */
+:root {
+  --adv-radius: 1.25rem;
+  --adv-gap: .6rem;
+  --adv-line: color-mix(in srgb, var(--c-ink) 12%, transparent);
+  --adv-done: color-mix(in srgb, #16a34a 80%, var(--c-ink));
+  --adv-done-soft: color-mix(in srgb, #16a34a 14%, var(--c-surface));
+}
+:root[data-dark='true'] { --adv-done: #6ee7a0; --adv-done-soft: color-mix(in srgb, #16a34a 22%, var(--c-surface)); }
+
+.mission-card { background: linear-gradient(165deg, color-mix(in srgb, var(--c-accent) 10%, var(--c-surface)), var(--c-surface) 55%); }
+.mission-count { font-family: 'Baloo 2', var(--font-sans); font-weight: 800; font-size: 1.3rem; padding: 0 .7rem; border-radius: 999px; background: var(--c-soft); color: var(--c-ink); }
+.mission-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--adv-gap); }
+.mission { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: .55rem .8rem; border-radius: var(--adv-radius); background: var(--c-surface); border: 2px solid var(--adv-line); }
+.mission[data-done='true'] { background: var(--adv-done-soft); border-color: color-mix(in srgb, var(--adv-done) 45%, transparent); }
+.mission-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--c-soft); color: var(--c-primary); flex-shrink: 0; }
+.mission[data-done='true'] .mission-icon { background: var(--adv-done); color: var(--c-surface); }
+.mission-title { font-weight: 800; }
+.mission-bar { display: block; height: .5rem; border-radius: 999px; background: color-mix(in srgb, var(--c-ink) 10%, transparent); overflow: hidden; }
+.mission-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); transition: width .4s ease; }
+.mission[data-done='true'] .mission-bar > span { background: var(--adv-done); }
+.mission-reward { display: inline-flex; align-items: center; gap: .25rem; font-weight: 800; white-space: nowrap; }
+.mission-foot { margin: .7rem 0 .2rem; font-size: .95rem; }
+.medal-row, .areas-medals { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: flex-end; margin-top: .5rem; }
+.medal-slot { display: grid; justify-items: center; gap: .1rem; color: var(--c-ink); }
+.medal-name { font-size: .78rem; font-weight: 700; }
+.medal-art[data-earned='true'] { filter: drop-shadow(0 3px 4px rgba(40, 20, 60, .25)); }
+
+.areas { margin: .25rem .75rem .9rem; padding: .8rem; border-radius: var(--adv-radius); background: color-mix(in srgb, var(--c-surface) 88%, transparent); border: 2px solid var(--adv-line); }
+.areas-title { display: flex; align-items: center; gap: .4rem; font-family: 'Baloo 2', var(--font-sans); font-weight: 800; font-size: 1.2rem; margin: 0 0 .5rem; }
+.areas-title svg { color: var(--w-accent, var(--c-primary)); }
+.areas-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+.area { display: flex; align-items: center; gap: .6rem; min-height: 3.6rem; padding: .5rem .7rem; border-radius: 1rem; background: var(--c-surface); border: 2px solid var(--adv-line); }
+.area[data-open='true'] { border-color: color-mix(in srgb, var(--w-accent, var(--c-primary)) 55%, transparent); }
+.area[data-open='false'] { background: color-mix(in srgb, var(--c-ink) 5%, var(--c-surface)); border-style: dashed; }
+.area[data-finale='true'][data-open='true'] { background: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface)); }
+.area-find { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: .9rem; font-size: 1.45rem; background: var(--c-soft); color: var(--c-ink); flex-shrink: 0; }
+.area-name { font-weight: 800; line-height: 1.2; }
+.area-sub { font-size: .85rem; }
+.areas-news { margin: .5rem 0 0; font-weight: 800; }
+
+:root[data-high-contrast='true'] .mission, :root[data-high-contrast='true'] .area, :root[data-high-contrast='true'] .areas { border-color: #000; border-style: solid; background: #fff; }
+:root[data-high-contrast='true'] .mission-card { background: #fff; }
+@media (prefers-reduced-motion: reduce) { .mission-bar > span { transition: none; } }
+:root[data-reduced-motion='true'] .mission-bar > span { transition: none; }
+
+/* Dashboardkaart "Mijn avontuur": lucht van de maandwereld via een token (geen vaste wit-verloop: klopt ook in donkere modus). */
+.dash-adv { background: linear-gradient(160deg, color-mix(in srgb, var(--w-sky, var(--c-soft)) 85%, var(--c-surface)), var(--c-surface) 72%); }

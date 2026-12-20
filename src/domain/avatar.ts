@@ -54,6 +54,13 @@ export interface AvatarLook {
   /** Huisdier-id of 'geen'. */
   pet: string;
   petName: string;
+  /**
+   * Upgrade dec 2026 (profielschema v6): kleur van hoeden, strikken en andere
+   * accessoires (index in CLOTH_COLORS) en sproetjes. Optioneel in het type:
+   * oude looks zonder deze velden tonen gewoon de standaard.
+   */
+  accColor?: number;
+  freckles?: boolean;
 }
 
 // ---------- Paletten (met namen: kleur draagt nooit alleen betekenis) ----------
@@ -213,7 +220,7 @@ export const PETS: PetDef[] = [
 export const DEFAULT_LOOK: AvatarLook = {
   face: 'rond', skin: 3, eyes: 'glans', eyeColor: 0, hair: 'kort', hairLength: 'midden', hairColor: 1, scarfColor: 6,
   top: 'tshirt', topColor: 5, bottom: 'broek', bottomColor: 10, dress: 'geen', dressColor: 0, jacket: 'geen', jacketColor: 7,
-  shoes: 'sneakers', shoeColor: 9, outfit: 'geen', accessories: [], pet: 'geen', petName: ''
+  shoes: 'sneakers', shoeColor: 9, outfit: 'geen', accessories: [], pet: 'geen', petName: '', accColor: 2, freckles: false
 };
 
 // ---------- Validatie ----------
@@ -284,7 +291,9 @@ export function sanitizeLook(x: unknown): AvatarLook | undefined {
     outfit: typeof o.outfit === 'string' && OUTFIT_IDS.has(o.outfit) ? o.outfit : 'geen',
     accessories: normalizeAccessories(o.accessories),
     pet: typeof o.pet === 'string' && PET_IDS.has(o.pet) ? o.pet : 'geen',
-    petName: cleanPetName(o.petName)
+    petName: cleanPetName(o.petName),
+    accColor: idx('accColor', CLOTH_COLORS.length),
+    freckles: o.freckles === true
   };
 }
 

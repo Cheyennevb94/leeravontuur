@@ -40,7 +40,7 @@ export interface ChildProfile {
    */
   avatar: { kind: AvatarKind; emoji: string; accessories: string[]; parts?: { skin: number; hair: number; hairColor: number; shirt: number; eyes: number }; look?: import('./avatar').AvatarLook;
     /** Herontwerp 13/12: gekozen avatarstijl. Leeg = de vertrouwde (klassieke) figuur; enkel het kind/de ouder kiest zelf. */
-    style?: 'verhaal' | 'cartoon' | 'fantasie' };
+    style?: 'held' | 'verhaal' | 'cartoon' | 'fantasie' };
   practiceMode: PracticeMode;
   favoriteColors: string[];
   favoriteThemes: ThemeId[];
