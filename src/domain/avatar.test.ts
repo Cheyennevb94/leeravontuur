@@ -139,7 +139,7 @@ describe('avatar: migratie v4 → v5', () => {
 
   it('een heel oud profiel (v1, emoji-accessoire) komt ook netjes in v5', () => {
     const p = migrateProfile({ id: 'k', schemaVersion: 1, name: 'Oud', age: 8, grade: 2, avatar: { kind: 'eigen', emoji: '🦊', accessories: ['🧢'] } });
-    expect(p.schemaVersion).toBe(5);
+    expect(p.schemaVersion).toBe(PROFILE_SCHEMA_VERSION);
     expect(p.avatar.accessories).toEqual(['pet']);
   });
 

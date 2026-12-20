@@ -83,6 +83,7 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(28, width() / height(), 0.1, 60);
     const lights = setupLights(scene, renderer);
+    lights.setHero(styleId === 'held');
 
     const build = (l: AvatarLook) => (styleId ? buildStyledAvatar(l, styleId, { month }) : buildAvatarMesh(l, { pet: framing === 'volledig' }));
     const place = (l: AvatarLook) => (styleId ? frameStyled(camera, figure, framing) : frameCamera(camera, framing, framing === 'volledig' && l.pet !== 'geen'));
@@ -130,13 +131,24 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
     let anim: { name: AvatarAnimation; start: number } | null = null;
     let dirty = true;
     let stopped = false;
+    // Upgrade dec 2026: rustige levendigheid (ademen, knipperen) voor figuren die dat kunnen.
+    // Enkel zolang het canvas zichtbaar is (tab zichtbaar én in beeld) en niet bij "minder bewegingen".
+    let onScreen = true;
+    const visible = () => onScreen && document.visibilityState !== 'hidden';
+    const play = (name: AvatarAnimation, t: number) => {
+      const own = figure.userData.animate as ((n: AvatarAnimation, t: number, rm: boolean, base: typeof animateAvatar) => boolean) | undefined;
+      return own ? own(name, t, reducedMotion, animateAvatar) : animateAvatar(figure, name, t, reducedMotion);
+    };
     const loop = (now: number) => {
       raf = 0;
-      if (stopped) return;
+      if (stopped || !visible()) return;
       let busy = false;
       if (anim) {
-        busy = animateAvatar(figure, anim.name, (now - anim.start) / 1000, reducedMotion);
+        busy = play(anim.name, (now - anim.start) / 1000);
         if (!busy) { if (!reducedMotion) resetPose(figure); anim = null; dirty = true; }
+      } else if (!reducedMotion && typeof figure.userData.idle === 'function') {
+        (figure.userData.idle as (t: number) => void)(now / 1000);
+        busy = true;
       }
       if (controls?.enableDamping && controls.update()) busy = true;
       if (points && busy && !reducedMotion) {
@@ -146,7 +158,11 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
       if (busy || dirty) { renderer.render(scene, camera); dirty = false; }
       if (busy && !raf) raf = requestAnimationFrame(loop);
     };
-    const kick = () => { dirty = true; if (!raf && !stopped) raf = requestAnimationFrame(loop); };
+    const kick = () => { dirty = true; if (!raf && !stopped && visible()) raf = requestAnimationFrame(loop); };
+    const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { onScreen = es.some((e) => e.isIntersecting); if (onScreen) kick(); }) : null;
+    io?.observe(el);
+    const onVis = () => { if (visible()) kick(); };
+    document.addEventListener('visibilitychange', onVis);
     controls?.addEventListener('change', kick);
     controls?.addEventListener('start', kick);
 
@@ -161,7 +177,7 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
       },
       play(name) {
         anim = { name, start: performance.now() };
-        if (reducedMotion) { animateAvatar(figure, name, 0, true); anim = null; }
+        if (reducedMotion) { play(name, 0); anim = null; }
         kick();
       }
     };
@@ -218,6 +234,8 @@ export default function Avatar3DCanvas({ look, framing = 'volledig', animation, 
       controlsCb.current?.(null);
       stopped = true; cancelAnimationFrame(raf);
       ro.disconnect();
+      io?.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
       controls?.dispose();
       renderer.domElement.removeEventListener('webglcontextlost', onLost);
       scene.remove(figure);

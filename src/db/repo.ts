@@ -499,7 +499,7 @@ export function sanitizeProfile(p: ChildProfile): ChildProfile {
           // 8.0: volledig uiterlijk; ongeldige waarden → veilige standaard, geen look → weggelaten.
           ...((look) => (look ? { look } : {}))(sanitizeLook(p.avatar.look)),
           // Herontwerp 13/12: gekozen avatarstijl (enkel gekende waarden; anders de klassieke figuur).
-          ...(p.avatar.style === 'verhaal' || p.avatar.style === 'cartoon' || p.avatar.style === 'fantasie' ? { style: p.avatar.style } : {})
+          ...(p.avatar.style === 'held' || p.avatar.style === 'verhaal' || p.avatar.style === 'cartoon' || p.avatar.style === 'fantasie' ? { style: p.avatar.style } : {})
         }
       : { kind: 'eigen', emoji: '🙂', accessories: [] },
     pausedWeeks: Array.isArray(p.pausedWeeks) ? p.pausedWeeks.filter((n) => Number.isInteger(n)) : [],

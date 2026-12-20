@@ -11,6 +11,13 @@ description: Avatarstijlen (verhaal, cartoon, fantasie), de lichte 2D-versie en 
 - `child.avatar.style` (leeg = klassiek). Kiezen enkel in de kledingkast; nooit automatisch overschakelen.
 - Vergelijkingspagina: `/?stijlen=1`. Rondleiding: `/?demo=1`.
 
+## Stijl 'Held' (upgrade december 2026)
+- `src/components/avatar3d/hero.ts` (3D), `heroParts.ts` (gedeelde maten: `HEAD`, `HEAD_S` = schaal van de hele hoofdgroep, `NECK_LIFT`), `art/HeroFlat.tsx` (2D, zelfde maten via `HEAD_T`). Pas 3D en 2D samen aan.
+- Hoofd ±37 % van de figuurhoogte (met haar ±40 %). Hoofd en haarkap gebruiken een fijner raster (`Kit.hiSeg`): anders kartelt de haarlijn.
+- Lijnkleur = eigen kleur gemengd met warm donkerpaars (`inkOf`), nooit fel oranje of zwart.
+- Kadrering: `userData.frame.pad` geeft marge boven en onder (voeten nooit afgesneden onder de hint in de studio).
+- Snel bekijken: een kleine HTML-pagina op de devserver die `snapshotStyled(look, 'held', px, 'volledig', yaw)` toont, of `?avatar=3d` in de app.
+
 ## Beoordelingscriteria (elke wijziging)
 1. **Verhoudingen**: verhaal ±4,4 hoofden, fantasie ±3,9, cartoon ±3,4. Nooit terug naar een chibi-hoofd (≥ 45 % van de hoogte).
 2. **Materiaal**: mat. Geen metaalglans; ruwheid ≥ 0,7 (cartoon: toonshading met 2 tinten). Geen witte glimvlekken op huid of haar.

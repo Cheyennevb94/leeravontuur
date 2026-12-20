@@ -46,7 +46,7 @@ export function Onboarding() {
   const canNext = step === 0 ? name.trim().length >= 1 && name.trim().length <= 20 : step === 3 ? themes.length >= 1 : true;
 
   async function finish() {
-    const p = repo.newProfile({ name: name.trim(), age, grade, avatar: figure ? { kind: 'eigen', emoji, accessories: [], look } : { kind: 'eigen', emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
+    const p = repo.newProfile({ name: name.trim(), age, grade, avatar: figure ? { kind: 'eigen', emoji, accessories: [], look, style: 'held' } : { kind: 'eigen', emoji, accessories: [] }, favoriteColors: colors, favoriteThemes: themes, theme: themes[0] ?? 'regenboog', arabicLevel, arabicEnabled });
     p.weekMode = weekMode;
     await repo.saveProfile(p);
     await reloadProfiles();
@@ -107,7 +107,7 @@ export function Onboarding() {
               </div>
               {figure ? (
                 <div className="grid items-start gap-4 md:grid-cols-[minmax(0,18rem)_1fr]">
-                  <AvatarStage look={look} label="Jouw avatar" compact />
+                  <AvatarStage look={look} label="Jouw avatar" compact styleId="held" />
                   <AvatarStudio look={look} onChange={setLook} level={1} unlocked={noUnlocks} initialTab="haar" />
                 </div>
               ) : (

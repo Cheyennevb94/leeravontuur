@@ -4,10 +4,11 @@
 // "Tekening"-weergave, minder bewegingen en wanneer WebGL ontbreekt.
 import { useId } from 'react';
 import { CLOTH_COLORS, EYE_COLORS, HAIR_COLORS, OUTFIT_BY_ID, SKIN_TONES, isScarf, type AvatarLook } from '../../domain/avatar';
-import type { AvatarStyle } from '../avatar3d/styled';
+import type { AvatarStyle } from '../avatar3d/styleList';
+import { HeroFlat } from './HeroFlat';
 
 // Maten in eenheden van het 3D-figuur (voeten op 0, top op 3,1): zie SPECS in styled.ts.
-const SPEC: Record<AvatarStyle, { headR: number; headSY: number; hipY: number; sh: number; waist: number; limb: number; leg: number; neck: number }> = {
+const SPEC: Record<Exclude<AvatarStyle, 'held'>, { headR: number; headSY: number; hipY: number; sh: number; waist: number; limb: number; leg: number; neck: number }> = {
   verhaal: { headR: 0.34, headSY: 1.08, hipY: 1.24, sh: 0.4, waist: 0.33, limb: 0.095, leg: 0.122, neck: 0.11 },
   cartoon: { headR: 0.45, headSY: 1.02, hipY: 1.0, sh: 0.42, waist: 0.37, limb: 0.11, leg: 0.13, neck: 0.06 },
   fantasie: { headR: 0.375, headSY: 1.1, hipY: 1.3, sh: 0.37, waist: 0.3, limb: 0.088, leg: 0.112, neck: 0.1 }
@@ -21,6 +22,7 @@ const shadeHex = (hex: string, f: number) => {
 
 export function StyledFlat({ look, styleId, size = 96, framing = 'volledig', label, round = false }: { look: AvatarLook; styleId: AvatarStyle; size?: number; framing?: 'volledig' | 'portret'; label?: string; round?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  if (styleId === 'held') return <HeroFlat look={look} size={size} framing={framing} label={label} round={round} />;
   const S = SPEC[styleId];
   const K = 60; // px per eenheid
   const X = 100; // midden

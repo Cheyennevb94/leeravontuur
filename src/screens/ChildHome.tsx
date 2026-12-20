@@ -21,6 +21,7 @@ import { lookOf } from '../domain/avatar';
 import { SyncBadge } from './family/FamilyCenter';
 import { useLastLesson } from '../sync/resume';
 import { ChildGoalCard } from './parent/ChildGoalCard';
+import { DailyMissions } from '../components/adventure/DailyMissions';
 
 const SUBJECT_LABEL = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' } as const;
 // 8.0 (audit punt 4): professionele Lucide-iconen als UI-icoon i.p.v. emoji's.
@@ -112,7 +113,7 @@ export function ChildHome() {
           {/* 8.0: de eigen avatar, ten voeten uit (3D waar het kan); tikken opent de kledingkast. */}
           {look ? (
             <button type="button" className="avatar-hero rounded-3xl" onClick={() => go({ name: 'wardrobe' })} aria-label="Mijn avatar aanpassen">
-              <AvatarView look={look} framing="volledig" size={simple ? 96 : 132} label={`Avatar van ${child.name}`} />
+              <AvatarView look={look} framing="volledig" size={simple ? 96 : 132} live={!simple && child.avatar.style === 'held'} label={`Avatar van ${child.name}`} />
             </button>
           ) : <Avatar child={child} size={84} />}
           <div className="min-w-48 flex-1">
@@ -171,7 +172,7 @@ export function ChildHome() {
             </ul>
           </nav>
         </section>
-        <section className="dash-card dash-adv" aria-labelledby="advtitle" style={{ background: `linear-gradient(160deg, ${world.sky}, #ffffff)` }}>
+        <section className="dash-card dash-adv" aria-labelledby="advtitle" style={{ ['--w-sky' as string]: world.sky }}>
           <h2 id="advtitle" className="dash-card-title"><MapIcon aria-hidden /> Mijn avontuur</h2>
           <p className="text-lg font-bold"><span aria-hidden>{world.emoji}</span> {world.name}</p>
           <p className="dash-week" aria-label={`Week ${nowWeek}`}>Week <strong>{nowWeek}</strong></p>
@@ -180,6 +181,9 @@ export function ChildHome() {
           <button className="btn mt-3" onClick={openMap}><MapIcon aria-hidden /> Open de kaart</button>
         </section>
       </div>
+
+      {/* Upgrade dec 2026: drie kleine missies van vandaag en medailles */}
+      <div className="mt-5"><DailyMissions /></div>
 
       {/* Leren en spelen: gegroepeerd, zodat er minder tegelijk te lezen is */}
       <nav className="dash-groups mt-5" aria-label="Leren en spelen">

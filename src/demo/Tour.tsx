@@ -13,7 +13,7 @@ import { Lumi, LumiSays } from '../components/art/Lumi';
 import { speaker } from '../speech/tts';
 import { COMPARE_LOOK, DEMO_LABEL } from './data';
 import { SKIN_TONES, type AvatarLook, type HairStyle } from '../domain/avatar';
-import { AVATAR_STYLES, type AvatarStyle } from '../components/avatar3d/styled';
+import { AVATAR_STYLES, type AvatarStyle } from '../components/avatar3d/styleList';
 import { StyledShot } from '../components/avatar3d/StyledAvatar';
 import '../screens/welcome/welcome.css';
 import { openDemoNext } from './pending';

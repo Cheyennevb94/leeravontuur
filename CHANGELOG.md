@@ -10,6 +10,13 @@
 - Ouderdashboard › nieuw tabblad **Voortgang**: gezinsoverzicht met dagdoel per kind, voortgang per vak (met trend), sterktes en oefenpunten per onderwerp, vaak fout (vraag + juiste oplossing; spelling enkel zekere dicteefouten), huiswerkhistoriek (vak, datum, oefeningen, hulp; foto enkel zolang bewaard), afdrukbaar week- en maandrapport, oefenadvies zonder diagnose, eigen oefeningen (invul of meerkeuze, gevalideerd, per kind), dagdoel in minuten of oefeningen, knop naar de leesinstellingen per kind (route `leesinstellingen`, voorlopig een plaatshouder).
 - Kinderscherm: positief dagdoel met balk en "Oefeningen van thuis".
 - Demo: nieuwe demo **Huiswerkhulp** met vier zelfgemaakte voorbeeldbladen (rekenen, spelling, klok/vormen, gemengd), vooraf berekend demo-resultaat met hints, stappen en nieuwe poging; ook als knop na de rondleiding. Werkt offline, bewaart niets, geen netwerk.
+## Ontwerp-upgrade avatar en avonturenwereld (december 2026, branch work/design)
+- Nieuwe avatarstijl **Held** (standaard voor nieuwe profielen; bestaande profielen houden hun stijl): eigen procedureel 3D-figuur met zachte toonshading, randlicht, contactschaduw, grote ogen met glimlichtjes, wenkbrauwen, blosjes, sproetjes (optie), lach en juichmond. Hoofd ±37 % van de hoogte met halsje; gladde haarlijn en hoofddoekopening. Ademt, knippert, wiegt; zwaaien en juichen met ellebogen. Animatie stopt buiten beeld of op een verborgen tabblad.
+- Lichte 2D-versie (SVG) met dezelfde maten en lijnkleur; automatisch zonder WebGL, bij weinig geheugen of minder bewegingen; met de hand te kiezen in de kledingkast (Weergave: Automatisch / 3D / Lichte tekening).
+- Kledingkast: kleur van accessoires, sproetjes, kant-en-klare looks; stijlkeuze breekt geen woorden meer af op de gsm.
+- Profielschema v6 (nieuwe migratiestap): `accColor` en `freckles` aangevuld met de standaard; oude stappen ongewijzigd.
+- Avonturenwereld: per maandwereld vier gebieden die opengaan door lessen (nooit door te kopen), een vondst per gebied, brons/zilver/goud per maand; op het dashboard drie missies van vandaag uit echte activiteit met vaste ledger-id's (idempotent), missiemedailles. Geen timers, kans, aankopen of ranglijsten.
+- Momentopnames van avatars worden na elkaar getekend met een korte pauze: de pagina blijft reageren.
 
 ## 7.0.0-alpha.7 (13 december 2026)
 - Deelbare demolink `/?demo=1` (en `/?welkom=1` voor de welkomstpagina): opent meteen de demo met fictieve gegevens, ook op een toestel met profielen. Niets bewaard, niets verstuurd (e2e-getest).

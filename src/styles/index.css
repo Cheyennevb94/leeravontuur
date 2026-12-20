@@ -482,8 +482,8 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 /* Herontwerp 13/12: stijl van de avatar kiezen in de kledingkast */
 .stijl-kies { margin: 0 0 .75rem; padding: .6rem .75rem; border-radius: 1.25rem; background: #fff8ef; border: 2px solid #f1d1ad; }
 .stijl-nieuw { display: inline-block; margin-left: .35rem; padding: 0 .5rem; border-radius: 999px; background: #ffd23f; color: #3b2a00; font-size: .8rem; vertical-align: middle; }
-.stijl-opties { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin-top: .4rem; }
-.stijl-optie { display: grid !important; justify-items: center; gap: .15rem; padding: .35rem .2rem !important; min-height: 5.5rem; font-size: .85rem; min-width: 0; overflow-wrap: anywhere; font-weight: 800; text-align: center; }
+.stijl-opties { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.1rem, 1fr)); gap: .35rem; margin-top: .4rem; }
+.stijl-optie { display: grid !important; justify-items: center; gap: .15rem; padding: .35rem .2rem !important; min-height: 5.5rem; font-size: .8rem; letter-spacing: -.01em; min-width: 0; overflow-wrap: normal; word-break: keep-all; hyphens: manual; font-weight: 800; text-align: center; }
 
 /* Herontwerp 13/12: rustiger kinderdashboard */
 .dash-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .7rem; border-radius: 999px; background: var(--c-surface, #fff); box-shadow: 0 1px 0 rgba(0,0,0,.06); }

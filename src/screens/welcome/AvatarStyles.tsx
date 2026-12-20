@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ArrowLeft, Sparkles } from 'lucide-react';
 import { useApp } from '../../app/AppContext';
 import { CLOTH_COLORS, HAIR_COLORS, SKIN_TONES, type AvatarAnimation, type AvatarLook, type HairStyle } from '../../domain/avatar';
-import { AVATAR_STYLES, type AvatarStyle } from '../../components/avatar3d/styled';
+import { AVATAR_STYLES, type AvatarStyle } from '../../components/avatar3d/styleList';
 import { StyledLive, StyledShot } from '../../components/avatar3d/StyledAvatar';
 import { VersionLine } from '../../components/VersionLine';
 import { COMPARE_LOOK, DEMO_LABEL, VARIANTS } from '../../demo/data';

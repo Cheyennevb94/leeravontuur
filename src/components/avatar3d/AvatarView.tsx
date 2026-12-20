@@ -18,8 +18,9 @@ import type { AvatarAnimation, AvatarLook } from '../../domain/avatar';
 import { LookArt } from '../art/AvatarArt';
 import { useAppOptional } from '../../app/AppContext';
 import type { AvatarControls } from './Avatar3DCanvas';
-import type { AvatarStyle } from './styled';
+import type { AvatarStyle } from './styleList';
 import { StyledFlat } from '../art/StyledFlat';
+import { enqueueSnapshot } from './snapshotQueue';
 
 export type AvatarMode = '3d' | '2d' | 'auto';
 export type AvatarFraming = 'portret' | 'volledig';
@@ -36,8 +37,8 @@ export function storedAvatarMode(): '3d' | '2d' | null {
   }
 }
 
-export function setStoredAvatarMode(m: '3d' | '2d') {
-  try { localStorage.setItem(AVATAR_MODE_KEY, m); } catch { /* geen opslag */ }
+export function setStoredAvatarMode(m: '3d' | '2d' | null) {
+  try { if (m) localStorage.setItem(AVATAR_MODE_KEY, m); else localStorage.removeItem(AVATAR_MODE_KEY); } catch { /* geen opslag */ }
   window.dispatchEvent(new Event('lv-avatar-modus'));
 }
 
@@ -59,6 +60,20 @@ export function supportsAvatar3D(): boolean {
   return webglOk;
 }
 
+/**
+ * Upgrade dec 2026: lichte modus vanzelf op trage toestellen of bij "minder
+ * bewegingen" van het toestel. Enkel in de automatische stand: wie zelf 3D
+ * kiest in de kledingkast, krijgt 3D (als WebGL werkt).
+ */
+export function prefersLightAvatar(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const mem = (navigator as { deviceMemory?: number }).deviceMemory;
+  if (mem !== undefined && mem <= 2) return true;
+  if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2) return true;
+  try { if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch { /* */ }
+  return false;
+}
+
 /** Wordt de avatar in 3D getoond voor deze modus? (zie uitleg bovenaan) */
 export function wants3D(mode: AvatarMode): boolean {
   if (mode === '2d') return false;
@@ -70,6 +85,7 @@ export function wants3D(mode: AvatarMode): boolean {
   const stored = storedAvatarMode();
   if (stored === '2d') return false;
   if (stored !== '3d' && typeof navigator !== 'undefined' && navigator.webdriver) return false;
+  if (stored !== '3d' && prefersLightAvatar()) return false;
   return supportsAvatar3D();
 }
 
@@ -173,7 +189,7 @@ function Snapshot({ look, styleId, size, framing, round, label, flat, onFail }: 
     let alive = true;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     import('./stage')
-      .then((m) => {
+      .then((m) => enqueueSnapshot(() => {
         if (!alive) return;
         try {
           const u = styleId ? m.snapshotStyled(look, styleId, size * dpr, framing === 'portret' ? 'portret' : 'volledig', 0, new Date().getMonth()) : m.snapshotAvatar(look, size * dpr, framing);
@@ -181,7 +197,7 @@ function Snapshot({ look, styleId, size, framing, round, label, flat, onFail }: 
         } catch {
           if (alive) onFail();
         }
-      })
+      }))
       .catch(() => alive && onFail());
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
