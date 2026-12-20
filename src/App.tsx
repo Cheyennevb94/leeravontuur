@@ -32,6 +32,8 @@ const Welcome = lazy(() => import('./screens/welcome/Welcome').then((m) => ({ de
 const DemoApp = lazy(() => import('./demo/DemoApp').then((m) => ({ default: m.DemoApp })));
 const Tour = lazy(() => import('./demo/Tour').then((m) => ({ default: m.Tour })));
 const AvatarStyles = lazy(() => import('./screens/welcome/AvatarStyles').then((m) => ({ default: m.AvatarStyles })));
+const LeesInstellingen = lazy(() => import('./screens/support/LeesInstellingen').then((m) => ({ default: m.LeesInstellingen })));
+const DailySession = lazy(() => import('./screens/session/DailySession').then((m) => ({ default: m.DailySession })));
 const AtelierHome = lazy(() => import('./screens/atelier/AtelierHome').then((m) => ({ default: m.AtelierHome })));
 
 export default function App() {
@@ -39,7 +41,7 @@ export default function App() {
   // Tijdens een les, spel of dictee nooit een update tonen of uitvoeren.
   useEffect(() => { setLessonActive(isBusyRoute(route.name)); }, [route.name]);
   if (!ready) return <p className="p-8 text-center text-xl">Even laden…</p>;
-  const needsChild = ['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'scan', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion', 'atelier'].includes(route.name);
+  const needsChild = ['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'scan', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion', 'atelier', 'sessie'].includes(route.name);
   let view;
   if (needsChild && !child) view = <ProfilePicker />;
   else
@@ -72,6 +74,8 @@ export default function App() {
       case 'demoMenu': view = <DemoApp />; break;
       case 'stijlen': view = <AvatarStyles />; break;
       case 'atelier': view = <AtelierHome />; break;
+      case 'leesinstellingen': view = <LeesInstellingen key={route.childId} childId={route.childId} />; break;
+      case 'sessie': view = <DailySession />; break;
       case 'french': view = <FrenchHome grade={child!.grade} onBack={() => go({ name: 'home' })} />; break;
       case 'religion': view = <ReligionHome course={child!.schoolCourse ?? 'onbekend'} islamEnabled={child!.arabicEnabled} onBack={() => go({ name: 'home' })} />; break;
     }

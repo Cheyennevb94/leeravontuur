@@ -39,7 +39,10 @@ export type Route =
   // Herontwerp 13/12: testpreview met drie avatarstijlen (?stijlen=1).
   | { name: 'stijlen' }
   // Inclusief 8/12: lees- en spellingatelier.
-  | { name: 'atelier' };
+  | { name: 'atelier' }
+  // Dyslexie en leermotor 20/12: leesinstellingen per kind (ouder, achter pincode) en dagelijkse oefensessie.
+  | { name: 'leesinstellingen'; childId: string }
+  | { name: 'sessie' };
 
 interface Ctx {
   route: Route;
@@ -137,7 +140,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const go = (r: Route) => {
     // Ouderomgeving vergrendelt zodra je ze verlaat.
-    if (r.name !== 'parent' && r.name !== 'print' && (route.name === 'parent' || route.name === 'print')) setParentUnlocked(false);
+    const parentRoutes = ['parent', 'print', 'leesinstellingen'];
+    if (!parentRoutes.includes(r.name) && parentRoutes.includes(route.name)) setParentUnlocked(false);
     setRoute(r);
     window.scrollTo?.(0, 0);
   };

@@ -11,6 +11,8 @@ import {
 } from '../../domain/support';
 import { ReadableText } from '../../support/ReadableText';
 import { BG_LABEL, ReadingControls, Toggle } from './ReadingControls';
+import { VoicePicker } from './VoicePicker';
+import type { A11ySettings } from '../../domain/types';
 
 const INPUT_LABEL: Record<InputMethod, string> = { toetsenbord: 'Toetsenbord', touch: 'Tikken (aanraakscherm)', pen: 'Pen of S Pen', spraak: 'Spreken', handmatig: 'Op papier, ouder kijkt na' };
 export const SAMPLE_TEXT = 'Lies neemt haar boterham mee naar school. Op de speelplaats ziet ze een egel.\n\nDe juf zegt: "Kijk goed, maar raak hem niet aan."';
@@ -43,11 +45,12 @@ export function SupportPreview({ s }: { s: Settings }) {
 }
 
 export function SupportSettings({ child }: { child: ChildProfile }) {
-  const { reloadProfiles } = useApp();
+  const { reloadProfiles, route, go } = useApp();
   const [s, setS] = useState<Settings>(() => sanitizeSupport(child.support));
   const [reduced, setReduced] = useState(!!child.a11y.reducedMotion);
+  const [a11y, setA11y] = useState<A11ySettings>(child.a11y);
   const [saved, setSaved] = useState<'nee' | 'bezig' | 'ja'>('nee');
-  useEffect(() => { setS(sanitizeSupport(child.support)); setReduced(!!child.a11y.reducedMotion); setSaved('nee'); }, [child.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setS(sanitizeSupport(child.support)); setReduced(!!child.a11y.reducedMotion); setA11y(child.a11y); setSaved('nee'); }, [child.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bewaart meteen bij elke wijziging (zoals de andere schakelaars in de app).
   async function persist(next: Settings, nextReduced = reduced) {
@@ -55,6 +58,14 @@ export function SupportSettings({ child }: { child: ChildProfile }) {
     setReduced(nextReduced);
     setSaved('bezig');
     await repo.patchProfile(child.id, (p) => ({ support: sanitizeSupport(next), a11y: { ...p.a11y, reducedMotion: nextReduced } }));
+    await reloadProfiles();
+    setSaved('ja');
+  }
+  async function persistA11y(patch: Partial<A11ySettings>) {
+    const next = { ...a11y, ...patch };
+    setA11y(next);
+    setSaved('bezig');
+    await repo.patchProfile(child.id, (p) => ({ a11y: { ...p.a11y, ...patch } }));
     await reloadProfiles();
     setSaved('ja');
   }
@@ -70,12 +81,27 @@ export function SupportSettings({ child }: { child: ChildProfile }) {
           Lettertypes en achtergrondkleuren helpen sommige kinderen, maar werken niet voor iedereen; probeer samen wat prettig leest.
         </p>
         <p className="text-sm">Privacy: deze keuzes worden bewaard op dit toestel, in je back-up en (als je toestellen koppelde) in jullie afgeschermde gezinsruimte. Ze gaan nooit naar de AI-coach.</p>
+        {route.name !== 'leesinstellingen' && (
+          <button type="button" className="btn btn-soft justify-self-start" onClick={() => go({ name: 'leesinstellingen', childId: child.id })}>Leesinstellingen van {child.name} op een apart scherm</button>
+        )}
         <p className="text-sm" aria-live="polite">{saved === 'bezig' ? 'Bewaren…' : saved === 'ja' ? 'Bewaard.' : ''}</p>
       </section>
 
       <Group id="ls-lezen" title="Lezen" intro="Geldt in de hele app: lessen, begrijpend lezen, huiswerkcoach en toetsvoorbereiding. Arabisch schrift blijft altijd in het gewone Arabische lettertype.">
         <ReadingControls r={s.reading} set={(patch) => set('reading', patch)} />
         <SupportPreview s={s} />
+      </Group>
+
+      <Group id="ls-voorlezen" title="Voorlezen en stem" intro="Teksten voor het kind kunnen voorgelezen worden met de stem van dit toestel. Tijdens het voorlezen licht het woord op; geeft de stem geen woordsignalen, dan volgt de markering een geschat tempo.">
+        <Toggle label="Voorleesknop bij elke vraag" hint="Een luidsprekerknop naast elke vraag en opdracht." checked={!!a11y.readAloud} onChange={(readAloud) => void persistA11y({ readAloud })} />
+        <VoicePicker value={s.reading.voiceURI} rate={s.reading.rate} onChange={(voiceURI) => persist({ ...s, reading: { ...s.reading, voiceURI } })} />
+      </Group>
+
+      <Group id="ls-opdrachten" title="Opdrachten en scherm">
+        <Toggle label="Korte opdrachten" hint="Eerst één korte zin. De rest van de uitleg staat achter de knop 'Meer uitleg'." checked={s.focus.shortInstructions} onChange={(shortInstructions) => set('focus', { shortInstructions })} />
+        <Toggle label="Visuele steun" hint="Prenten en rekenhulp staan meteen open in de oefensessies; pictogrammen zijn groter." checked={s.focus.visualSupport} onChange={(visualSupport) => set('focus', { visualSupport })} />
+        <Toggle label="Hoog contrast" hint="Zwarte tekst op wit, dikke randen, geen versiering." checked={!!a11y.highContrast} onChange={(highContrast) => void persistA11y({ highContrast })} />
+        <Toggle label="Geen tijdsgrens in oefensessies" hint="Er staat nergens een verplichte klok in de app. Met deze keuze stopt ook de dagelijkse oefensessie niet na de gekozen tijd, enkel na de oefeningen." checked={s.comfort.noTimers} onChange={(noTimers) => set('comfort', { noTimers })} />
       </Group>
 
       <Group id="ls-rekenen" title="Rekenen" intro="Extra prenten bij rekenvragen. Ze tonen nooit het antwoord. Een getal in woorden met een schrijffout (zoals 'drieentwintich') telt altijd als juist als het getal klopt.">

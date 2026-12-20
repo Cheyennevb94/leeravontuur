@@ -143,6 +143,10 @@ export function ChildHome() {
           ) : (
             <button className="btn dash-primary justify-self-start" onClick={() => go({ name: 'games' })} data-testid="verder-oefenen"><Gamepad2 aria-hidden size={30} /> <span className="text-2xl">Speel een spelletje</span></button>
           )}
+          {/* Dagelijkse oefensessie (leermotor): kind kiest 5, 10, 15 of 20 minuten. */}
+          <button className="btn btn-soft justify-self-start" onClick={() => go({ name: 'sessie' })} data-testid="start-sessie">
+            <Sparkles aria-hidden size={20} /> Oefensessie op maat
+          </button>
           {resumeLesson && upNext && upNext.id !== resumeLesson.id && (
             <button className="btn btn-soft justify-self-start" aria-label={`Start de volgende les: ${upNext.title}`} onClick={() => go({ name: 'lesson', lesson: upNext })}>
               <Play aria-hidden size={18} /> Of start: {upNext.title}

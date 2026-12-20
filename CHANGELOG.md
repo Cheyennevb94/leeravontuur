@@ -1,5 +1,11 @@
 # Changelog
 
+## Onuitgebracht (20 december 2026: leesinstellingen per kind en leermotor)
+- **Leesinstellingen per kind** (ouder, achter de pincode): eigen scherm `leesinstellingen` en uitbreiding van de tab Persoonlijke leerondersteuning met voorleesstem per kind (lijst met Nederlandse stemmen van het toestel, nl-BE vóór nl-NL, proefknop), voorleesknop bij elke vraag, hoog contrast, korte opdrachten ("Meer uitleg"), visuele steun en "geen tijdsgrens in oefensessies".
+- **Woordmarkering bij voorlezen** werkt nu ook met stemmen die geen woordsignalen geven (geschat tempo als terugval; echte signalen gaan voor).
+- **Dagelijkse oefensessie op maat** (5, 10, 15 of 20 minuten) met een persoonlijke leermotor: herhaling van eerdere fouten (Leitner) en huidige leerstof gemengd; na fouten een andere uitleg, visuele hulp, meteen een nieuwe kans en daarna eenvoudiger; na 3 keer na elkaar juist een stapje moeilijker. Geen aftelklok: is de tijd om, dan mag de vraag rustig af.
+- Nagekeken: nergens in de app een verplichte timer (spelletjes en lessen hebben geen klok).
+
 ## 7.0.0-alpha.7 (13 december 2026)
 - Deelbare demolink `/?demo=1` (en `/?welkom=1` voor de welkomstpagina): opent meteen de demo met fictieve gegevens, ook op een toestel met profielen. Niets bewaard, niets verstuurd (e2e-getest).
 
