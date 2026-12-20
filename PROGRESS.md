@@ -1,5 +1,7 @@
 # Voortgang – Mijn Leeravontuur 7.0
 
+**Ontwerp-upgrade december 2026 (branch work/design):** avatarstijl Held (3D + 2D), avonturenwereld (gebieden, vondsten, medailles, dagmissies), profielschema v6. Getest: tsc, 815 unit tests, Playwright desktop `held-avontuur`, `avatar-stijl`, `flows`, `layout`, `welcome-demo` groen. Screenshots: `screenshots/voor-upgrade/` en `screenshots/na-upgrade/` (gsm 390×844, tablet 800×1280, desktop 1440×900). Open: echte toestellen (GPU, trage Android), visuele review door kinderen, tablet/gsm-projecten van Playwright niet gedraaid voor deze specs.
+
 Laatste update: 9 december 2026 (7.0.0-alpha.6, inclusieve fase: leesmodus, atelier, spelletjes, leeranalyse, aangepaste werkboeken, welkomstpagina, demo, automatische updates). Zie VERSLAG_INCLUSIEF_9DEC.md.
 
 Laatste update vorige fase: 8 december 2026. Centrale matrix: **IMPLEMENTATION_STATUS.md**. Specificatie: **MASTER_SPEC.md**.

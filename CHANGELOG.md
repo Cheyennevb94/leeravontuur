@@ -1,5 +1,13 @@
 # Changelog
 
+## Ontwerp-upgrade avatar en avonturenwereld (december 2026, branch work/design)
+- Nieuwe avatarstijl **Held** (standaard voor nieuwe profielen; bestaande profielen houden hun stijl): eigen procedureel 3D-figuur met zachte toonshading, randlicht, contactschaduw, grote ogen met glimlichtjes, wenkbrauwen, blosjes, sproetjes (optie), lach en juichmond. Hoofd ±37 % van de hoogte met halsje; gladde haarlijn en hoofddoekopening. Ademt, knippert, wiegt; zwaaien en juichen met ellebogen. Animatie stopt buiten beeld of op een verborgen tabblad.
+- Lichte 2D-versie (SVG) met dezelfde maten en lijnkleur; automatisch zonder WebGL, bij weinig geheugen of minder bewegingen; met de hand te kiezen in de kledingkast (Weergave: Automatisch / 3D / Lichte tekening).
+- Kledingkast: kleur van accessoires, sproetjes, kant-en-klare looks; stijlkeuze breekt geen woorden meer af op de gsm.
+- Profielschema v6 (nieuwe migratiestap): `accColor` en `freckles` aangevuld met de standaard; oude stappen ongewijzigd.
+- Avonturenwereld: per maandwereld vier gebieden die opengaan door lessen (nooit door te kopen), een vondst per gebied, brons/zilver/goud per maand; op het dashboard drie missies van vandaag uit echte activiteit met vaste ledger-id's (idempotent), missiemedailles. Geen timers, kans, aankopen of ranglijsten.
+- Momentopnames van avatars worden na elkaar getekend met een korte pauze: de pagina blijft reageren.
+
 ## 7.0.0-alpha.7 (13 december 2026)
 - Deelbare demolink `/?demo=1` (en `/?welkom=1` voor de welkomstpagina): opent meteen de demo met fictieve gegevens, ook op een toestel met profielen. Niets bewaard, niets verstuurd (e2e-getest).
 

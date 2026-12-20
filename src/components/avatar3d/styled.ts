@@ -859,10 +859,10 @@ export function buildStyledAvatar(look: AvatarLook, style: AvatarStyle, opts: St
 
 /** Camera voor een gestileerde avatar: heel figuur, of hoofd en schouders (dashboard). */
 export function frameStyled(camera: THREE.PerspectiveCamera, g: THREE.Object3D, framing: 'volledig' | 'portret', zoom = 1): THREE.Vector3 {
-  const f = g.userData.frame as { headY: number; headR: number; top: number; w?: number; cx?: number };
+  const f = g.userData.frame as { headY: number; headR: number; top: number; w?: number; cx?: number; pad?: number };
   const aspect = camera.aspect || 1;
-  const target = framing === 'portret' ? new THREE.Vector3(0, f.headY - f.headR * 0.35, 0) : new THREE.Vector3(f.cx ?? 0, f.top / 2, 0);
-  const h = framing === 'portret' ? f.headR * 3.3 : f.top * 1.02;
+  const target = framing === 'portret' ? new THREE.Vector3(0, f.headY - f.headR * 0.35, 0) : new THREE.Vector3(f.cx ?? 0, f.top / 2 - (f.pad ? f.top * (f.pad - 1) * 0.2 : 0), 0);
+  const h = framing === 'portret' ? f.headR * 3.3 : f.top * (f.pad ?? 1.02);
   const w = framing === 'portret' ? f.headR * 3.3 : f.w ?? 1.6;
   const fov = THREE.MathUtils.degToRad(camera.fov);
   const d = Math.max(h / 2 / Math.tan(fov / 2), w / 2 / (Math.tan(fov / 2) * aspect)) / zoom;

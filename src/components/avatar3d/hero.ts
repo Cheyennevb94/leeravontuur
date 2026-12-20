@@ -1204,7 +1204,7 @@ export function buildHeroAvatar(look: AvatarLook, opts: HeroOptions = {}): THREE
   root.userData.disposables = k.disposables;
   const vol = hairVolume(look.hair);
   const top = 0.1 + NECK_Y + NECK_LIFT + HEAD_S * (HEAD_C + HEAD.ry * vol.top + (look.accessories.some((a) => ['hoed', 'kroon', 'muts', 'tiara'].includes(a)) || cl.extra.includes('tovenaarshoed') ? 0.36 : 0.16));
-  root.userData.frame = { headY: NECK_Y + NECK_LIFT + HEAD_C * HEAD_S, headR: HEAD.ry * 1.05 * HEAD_S, top, w: rig.pet ? 2.5 : 1.7, cx: rig.pet ? 0.3 : 0 };
+  root.userData.frame = { headY: NECK_Y + NECK_LIFT + HEAD_C * HEAD_S, headR: HEAD.ry * 1.05 * HEAD_S, top, w: rig.pet ? 2.5 : 1.7, cx: rig.pet ? 0.3 : 0, pad: 1.1 };
   root.userData.armRest = 0.16;
   root.userData.idle = (t: number) => idleHero(root, t);
   root.userData.animate = (name: AvatarAnimation, t: number, rm: boolean, base: (g: THREE.Object3D, n: AvatarAnimation, t: number, rm: boolean) => boolean) => animateHero(root, name, t, rm, base);
