@@ -96,8 +96,17 @@ export async function balances(childId: string) {
   return totals(await byChild('ledger', childId));
 }
 
-export async function recordAttempt(a: Attempt): Promise<void> {
+/**
+ * Bewaart een poging (put: zelfde id = overschrijven, nooit dubbel).
+ * `review: false` voor de dagelijkse sessie: die heeft een eigen herhaaldoos (leermotor);
+ * haar vragen horen niet bij een les en kunnen niet als herhaalles opgevraagd worden.
+ */
+export async function recordAttempt(a: Attempt, opts: { review?: boolean } = {}): Promise<void> {
   const db = await getDB();
+  if (opts.review === false) {
+    await db.put('attempts', a);
+    return;
+  }
   const tx = db.transaction(['attempts', 'review'], 'readwrite');
   await tx.objectStore('attempts').put(a);
   const prev = await tx.objectStore('review').get(`${a.childId}:${a.questionId}`);

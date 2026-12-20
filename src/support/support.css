@@ -87,7 +87,7 @@ button.rt-word:hover { background: var(--c-soft); }
 }
 
 /* ---------- Beweegpauze en rekenhulp ---------- */
-.lv-aid { border: 2px dashed color-mix(in srgb, var(--c-primary) 50%, transparent); border-radius: 1rem; padding: .75rem; display: grid; gap: .5rem; }
+.lv-aid { border: 2px dashed color-mix(in srgb, var(--c-primary) 50%, transparent); border-radius: 1rem; padding: .75rem; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: .5rem; }
 .lv-aid svg { max-width: 100%; height: auto; }
 
 /* Ruimte onderaan zodat de zwevende knoppen nooit een knop van het scherm bedekken. */

@@ -18,7 +18,10 @@ import {
   type CustomDraft, type CustomExercise, type DailyGoal, type PeriodKind, type PeriodReport, type PortalData
 } from '../../domain/parentPortal';
 import { resolveQuestion } from '../../content/resolve';
-import { goalLabel } from '../../content/goals';
+import { resolveSessionQuestion } from '../../content/itemSource';
+import { goalLabel, sessionTopicLabel } from '../../content/goals';
+import { loadLearner } from '../../db/learnerRepo';
+import { emptyLearner, topicOverview, type LearnerState } from '../../domain/learner';
 import { CATEGORIES as SPELLING } from '../../spelling/spelling';
 import { Avatar, Meter } from '../../components/ui';
 import { localDay } from '../../domain/dates';
@@ -37,7 +40,7 @@ const SECTIONS: { id: PortalSection; label: string; icon: typeof Target }[] = [
   { id: 'dagdoel', label: 'Dagdoel', icon: Target }
 ];
 
-interface Loaded extends PortalData { childId: string; scans: ScanPage[]; custom: CustomExercise[]; goal: DailyGoal }
+interface Loaded extends PortalData { childId: string; scans: ScanPage[]; custom: CustomExercise[]; goal: DailyGoal; learner: LearnerState }
 const label = (g: string) => portalGoalLabel(g, goalLabel);
 const spellLabel = (c: string) => (SPELLING as Record<string, { label: string }>)[c]?.label ?? c;
 const dateNl = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'long' });
@@ -56,11 +59,12 @@ export default function ParentPortal({ child, onSelectChild, onOpenTab }: { chil
     // Enkel bij een ander kind leegmaken; na bewaren blijft het scherm staan (geen flits).
     setData((d) => (d && d.childId === child.id ? d : null));
     (async () => {
-      const [attempts, results, homework, dictations, scans, custom, goal] = await Promise.all([
+      const [attempts, results, homework, dictations, scans, custom, goal, learner] = await Promise.all([
         repo.byChild('attempts', child.id), repo.byChild('results', child.id), listHw('homework', child.id), listHw('dictations', child.id),
-        listHw('scans', child.id), listCustomExercises(child.id), getDailyGoal(child.id)
+        listHw('scans', child.id), listCustomExercises(child.id), getDailyGoal(child.id),
+        loadLearner(child.id).then((l) => l.state).catch(() => emptyLearner())
       ]);
-      if (live) setData({ childId: child.id, attempts, results, homework, dictations, scans, custom, goal });
+      if (live) setData({ childId: child.id, attempts, results, homework, dictations, scans, custom, goal, learner });
     })();
     return () => { live = false; };
   }, [child.id, version]);
@@ -161,7 +165,32 @@ function Subjects({ data }: { data: Loaded }) {
         ))}
       </ul>
       {hasAr && <p className="text-sm">Arabisch volg je apart op in het tabblad Overzicht.</p>}
+      <LearnerOverview state={data.learner} />
     </section>
+  );
+}
+
+/** Leermotor van de dagelijkse oefensessie: niveau per onderwerp (enkel over oefeningen, nooit over het kind). */
+function LearnerOverview({ state }: { state: LearnerState }) {
+  const rows = topicOverview(state);
+  if (!rows.length) return null;
+  return (
+    <div className="grid gap-2" data-testid="pp-leermotor">
+      <h3 className="text-lg font-bold">Leermotor: niveau per onderwerp</h3>
+      <p className="text-sm">Uit de dagelijkse oefensessies. Het niveau past zich vanzelf aan: lukt het, dan wordt het een stapje moeilijker; is het moeilijk, dan eenvoudiger met meer uitleg.</p>
+      <ul className="pp-subjects">
+        {rows.map((t) => {
+          const name = sessionTopicLabel(t.id, t.label);
+          return (
+            <li key={t.id} className="pp-topic">
+              <span className="font-bold">{name}</span>
+              <span className="text-sm">Niveau {t.level} · {t.attempts} oefeningen{t.dueCards ? ` · ${t.dueCards} om te herhalen` : ''}</span>
+              <Meter value={t.mastery} label={`${name}: hoe vlot het gaat`} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -193,7 +222,7 @@ function Strengths({ data }: { data: Loaded }) {
 // ---------------------------------------------------------------- vaak fout
 function Mistakes({ data }: { data: Loaded }) {
   const custom = useMemo(() => new Map(data.custom.map((e) => [customQuestionId(e), customQuestion(e)])), [data.custom]);
-  const resolve = (id: string): Question | undefined => custom.get(id) ?? resolveQuestion(id);
+  const resolve = (id: string): Question | undefined => custom.get(id) ?? resolveQuestion(id) ?? resolveSessionQuestion(id);
   const topics = frequentMistakes(data.attempts, resolve);
   const spelling = spellingMistakes(data.dictations);
   return (

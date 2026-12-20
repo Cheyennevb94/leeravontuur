@@ -11,7 +11,7 @@
 // Startniveau = moeilijkheid van de huidige programmaweek + 1, zodat er altijd
 // een eenvoudiger stap bestaat.
 import type { Grade, Question } from '../domain/types';
-import type { ItemSource, TopicInfo } from '../domain/learner';
+import { parseSessionQuestionId, type ItemSource, type TopicInfo } from '../domain/learner';
 import { hashString, rng } from '../domain/rng';
 import { getProgram, makeQuestion, type TopicRef } from './program';
 import { MATH_TOPIC_NAMES } from './math';
@@ -106,3 +106,9 @@ export const sessionSource: ItemSource = {
     return parseTopic(topicId) ? programSource.startLevel!(topicId, date) : 2;
   }
 };
+
+/** Vraag van een sessiepoging terugvinden (vraag-id uit domain/learner › sessionQuestionId). */
+export function resolveSessionQuestion(questionId: string): Question | undefined {
+  const p = parseSessionQuestionId(questionId);
+  return p ? sessionSource.item(p.topicId, p.level, p.seed) ?? undefined : undefined;
+}

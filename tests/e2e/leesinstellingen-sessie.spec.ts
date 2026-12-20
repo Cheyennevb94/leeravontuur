@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createProfile, PIN } from './helpers';
-import { programSource } from '../../src/content/itemSource';
+import { sessionSource } from '../../src/content/itemSource';
 import type { Question } from '../../src/domain/types';
 
 // Dyslexievriendelijke leesinstellingen per kind + dagelijkse oefensessie met de leermotor.
@@ -85,7 +85,7 @@ async function current(page: Page): Promise<{ q: Question; topic: string; level:
   const topic = (await box.getAttribute('data-topic'))!;
   const level = Number(await box.getAttribute('data-level'));
   const seed = Number(await box.getAttribute('data-seed'));
-  const q = programSource.item(topic, level, seed)!;
+  const q = sessionSource.item(topic, level, seed)!;
   expect(q, `${topic} n${level} s${seed}`).toBeTruthy();
   await expect(box.locator(`[id="${q.id}-prompt"]`).or(box.getByText(q.prompt, { exact: false })).first()).toBeAttached();
   return { q, topic, level, box };
@@ -199,5 +199,95 @@ test('oefensessie van 5 minuten: kiest lengte, past zich aan na fouten, geen aft
     return rec ? { cards: rec.value.cards.length, sessions: rec.value.sessions.length } : null;
   });
   expect(saved).toEqual({ cards: 2, sessions: 1 });
+  expect(errors).toEqual([]);
+});
+
+// ---------- Sessie telt mee voor de ouder; geen horizontale scroll op smalle schermen ----------
+const noHorizontalScroll = (page: Page) => page.evaluate(() => ({ sw: document.scrollingElement!.scrollWidth, w: innerWidth }));
+
+test('oefensessie: antwoorden verschijnen in het ouderportaal en de pagina scrolt nooit horizontaal op 320 en 390 px', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date('2026-12-15T09:00:00+01:00') });
+  await page.goto('/');
+  await createProfile(page, 'Eli', 2, { firstTime: true, start: 'schooljaar' });
+
+  // Visuele steun aan, zodat de rekenhulp (blokjes, groepjes, getallenlijn) mee in beeld staat.
+  await page.getByRole('button', { name: 'Voor ouders' }).click();
+  await page.getByLabel('Pincode', { exact: true }).fill(PIN);
+  await page.getByRole('button', { name: 'Openen' }).click();
+  await page.getByRole('tab', { name: 'Persoonlijke leerondersteuning' }).click();
+  await page.getByRole('button', { name: 'Leesinstellingen van Eli op een apart scherm' }).click();
+  await page.getByLabel(/Visuele steun/).check();
+  await expect(page.getByText('Bewaard.')).toBeVisible();
+  await page.getByRole('button', { name: 'Terug', exact: true }).click();
+  await page.getByRole('button', { name: 'Terug', exact: true }).click();
+  await expect(page.getByText('Hoi Eli!')).toBeVisible();
+
+  await page.getByTestId('start-sessie').click();
+  await page.getByTestId('sessie-20').click();
+  const subjects = new Map<string, number>();
+  let aids = 0;
+  let items = 0;
+  for (let i = 0; i < 30; i++) {
+    const box = page.getByTestId('sessie-vraag');
+    if (!(await box.isVisible())) break;
+    const { q } = await current(page);
+    if (await box.getByTestId('rekenhulp').isVisible()) aids++;
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const m = await noHorizontalScroll(page);
+      expect(m.sw, `${width}px, vraag "${q.prompt}" (${q.visual ?? 'geen prent'})`).toBeLessThanOrEqual(m.w);
+    }
+    // Eerste vraag twee keer fout (uitleg en hulp verschijnen ook), de rest juist.
+    if (i === 0) {
+      await answerWrong(page);
+      const m = await noHorizontalScroll(page);
+      expect(m.sw, 'na uitleg').toBeLessThanOrEqual(m.w);
+    } else await answerQ(box, q, true);
+    subjects.set(q.subject, (subjects.get(q.subject) ?? 0) + 1);
+    items++;
+    const next = box.getByRole('button', { name: /^(Volgende|Klaar)$/ });
+    if (i === 15) {
+      // Na een paar oefeningen stoppen mag altijd.
+      await page.clock.fastForward('20:05');
+      await expect(page.getByTestId('sessie-tijd-om')).toBeVisible();
+      await next.click();
+      break;
+    }
+    await next.click();
+  }
+  await expect(page.getByTestId('sessie-klaar')).toBeVisible();
+  await expect(page.getByTestId('sessie-klaar')).toContainText(`${items} oefeningen gedaan`);
+  expect(aids, 'rekenhulp minstens één keer getoond').toBeGreaterThan(0);
+
+  // Elke afgehandelde oefening is een gewone poging (vaste id per sessie en plaats).
+  const stored = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open('mijn-leeravontuur'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    return new Promise<{ id: string; lessonId: string; subject: string }[]>((res) => { const r = db.transaction('attempts').objectStore('attempts').getAll(); r.onsuccess = () => res(r.result); });
+  });
+  expect(stored).toHaveLength(items);
+  expect(stored.every((a) => a.lessonId.startsWith('sessie:'))).toBe(true);
+  expect(new Set(stored.map((a) => a.id)).size).toBe(items);
+
+  // Ouderportaal (Voortgang): de vakken van de sessie zijn geoefend.
+  await page.getByRole('button', { name: 'Verder' }).click();
+  await page.getByRole('button', { name: 'Voor ouders' }).click();
+  await page.getByLabel('Pincode', { exact: true }).fill(PIN);
+  await page.getByRole('button', { name: 'Openen' }).click();
+  await page.getByRole('tab', { name: 'Voortgang' }).click();
+  const portal = page.getByTestId('parent-portal');
+  await expect(portal.getByRole('heading', { name: 'Voortgang per vak' })).toBeVisible();
+  for (const [subject, n] of subjects) {
+    if (subject === 'arabisch') continue;
+    const row = portal.locator(`[data-subject="${subject}"]`);
+    await expect(row).not.toContainText('Nog niet geoefend');
+    await expect(row).toContainText(`${n} vragen`);
+  }
+  await expect(portal.getByTestId('pp-leermotor')).toContainText('Leermotor: niveau per onderwerp');
+  await expect(portal.getByTestId('pp-leermotor')).toContainText('Niveau');
+  const m = await noHorizontalScroll(page);
+  expect(m.sw).toBeLessThanOrEqual(m.w);
   expect(errors).toEqual([]);
 });

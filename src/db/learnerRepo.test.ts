@@ -37,3 +37,20 @@ describe('leermotor in IndexedDB', () => {
     expect(await repo.balances(a.id)).toMatchObject({ xp: 18, coins: 5 });
   });
 });
+
+describe('sessiepogingen in de store attempts', () => {
+  it('opnieuw bewaren overschrijft (geen dubbels) en raakt de herhaaldoos van de lessen niet', async () => {
+    const { sessionAttempt } = await import('../domain/learner');
+    const kid = mk('Sami');
+    await repo.saveProfile(kid);
+    const mkA = (correct: boolean, index = 0) => sessionAttempt({ childId: kid.id, sessionId: 's9', index, topic: T, level: 2, seed: 3, q: { subject: 'rekenen', goal: T.id }, correct, tries: 2, helpUsed: false, ms: 1000, at: '2026-12-20T10:00:00.000Z' });
+    await repo.recordAttempt(mkA(false), { review: false });
+    await repo.recordAttempt(mkA(false), { review: false });
+    await repo.recordAttempt(mkA(true, 1), { review: false });
+    const all = await repo.byChild('attempts', kid.id);
+    expect(all.map((a) => a.id).sort()).toEqual([`${kid.id}:sessie:s9:0`, `${kid.id}:sessie:s9:1`]);
+    expect(await repo.byChild('review', kid.id)).toEqual([]);
+    // De leermotor telt ze niet dubbel bij het laden.
+    expect((await loadLearnerWithLessons(kid.id, [T])).topics[T.id]).toBeUndefined();
+  });
+});

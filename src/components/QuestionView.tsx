@@ -35,7 +35,9 @@ function Visual({ v, rtl }: { v: string; rtl?: boolean }) {
     return <ReadingPassage title={t.title} text={t.text} emoji={t.emoji} />;
   }
   if (v.includes('\n')) return <pre className="mx-auto w-fit rounded-xl bg-soft p-4 text-2xl font-bold">{v}</pre>;
-  return <div className={`text-center ${rtl ? 'ar text-6xl' : 'text-5xl'} break-words`} aria-hidden={!rtl}>{v}</div>;
+  // Smal scherm: lettergrootte schaalt mee (max. text-5xl) en een lange rij (10 bolletjes, 20 aardbeien)
+  // mag afbreken, zodat de pagina nooit breder wordt dan het scherm.
+  return <div className={`min-w-0 text-center ${rtl ? 'ar text-6xl break-words' : 'text-[clamp(1.25rem,7vw,3rem)] leading-tight [overflow-wrap:anywhere]'}`} aria-hidden={!rtl}>{v}</div>;
 }
 
 export function QuestionView({ q, value, onChange, feedback, readAloud }: { q: Question; value: Answer; onChange: (a: Answer) => void; feedback: 'right' | 'wrong' | null; readAloud: boolean }) {
@@ -163,7 +165,7 @@ export function QuestionView({ q, value, onChange, feedback, readAloud }: { q: Q
   }
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
       {header}
       {q.visual && <Visual v={q.visual} rtl={q.rtl} />}
       {controls}

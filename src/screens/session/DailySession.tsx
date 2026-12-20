@@ -5,7 +5,8 @@
 //   Is de gekozen tijd om, dan mag het kind de huidige vraag rustig afmaken.
 // - Moeilijk? Andere uitleg, visuele hulp, eenvoudiger vragen en meteen een
 //   nieuwe kans. Lukt het? Stapje voor stapje moeilijker.
-// - Alles blijft lokaal (IndexedDB, store 'meta'); geen netwerk.
+// - Alles blijft lokaal (IndexedDB: leermotor in 'meta', elke afgehandelde oefening
+//   ook als gewone Attempt in 'attempts' voor ouderportaal, missies en rapporten); geen netwerk.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock3, Footprints, Lightbulb, Sparkles, Star, TrendingDown, TrendingUp } from 'lucide-react';
 import { useApp } from '../../app/AppContext';
@@ -21,10 +22,11 @@ import { hashString, uid } from '../../domain/rng';
 import { sanitizeSupport, shortInstruction, type MathSupport } from '../../domain/support';
 import type { Grade, Question } from '../../domain/types';
 import {
-  SESSION_LENGTHS, emptyLearner, insertRetry, itemsForMinutes, levelFor, logSession, planSession, recordAnswer, sessionFinished, timeIsUp,
+  SESSION_LENGTHS, emptyLearner, insertRetry, itemsForMinutes, levelFor, logSession, planSession, recordAnswer, sessionAttempt, sessionFinished, timeIsUp,
   type Adaptation, type ExplainStyle, type ItemSource, type LearnerState, type SessionMinutes, type Slot, type TopicInfo
 } from '../../domain/learner';
 import { loadLearnerWithLessons, rewardSession, saveLearner } from '../../db/learnerRepo';
+import { recordAttempt } from '../../db/repo';
 import { MathAids } from '../../support/MathAids';
 import { ReadableText } from '../../support/ReadableText';
 
@@ -62,7 +64,7 @@ function Explanation({ style, q, grade, short }: { style: ExplainStyle; q: Quest
     );
   }
   return (
-    <section className="grid gap-2 rounded-2xl bg-soft p-3" aria-label={EXPLAIN_TITLE[style]} data-testid="sessie-uitleg" data-stijl={style}>
+    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-2xl bg-soft p-3" aria-label={EXPLAIN_TITLE[style]} data-testid="sessie-uitleg" data-stijl={style}>
       <p className="flex items-center gap-2 font-bold"><Sparkles aria-hidden size={18} className="text-accent" /> {EXPLAIN_TITLE[style]}</p>
       {body}
     </section>
@@ -91,6 +93,7 @@ export function DailySession({ source = sessionSource }: { source?: ItemSource }
   const [stats, setStats] = useState({ items: 0, firstTry: 0, reviewed: 0 });
   const [reward, setReward] = useState<{ xp: number; coins: number } | null>(null);
   const startedAt = useRef(0);
+  const qStarted = useRef(0);
   const finishing = useRef(false);
   const today = localDay();
   const topics = useMemo(() => (child ? source.topics(child.grade, new Date()) : []), [child, source]);
@@ -125,7 +128,8 @@ export function DailySession({ source = sessionSource }: { source?: ItemSource }
   useEffect(() => {
     setValue(current?.q.kind === 'clock' ? { h: 12, m: 0 } : null);
     setTries(0); setHelpUsed(false); setFeedback(null); setRevealed(false);
-  }, [current?.q.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    qStarted.current = Date.now();
+  }, [current?.q.id, index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!child) return null;
   const back = () => go({ name: 'home' });
@@ -167,6 +171,13 @@ export function DailySession({ source = sessionSource }: { source?: ItemSource }
       setSlots((sl) => insertRetry(sl, slots.indexOf(current.slot), current.topic.id, current.slot.seed));
       if (r.adapt.explain) setExplainNow({ topicId: current.topic.id, style: r.adapt.explain });
     }
+    // Ook als gewone poging bewaren (vaste id: sessie + plaats), zodat ouderportaal,
+    // dagmissies en rapporten de sessie meetellen. Zelfde categorielogica als de lessen.
+    const at = new Date().toISOString();
+    await recordAttempt(sessionAttempt({
+      childId: child!.id, sessionId, index: slots.indexOf(current.slot), topic: current.topic, level: current.level, seed: current.slot.seed,
+      q: current.q, correct, tries: nextTries, helpUsed, ms: Date.now() - qStarted.current, at
+    }), { review: false }).catch(() => undefined);
     await saveLearner(child!.id, r.state).catch(() => undefined);
   }
 
@@ -263,7 +274,7 @@ export function DailySession({ source = sessionSource }: { source?: ItemSource }
             <button type="button" className="btn btn-soft justify-self-start" onClick={() => void finish()}>Nu stoppen</button>
           </div>
         )}
-        <div className="card grid gap-5" dir="ltr" data-testid="sessie-vraag" data-topic={topic.id} data-level={current.level} data-seed={current.slot.seed} data-kind={current.slot.kind}>
+        <div className="card grid grid-cols-[minmax(0,1fr)] gap-5" dir="ltr" data-testid="sessie-vraag" data-topic={topic.id} data-level={current.level} data-seed={current.slot.seed} data-kind={current.slot.kind}>
           <p className="text-sm font-bold opacity-80">{current.slot.kind === 'herhaling' ? 'Van vroeger: nog eens oefenen' : topic.label}</p>
           {adapt && adapt.topicId === topic.id && adapt.change !== 'gelijk' && open && tries === 0 && (
             <p className="flex items-center gap-2 rounded-2xl bg-soft p-3 text-lg" role="status" data-testid="sessie-aanpassing" data-change={adapt.change}>

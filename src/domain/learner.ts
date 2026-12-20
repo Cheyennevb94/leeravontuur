@@ -15,7 +15,7 @@
 // De motor werkt tegen een kleine interface (ItemSource). De standaardbron
 // gebruikt het bestaande jaarprogramma (content/itemSource.ts); een andere
 // vragenbank kan later ingeplugd worden zonder deze code te wijzigen.
-import type { Grade, Question, ReviewItem, Subject } from './types';
+import type { Attempt, Grade, Question, ReviewItem, Subject } from './types';
 import { MASTERED, dueReviews, updateReview } from './adaptive';
 import { hashString } from './rng';
 
@@ -241,10 +241,11 @@ export function recordAnswer(state: LearnerState, a: AnswerInput, levels: number
  * Neemt resultaten van gewone lessen mee in de beheersing (niet in het niveau):
  * zo start een sessie bij een onderwerp dat in de lessen moeilijk ging met meer hulp.
  */
-export function absorbLessonAttempts(state: LearnerState, attempts: { goal: string; correct: boolean; firstTry: boolean; hintsUsed: number; at: string }[], topics: TopicInfo[], since: string): LearnerState {
+export function absorbLessonAttempts(state: LearnerState, attempts: { goal: string; correct: boolean; firstTry: boolean; hintsUsed: number; at: string; lessonId?: string }[], topics: TopicInfo[], since: string): LearnerState {
   const known = new Map(topics.map((t) => [t.id, t]));
   const topicsOut = { ...state.topics };
-  for (const a of [...attempts].filter((x) => x.at > since).sort((x, y) => x.at.localeCompare(y.at))) {
+  // Pogingen uit de sessie zelf zitten al in de toestand (recordAnswer): niet dubbel tellen.
+  for (const a of [...attempts].filter((x) => x.at > since && !isSessionAttempt(x)).sort((x, y) => x.at.localeCompare(y.at))) {
     const info = known.get(a.goal);
     if (!info) continue;
     const t = { ...(topicsOut[a.goal] ?? newTopic(info, 0, a.at)) };
@@ -341,6 +342,44 @@ export function sessionAwards(childId: string, sessionId: string, day: string, i
     { id: `sessie:${childId}:${sessionId}`, childId, kind: 'xp' as const, amount: Math.max(5, items * 2), reason: 'Oefensessie', at },
     { id: `sessiecoins:${childId}:${day}`, childId, kind: 'coins' as const, amount: 5, reason: 'Oefensessie', at }
   ];
+}
+
+// ---------- Pogingen voor statistiek (ouderportaal, missies, rapporten) ----------
+/** Lesid van een sessiepoging: `sessie:<sessie-id>`. Geen echte les (geen resultaat, geen lesbeloning). */
+export const SESSION_LESSON_PREFIX = 'sessie:';
+export const sessionLessonId = (sessionId: string) => `${SESSION_LESSON_PREFIX}${sessionId}`;
+export const isSessionAttempt = (a: { lessonId?: string }) => !!a.lessonId?.startsWith(SESSION_LESSON_PREFIX);
+
+/** Vraag-id van een sessie-oefening: herleidbaar (onderwerp, niveau, seed), zodat de ouder de vraag kan terugzien. */
+export const sessionQuestionId = (topicId: string, level: number, seed: number) => `sessie:${topicId}:n${level}:${seed >>> 0}`;
+export function parseSessionQuestionId(id: string): { topicId: string; level: number; seed: number } | null {
+  const m = /^sessie:([a-z0-9-]+):n(\d+):(\d+)$/.exec(id);
+  return m ? { topicId: m[1], level: Number(m[2]), seed: Number(m[3]) } : null;
+}
+
+/**
+ * Eén afgehandelde sessie-oefening als gewone Attempt (zelfde velden en categorieën
+ * als in de LessonPlayer: eerste / poging / hulp / fout via attemptCategory).
+ * Vaste id per sessie en plaats in de sessie: opnieuw bewaren overschrijft, nooit dubbel.
+ */
+export function sessionAttempt(o: {
+  childId: string; sessionId: string; index: number; topic: Pick<TopicInfo, 'id' | 'subject'>; level: number; seed: number;
+  q: Pick<Question, 'subject' | 'goal'>; correct: boolean; tries: number; helpUsed: boolean; ms: number; at: string;
+}): Attempt {
+  return {
+    id: `${o.childId}:${sessionLessonId(o.sessionId)}:${o.index}`,
+    childId: o.childId,
+    lessonId: sessionLessonId(o.sessionId),
+    questionId: sessionQuestionId(o.topic.id, o.level, o.seed),
+    subject: o.q.subject,
+    goal: o.q.goal || o.topic.id,
+    correct: o.correct,
+    firstTry: o.correct && o.tries === 1 && !o.helpUsed,
+    hintsUsed: o.helpUsed ? 1 : 0,
+    tries: o.tries,
+    ms: Math.max(0, Math.round(o.ms)),
+    at: o.at
+  };
 }
 
 /** Korte overzichten per onderwerp voor de ouder (geen labels over het kind). */
