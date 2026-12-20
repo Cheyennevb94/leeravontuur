@@ -7,6 +7,7 @@ import { isCorrect } from '../helpers';
 import { numberWordMatches } from '../../support/numberWords';
 import type { Question } from '../../domain/types';
 import type { BankItem, Level, Topic } from './types';
+import { checkRef } from './refs.testutil';
 
 const LEVELS: Level[] = [1, 2, 3, 4, 5];
 const PER_LEVEL = 200;
@@ -222,7 +223,7 @@ function verify(topic: Topic, it: BankItem): string[] {
         } else if (c.ref.startsWith('spiegel:')) {
           const want = Array.from(c.ref.slice(8)).reverse().join('');
           if (String(ans).replace(/ /g, '') !== want) e.push(`spiegelbeeld ${ans} ≠ ${want}`);
-        }
+        } else if (topic.subject !== 'rekenen') e.push(...checkRef(c.ref, q));
         break;
     }
   } catch (err) {
