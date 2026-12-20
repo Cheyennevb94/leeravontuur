@@ -213,6 +213,12 @@ function verify(topic: Topic, it: BankItem): string[] {
         else if (c.ref.startsWith('palin:')) {
           const rev = (x: string) => Array.from(x).reverse().join('');
           if (ans === 'Ja' || ans === 'Nee') { const w = c.ref.slice(6); if ((rev(w) === w) !== (ans === 'Ja')) e.push(`palindroom ${w} ≠ ${ans}`); } else if (q.kind === 'choice') { if (rev(String(ans)) !== ans) e.push(`${ans} geen palindroom`); for (const o of q.options) if (o !== ans && rev(o) === o) e.push(`afleider ${o} is ook palindroom`); }
+        } else if (c.ref.startsWith('gmax:') || c.ref.startsWith('gmin:')) {
+          const { cats, vals } = JSON.parse(c.ref.slice(5)) as { cats: string[]; vals: number[] };
+          const t = c.ref.startsWith('gmax:') ? Math.max(...vals) : Math.min(...vals);
+          if (vals.filter((v) => v === t).length !== 1) e.push('grafiek: geen unieke uitschieter');
+          if (ans !== cats[vals.indexOf(t)]) e.push(`grafiek ${ans} ≠ ${cats[vals.indexOf(t)]}`);
+          for (let k = 0; k < cats.length; k++) if (!q.visual?.includes(cats[k])) e.push(`grafiek mist ${cats[k]}`);
         } else if (c.ref.startsWith('spiegel:')) {
           const want = Array.from(c.ref.slice(8)).reverse().join('');
           if (String(ans).replace(/ /g, '') !== want) e.push(`spiegelbeeld ${ans} ≠ ${want}`);
