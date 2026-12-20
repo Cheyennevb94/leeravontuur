@@ -40,7 +40,7 @@ const VERKEER: Theme[] = [
       { q: 'Welke kleur heeft het licht vooraan op je fiets?', a: 'wit of geel', w: ['rood', 'groen', 'blauw'], visual: '🚲' },
       { q: 'Welke kleur heeft het licht achteraan op je fiets?', a: 'rood', w: ['wit', 'groen', 'blauw'], visual: '🚲' },
       { q: 'Je fietst en wil links afslaan. Wat doe je?', a: 'je steekt je linkerarm uit', w: ['je steekt je rechterarm uit', 'je belt drie keer', 'je stopt midden op de weg'] },
-      { q: 'Tot welke leeftijd mag een kind in België op het voetpad fietsen (als het de voetgangers niet hindert)?', a: 'tot 10 jaar', w: ['tot 5 jaar', 'tot 18 jaar', 'nooit'] },
+      { q: 'Mag een kind van 8 jaar in België op het voetpad fietsen, als het de voetgangers niet hindert?', a: 'ja', w: ['nee, nooit', 'alleen op zondag'], x: 'Ja. Jonge kinderen mogen op het voetpad fietsen, maar voetgangers gaan altijd voor.' },
       { q: 'Wat beschermt je hoofd als je valt met de fiets?', a: 'een fietshelm', w: ['een pet', 'een sjaal', 'een fluohesje'] }
     ],
     pairs: [
@@ -64,7 +64,7 @@ const VERKEER: Theme[] = [
       { q: 'Wat doe je voor je de straat oversteekt?', a: 'stoppen en links, rechts en nog eens links kijken', w: ['meteen lopen', 'alleen naar rechts kijken', 'met je ogen dicht oversteken'] },
       { q: 'Waar steek je het veiligst over?', a: 'aan een zebrapad', w: ['tussen geparkeerde auto’s', 'in een bocht', 'achter een bus'], visual: '🦓' },
       { q: 'Het voetgangerslicht is rood. Wat doe je?', a: 'je wacht', w: ['je loopt snel over', 'je rent over', 'je steekt schuin over'], visual: '🚦' },
-      { q: 'Er is geen voetpad. Waar wandel je dan?', a: 'aan de linkerkant van de weg', w: ['in het midden van de weg', 'zigzag over de weg', 'op de rijbaan naast de auto’s'] }
+      { q: 'Er is geen voetpad en geen berm. Je moet op de rijbaan wandelen. Waar?', a: 'zo dicht mogelijk bij de linkerrand', w: ['in het midden van de weg', 'zigzag over de weg', 'waar je maar wil'] }
     ],
     pairs: [
       { a: 'een groen mannetje', b: 'je mag oversteken als het veilig is' },

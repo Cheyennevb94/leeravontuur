@@ -112,3 +112,8 @@ Legenda: ✅ klaar en getest · 🟡 klaar, maar menselijke controle of meer tes
 2. Met toestemming: Firefox en WebKit installeren en de tests daar draaien; testen op een echte tablet en met een schermlezer.
 3. Werkboeken een keer op papier afdrukken en bijsturen.
 4. vite-plugin-pwa opvolgen voor een versie zonder de matige kwetsbaarheden in bouwgereedschap.
+
+## 20 december 2026 – Oefenbank (branch work/inhoud)
+- Af: `src/content/bank/` met 38 topics (rekenen 19, Nederlands 14, WO 4, Frans 1). Daarbij: `pickFresh` (geen herhaling binnen 200 oefeningen per topic), `bankLesson`, `bankItem`, `topicsForGradeAndPeriod`.
+- Getest: `bank.test.ts`. Per topic en per niveau 200 oefeningen, met de antwoorden onafhankelijk nagerekend of opgezocht (`refs.testutil.ts`).
+- Open: de bank aansluiten op de interface; nakijken door een leerkracht (`needsReview`); de verkeersvragen opnieuw nakijken na de nieuwe wegcode van 1 juni 2027. Zie `CONTENT_BANK.md`.
