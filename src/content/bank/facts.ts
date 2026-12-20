@@ -12,8 +12,19 @@ import type { Template } from './types';
 import { nOpts, ref } from './taal/frame';
 
 export interface MC { q: string; a: string; w: string[]; x?: string; visual?: string }
-export interface Pair { a: string; b: string; e?: string }
-export interface Cat { name: string; items: string[] }
+export interface Pair {
+  a: string;
+  b: string;
+  e?: string;
+  /** a is een meervoud (eieren, ribben): {zit}/{komt}/{is} in de zinnen worden zitten/komen/zijn. */
+  pl?: boolean;
+}
+export interface Cat {
+  name: string;
+  items: string[];
+  /** Naam van de groep in "Wat hoort er niet bij?" als `name` daar niet als groepsnaam leest. */
+  label?: string;
+}
 export interface Theme {
   id: string;
   hint: string;
@@ -34,6 +45,9 @@ export interface Theme {
 export const FACT_DB: Record<string, Theme[]> = {};
 
 const fill = (t: string, m: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_x, k: string) => m[k]);
+/** Werkwoorden die met {a} meebuigen (enkelvoud of meervoud). */
+const verbs = (p: Pair) => (p.pl ? { zit: 'zitten', komt: 'komen', is: 'zijn' } : { zit: 'zit', komt: 'komt', is: 'is' });
+const vars = (p: Pair, b = p.b): Record<string, string> => ({ ...verbs(p), a: p.a, b });
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function factTemplates(topicId: string, themes: Theme[]): Template[] {
@@ -53,17 +67,17 @@ export function factTemplates(topicId: string, themes: Theme[]): Template[] {
       const others = (p: Pair, k: 'a' | 'b') => [...new Set(P.filter((o) => o.a !== p.a && o.b !== p.b).map((o) => o[k]))];
       out.push(T(`koppel-${th.id}`, (r, L) => {
         const p = pick(r, P);
-        return { q: mc(r, fill(th.ask!, { a: p.a }), p.b, shuffle(r, others(p, 'b')), { ...base(cap(fill(th.say!, p as unknown as Record<string, string>))), ...(p.e ? { visual: p.e } : {}) }, nOpts(L)), check: ref(`pab:${topicId}:${th.id}:${p.a}`) };
+        return { q: mc(r, fill(th.ask!, vars(p)), p.b, shuffle(r, others(p, 'b')), { ...base(cap(fill(th.say!, vars(p)))), ...(p.e ? { visual: p.e } : {}) }, nOpts(L)), check: ref(`pab:${topicId}:${th.id}:${p.a}`) };
       }));
       out.push(T(`omgekeerd-${th.id}`, (r, L) => {
         const p = pick(r, P);
-        return { q: mc(r, fill(th.rev!, { b: p.b }), p.a, shuffle(r, others(p, 'a')), { ...base(cap(fill(th.say!, p as unknown as Record<string, string>))), ...(p.e ? { visual: p.e } : {}) }, nOpts(L)), check: ref(`pba:${topicId}:${th.id}:${p.b}`) };
+        return { q: mc(r, fill(th.rev!, { b: p.b }), p.a, shuffle(r, others(p, 'a')), { ...base(cap(fill(th.say!, vars(p)))), ...(p.e ? { visual: p.e } : {}) }, nOpts(L)), check: ref(`pba:${topicId}:${th.id}:${p.b}`) };
       }));
       out.push(T(`klopt-${th.id}`, (r) => {
         const p = pick(r, P);
         const ok = r() < 0.5;
         const b = ok ? p.b : pick(r, others(p, 'b'));
-        return { q: yesNo(`Klopt het? ${cap(fill(th.say!, { a: p.a, b }))}`, ok, base(cap(fill(th.say!, p as unknown as Record<string, string>)))), check: ref(`pk:${topicId}:${th.id}:${p.a}|${b}`) };
+        return { q: yesNo(`Klopt het? ${cap(fill(th.say!, vars(p, b)))}`, ok, base(cap(fill(th.say!, vars(p))))), check: ref(`pk:${topicId}:${th.id}:${p.a}|${b}`) };
       }));
     }
     if (th.cats && th.cats.length >= 2) {
@@ -80,7 +94,7 @@ export function factTemplates(topicId: string, themes: Theme[]): Template[] {
         const good = sample(r, c.items, Math.max(2, n));
         const bad = pick(r, C.filter((o) => o !== c).flatMap((o) => o.items));
         const opts = shuffle(r, [bad, ...good]);
-        return { q: fixed(`Wat hoort er niet bij?  ${opts.join(' · ')}`, bad, opts, base(`${good.join(', ')}: ${c.name}. ${bad} hoort daar niet bij.`)), check: ref(`catniet:${topicId}:${th.id}:${c.name}`) };
+        return { q: fixed(`Wat hoort er niet bij? De groep is: ${c.label ?? c.name}.  ${opts.join(' · ')}`, bad, opts, base(`${good.join(', ')}: ${c.label ?? c.name}. ${bad} hoort daar niet bij.`)), check: ref(`catniet:${topicId}:${th.id}:${c.name}`) };
       }));
     }
   }

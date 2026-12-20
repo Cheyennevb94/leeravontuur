@@ -54,7 +54,7 @@ const VERKEER: Theme[] = [
     ask: 'Waarvoor dient {a}?', rev: 'Wat dient om {b}?', say: '{a} dient om {b}.',
     cats: [
       { name: 'verplicht op je fiets in België', items: ['een bel', 'twee goede remmen', 'een rode reflector achteraan', 'gele reflectoren op de pedalen', 'een witte reflector vooraan'] },
-      { name: 'niet verplicht, maar mag wel', items: ['een helm', 'een fietstas', 'een mandje', 'een drinkbus', 'een fluohesje'] }
+      { name: 'niet verplicht, maar wel toegelaten', items: ['een helm', 'een fietstas', 'een mandje', 'een drinkbus', 'een fluohesje'] }
     ],
     catAsk: 'Wat is {cat}?'
   },
@@ -67,11 +67,11 @@ const VERKEER: Theme[] = [
       { q: 'Er is geen voetpad en geen berm. Je moet op de rijbaan wandelen. Waar?', a: 'zo dicht mogelijk bij de linkerrand', w: ['in het midden van de weg', 'zigzag over de weg', 'waar je maar wil'] }
     ],
     pairs: [
-      { a: 'een groen mannetje', b: 'je mag oversteken als het veilig is' },
+      { a: 'een groen mannetje', b: 'het voetgangerslicht zegt dat je mag oversteken' },
       { a: 'een rood mannetje', b: 'je mag niet oversteken' },
       { a: 'een zebrapad', b: 'een plek om over te steken' },
-      { a: 'het voetpad', b: 'de plek voor voetgangers' },
-      { a: 'het fietspad', b: 'de plek voor fietsers' },
+      { a: 'het voetpad', b: 'de strook naast de rijbaan waar voetgangers wandelen' },
+      { a: 'het fietspad', b: 'de strook naast de rijbaan waar fietsers rijden' },
       { a: 'een gemachtigd opzichter', b: 'iemand die kinderen helpt oversteken bij de school' }
     ],
     ask: 'Wat betekent {a}?', rev: 'Wat hoort bij: {b}?', say: '{a}: {b}.',
@@ -115,7 +115,7 @@ const VERKEER: Theme[] = [
     pairs: [
       { a: 'een rood verkeerslicht', b: 'stoppen en wachten' },
       { a: 'een groen verkeerslicht', b: 'rijden als het veilig is' },
-      { a: 'een knipperend oranje licht', b: 'extra opletten en de voorrangsregels volgen' },
+      { a: 'een knipperend oranje licht', b: 'de voorrangsregels volgen, want het licht regelt het verkeer niet' },
       { a: 'een zwaailicht met sirene', b: 'opzij gaan voor de hulpdiensten' },
       { a: 'een reflector', b: 'licht terugkaatsen' },
       { a: 'fluo', b: 'opvallen bij daglicht' }
@@ -160,8 +160,8 @@ const NATUUR: Theme[] = [
       { q: 'Welk dier brengt stuifmeel van bloem naar bloem?', a: 'de bij', w: ['de mol', 'de vis', 'de slak'], visual: '🐝' }
     ],
     pairs: [
-      { a: 'de wortels', b: 'water uit de grond halen' },
-      { a: 'de stengel', b: 'water naar boven brengen' },
+      { a: 'de wortels', b: 'water uit de grond opnemen' },
+      { a: 'de stengel', b: 'de bladeren en de bloemen omhoog houden' },
       { a: 'de bladeren', b: 'zonlicht opvangen' },
       { a: 'de bloem', b: 'insecten lokken' },
       { a: 'het zaadje', b: 'een nieuwe plant laten groeien' }
@@ -202,9 +202,9 @@ const NATUUR: Theme[] = [
       { q: 'Waar maakt de bakker brood van?', a: 'meel van graan', w: ['suiker en zout alleen', 'melk en eieren alleen', 'aardappelen'], visual: '🍞' }
     ],
     pairs: [
-      { a: 'wol', b: 'het schaap' }, { a: 'melk', b: 'de koe' }, { a: 'eieren', b: 'de kip' }, { a: 'honing', b: 'de bij' }, { a: 'appelsap', b: 'appels' }, { a: 'brood', b: 'graan' }
+      { a: 'wol', b: 'het schaap' }, { a: 'melk', b: 'de koe' }, { a: 'eieren', b: 'de kip', pl: true }, { a: 'honing', b: 'de bij' }, { a: 'appelsap', b: 'appels' }, { a: 'brood', b: 'graan' }
     ],
-    ask: 'Waar komt {a} vandaan?', rev: 'Wat komt van {b}?', say: '{a} komt van {b}.',
+    ask: 'Waar {komt} {a} vandaan?', rev: 'Wat komt van {b}?', say: '{a} {komt} van {b}.',
     cats: [
       { name: 'groente', items: ['wortel', 'prei', 'spruitjes', 'bloemkool', 'spinazie', 'witloof'] },
       { name: 'fruit', items: ['appel', 'peer', 'kers', 'aardbei', 'pruim', 'banaan'] },
@@ -221,7 +221,8 @@ const NATUUR: Theme[] = [
       { q: 'Hoe noem je een dier dat alleen planten eet?', a: 'een planteneter', w: ['een vleeseter', 'een alleseter'] }
     ],
     pairs: [
-      { a: 'bij', b: 'korf' }, { a: 'vogel', b: 'nest' }, { a: 'vos', b: 'hol' }, { a: 'paard', b: 'stal' }, { a: 'spin', b: 'web' }, { a: 'kip', b: 'kippenhok' }, { a: 'bever', b: 'burcht' }
+      // Geen nest/hol/burcht: veel dieren wonen in een nest of hol, dan is een 'Nee' bij 'Klopt het?' niet zeker.
+      { a: 'bij', b: 'bijenkorf' }, { a: 'paard', b: 'stal' }, { a: 'spin', b: 'web' }, { a: 'hond', b: 'hondenhok' }
     ],
     ask: 'Waar woont een {a}?', rev: 'Welk dier woont in een {b}?', say: 'Een {a} woont in een {b}.',
     cats: [
@@ -260,9 +261,9 @@ const LICHAAM: Theme[] = [
       { q: 'Wat heb je nodig om te bewegen?', a: 'spieren', w: ['haar', 'nagels', 'wimpers'], visual: '💪' }
     ],
     pairs: [
-      { a: 'knie', b: 'in je been' }, { a: 'elleboog', b: 'in je arm' }, { a: 'schedel', b: 'in je hoofd' }, { a: 'ribben', b: 'in je borst' }, { a: 'ruggengraat', b: 'in je rug' }
+      { a: 'knie', b: 'in je been' }, { a: 'elleboog', b: 'in je arm' }, { a: 'schedel', b: 'in je hoofd' }, { a: 'ribben', b: 'in je borst', pl: true }, { a: 'ruggengraat', b: 'in je rug' }
     ],
-    ask: 'Waar zit je {a}?', rev: 'Wat zit {b}?', say: 'Je {a} zit {b}.',
+    ask: 'Waar {zit} je {a}?', rev: 'Wat zit {b}?', say: 'Je {a} {zit} {b}.',
     cats: [
       { name: 'gewricht', items: ['de knie', 'de elleboog', 'de schouder', 'de pols', 'de enkel', 'de heup'] },
       { name: 'bot', items: ['de schedel', 'een rib', 'het dijbeen', 'het sleutelbeen', 'het borstbeen'] }
@@ -296,8 +297,8 @@ const LICHAAM: Theme[] = [
       { q: 'Je moet niezen. Wat doe je?', a: 'in je elleboog niezen', w: ['in je hand niezen en verder spelen', 'naar iemand toe niezen'] }
     ],
     pairs: [
-      { a: 'tandarts', b: 'kijkt je tanden na' }, { a: 'huisarts', b: 'helpt als je ziek bent' }, { a: 'apotheker', b: 'geeft medicijnen mee' },
-      { a: 'kinesist', b: 'helpt je spieren en gewrichten weer goed bewegen' }, { a: 'oogarts', b: 'kijkt je ogen na' }, { a: 'verpleegkundige', b: 'verzorgt zieke mensen' }
+      { a: 'tandarts', b: 'kijkt je tanden na' }, { a: 'huisarts', b: 'onderzoekt je als je ziek bent' }, { a: 'apotheker', b: 'geeft medicijnen mee' },
+      { a: 'kinesist', b: 'helpt je spieren en gewrichten weer goed bewegen' }, { a: 'oogarts', b: 'kijkt je ogen na' }, { a: 'dierenarts', b: 'verzorgt zieke dieren' }
     ],
     ask: 'Wat doet een {a}?', rev: 'Wie {b}?', say: 'Een {a} {b}.',
     cats: [
@@ -314,7 +315,7 @@ const LICHAAM: Theme[] = [
       { q: 'Waar zit je kuit?', a: 'achteraan je onderbeen', w: ['op je hoofd', 'aan je arm', 'op je buik'] }
     ],
     pairs: [
-      { a: 'kin', b: 'onder je mond' }, { a: 'navel', b: 'op je buik' }, { a: 'hiel', b: 'achteraan je voet' }, { a: 'oorlel', b: 'onderaan je oor' }, { a: 'wenkbrauw', b: 'boven je oog' }, { a: 'pols', b: 'tussen je hand en je arm' }
+      { a: 'kin', b: 'net onder je mond' }, { a: 'navel', b: 'midden op je buik' }, { a: 'hiel', b: 'achteraan je voet' }, { a: 'oorlel', b: 'onderaan je oor' }, { a: 'wenkbrauw', b: 'net boven je oog' }, { a: 'pols', b: 'tussen je hand en je onderarm' }
     ],
     ask: 'Waar zit je {a}?', rev: 'Wat zit {b}?', say: 'Je {a} zit {b}.',
     cats: [
@@ -353,7 +354,7 @@ const TIJDRUIMTE: Theme[] = [
       { q: 'Waarop schreven kinderen lang geleden op school?', a: 'op een lei met een griffel', w: ['op een tablet', 'op een laptop', 'op een smartbord'] },
       { q: 'Hoe verlichtten mensen hun huis voor er elektriciteit was?', a: 'met kaarsen en olielampen', w: ['met ledlampen', 'met een gsm', 'met een zaklamp op batterijen'] },
       { q: 'Wie is het oudst?', a: 'je overgrootvader', w: ['je vader', 'je broer', 'je neefje'] },
-      { q: 'Wat waren er eerst op aarde?', a: 'de dinosaurussen', w: ['de auto’s', 'de gsm’s', 'de computers'], visual: '🦕' }
+      { q: 'Wat was er eerst op aarde?', a: 'de dinosaurussen', w: ['de auto’s', 'de gsm’s', 'de computers'], visual: '🦕' }
     ],
     pairs: [
       { a: 'een wasmachine', b: 'een wasbord' }, { a: 'een ledlamp', b: 'een olielamp' }, { a: 'een auto', b: 'paard en kar' },
@@ -397,10 +398,10 @@ const TIJDRUIMTE: Theme[] = [
     ],
     ask: 'Wat is het tegenovergestelde van {a}?', rev: 'Wat is het tegenovergestelde van {b}?', say: 'Het tegenovergestelde van {a} is {b}.',
     cats: [
-      { name: 'windrichting', items: ['noord', 'oost', 'zuid', 'west'] },
-      { name: 'woord voor een plaats', items: ['links', 'rechts', 'naast', 'achter', 'tussen'] }
+      { name: 'een windrichting', items: ['noord', 'oost', 'zuid', 'west'] },
+      { name: 'geen windrichting', items: ['links', 'rechts', 'naast', 'achter', 'tussen'] }
     ],
-    catAsk: 'Wat is een {cat}?'
+    catAsk: 'Welk woord is {cat}?'
   },
   {
     id: 'belgie', hint: 'Denk aan de kaart van België in de klas.',

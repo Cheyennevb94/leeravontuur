@@ -19,8 +19,8 @@ const FR: Theme[] = [
     ],
     ask: 'Wat betekent "{a}"?', rev: 'Hoe zeg je "{b}" in het Frans?', say: '"{a}" betekent "{b}".',
     cats: [
-      { name: 'goeiedag te zeggen', items: ['bonjour', 'bonsoir', 'coucou'] },
-      { name: 'afscheid te nemen', items: ['au revoir', 'à bientôt', 'à demain', 'bonne nuit'] }
+      { name: 'goeiedag te zeggen', label: 'woorden om goeiedag te zeggen', items: ['bonjour', 'bonsoir', 'coucou'] },
+      { name: 'afscheid te nemen', label: 'woorden om afscheid te nemen', items: ['au revoir', 'à bientôt', 'à demain', 'bonne nuit'] }
     ],
     catAsk: 'Welk woord gebruik je om {cat}?'
   },
@@ -75,8 +75,8 @@ const FR: Theme[] = [
     ],
     ask: 'Welk dier is "{a}"?', rev: 'Hoe zeg je "{b}" in het Frans?', say: '"{a}" is {b}.',
     cats: [
-      { name: '"le"', items: ['chat', 'chien', 'cheval', 'cochon', 'lapin', 'mouton'] },
-      { name: '"la"', items: ['vache', 'souris', 'poule', 'chèvre', 'grenouille'] }
+      { name: '"le"', label: 'woorden met "le"', items: ['chat', 'chien', 'cheval', 'cochon', 'lapin', 'mouton'] },
+      { name: '"la"', label: 'woorden met "la"', items: ['vache', 'souris', 'poule', 'chèvre', 'grenouille'] }
     ],
     catAsk: 'Welk woord krijgt {cat}?'
   },
@@ -93,8 +93,8 @@ const FR: Theme[] = [
     ],
     ask: 'Wat betekent "{a}"?', rev: 'Hoe zeg je "{b}" in het Frans?', say: '"{a}" betekent "{b}".',
     cats: [
-      { name: 'de familie', items: ['maman', 'papa', 'frère', 'sœur', 'grand-mère', 'grand-père'] },
-      { name: 'de klas', items: ['livre', 'crayon', 'gomme', 'cahier', 'cartable', 'table'] }
+      { name: 'de familie', label: 'woorden voor de familie', items: ['maman', 'papa', 'frère', 'sœur', 'grand-mère', 'grand-père'] },
+      { name: 'de klas', label: 'woorden voor de klas', items: ['livre', 'crayon', 'gomme', 'cahier', 'cartable', 'table'] }
     ],
     catAsk: 'Welk woord hoort bij {cat}?'
   }

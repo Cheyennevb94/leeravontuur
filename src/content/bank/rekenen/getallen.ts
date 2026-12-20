@@ -1,5 +1,5 @@
 // Getallenkennis tot 1000, getallenlijn en breuken.
-import { asciiLine, check, fixed, inp, int, line, mc, numDis, ord, pick, sample, shuffle, signOf, T, woord, yesNo, type Rand } from '../util';
+import { asciiLine, check, fixed, inp, int, line, mc, numDis, ord, pick, sample, shuffle, signOf, T, woord, yesNo, nw, type Rand } from '../util';
 import type { Level, Template, Topic } from '../types';
 
 const MAX: Record<Level, number> = { 1: 100, 2: 200, 3: 500, 4: 1000, 5: 1000 };
@@ -19,7 +19,7 @@ const KENNIS: Template[] = [
   T('cijfer-e', (r, L) => { const n = getal(r, L); return { q: inp(`Welk cijfer staat bij de eenheden (E) in ${n}?`, E(n), { hint: H_HTE, explain: `In ${n} staat ${E(n)} bij de E.` }), check: check(`${n}%10`) }; }),
   T('samenstellen', (r, L) => { const n = getal(r, Math.max(2, L) as Level); return { q: inp(`${H(n)} H + ${Tt(n)} T + ${E(n)} E = ?`, n, { hint: 'Schrijf de cijfers in de volgorde H, T, E.', explain: `${H(n)} H ${Tt(n)} T ${E(n)} E = ${n}.` }), check: check(`${H(n)}*100+${Tt(n)}*10+${E(n)}`) }; }),
   T('samenstellen-door-elkaar', (r, L) => { const n = getal(r, Math.max(2, L) as Level); const parts = shuffle(r, [`${E(n)} E`, `${H(n)} H`, `${Tt(n)} T`]); return { q: inp(`Welk getal is ${parts.join(' + ')}?`, n, { hint: 'Let op de letters, niet op de volgorde.', explain: `${H(n)} H, ${Tt(n)} T en ${E(n)} E = ${n}.` }), check: check(`${H(n)}*100+${Tt(n)}*10+${E(n)}`) }; }),
-  T('mab', (r, L) => { const n = getal(r, Math.max(2, L) as Level); return { q: inp(`Met MAB leg je ${H(n)} platen, ${Tt(n)} staven en ${E(n)} blokjes. Welk getal is dat?`, n, { hint: 'Een plaat = 100, een staaf = 10, een blokje = 1.', explain: `${H(n)} × 100 + ${Tt(n)} × 10 + ${E(n)} = ${n}.`, visual: '🟧🟦🟩' }), check: check(`${H(n)}*100+${Tt(n)}*10+${E(n)}`) }; }),
+  T('mab', (r, L) => { const n = getal(r, Math.max(2, L) as Level); return { q: inp(`Met MAB leg je ${nw(H(n), 'plaat', 'platen')}, ${nw(Tt(n), 'staaf', 'staven')} en ${nw(E(n), 'blokje', 'blokjes')}. Welk getal is dat?`, n, { hint: 'Een plaat = 100, een staaf = 10, een blokje = 1.', explain: `${H(n)} × 100 + ${Tt(n)} × 10 + ${E(n)} = ${n}.`, visual: '🟧🟦🟩' }), check: check(`${H(n)}*100+${Tt(n)}*10+${E(n)}`) }; }),
   T('splitsen-e', (r, L) => { const n = getal(r, Math.max(2, L) as Level); return { q: inp(`${n} = ${H(n) * 100} + ${Tt(n) * 10} + ?`, E(n), { hint: 'Wat ontbreekt nog?', explain: `${H(n) * 100} + ${Tt(n) * 10} + ${E(n)} = ${n}.` }), check: check(`${n}-${H(n) * 100}-${Tt(n) * 10}`) }; }),
   T('splitsen-t', (r, L) => { const n = getal(r, Math.max(2, L) as Level); return { q: inp(`${n} = ${H(n) * 100} + ? + ${E(n)}`, Tt(n) * 10, { hint: 'Hoeveel is het tiental waard?', explain: `${H(n) * 100} + ${Tt(n) * 10} + ${E(n)} = ${n}.` }), check: check(`${n}-${H(n) * 100}-${E(n)}`) }; }),
   T('vergelijk', (r, L) => { const a = getal(r, L); const b = r() < 0.3 ? a : r() < 0.5 ? Number(String(a).split('').reverse().join('')) || a + 1 : getal(r, L); return { q: fixed(`Welk teken past? ${a} … ${b}`, signOf(a - b), ['<', '=', '>'], { hint: 'Vergelijk eerst de honderdtallen, dan de tientallen.', explain: `${a} ${signOf(a - b)} ${b}.` }), check: check(`${a}-${b}`, 'cmp') }; }),
@@ -80,7 +80,7 @@ function placeT(id: string, prompt: (n: number, r: Rand, step: number) => { text
     const s = seg(r, L);
     const n = onSeg(r, s);
     const p = prompt(n, r, s.step);
-    return { q: line(p.text, s.min, s.max, s.step, n, { hint: H_LINE, explain: `${n} staat ${(n - s.min) / s.step} sprongen van ${s.step} na ${s.min}.`, ...(p.visual ? { visual: p.visual } : {}) }), check: check(p.expr) };
+    return { q: line(p.text, s.min, s.max, s.step, n, { hint: H_LINE, explain: `${n} staat ${nw((n - s.min) / s.step, 'sprong', 'sprongen')} van ${s.step} na ${s.min}.`, ...(p.visual ? { visual: p.visual } : {}) }), check: check(p.expr) };
   });
 }
 
@@ -91,9 +91,9 @@ const LIJN: Template[] = [
   placeT('plaats-buur', (n, _r, step) => ({ text: `Tik op het getal dat één sprong vóór ${n + step} staat.`, expr: `${n + step}-${step}` })),
   placeT('plaats-meetlat', (n) => ({ text: `Waar staat ${n} op de meetlat?`, expr: String(n), visual: '📏' })),
   placeT('plaats-bladzijde', (n) => ({ text: `Je boek is een lange lijn van bladzijden. Je bent op bladzijde ${n}. Tik erop.`, expr: String(n), visual: '📖' })),
-  placeT('plaats-fietstocht', (n) => ({ text: `Een fietstocht op een lijn. Je hebt ${n} km gereden. Waar ben je?`, expr: String(n), visual: '🚲' })),
+  placeT('plaats-fietstocht', (n) => ({ text: `Op weg naar de vakantie heeft de auto al ${n} km gereden. Waar staat de auto op de lijn?`, expr: String(n), visual: '🚗' })),
   placeT('plaats-woord', (n) => ({ text: `Tik op ${woord(n)}.`, expr: String(n) })),
-  T('pijl-keuze', (r, L) => { const s = seg(r, L); const i = int(r, 1, 9); const n = s.min + i * s.step; return { q: mc(r, 'Welk getal staat bij de pijl?', n, numDis(r, n, [n + s.step, n - s.step, s.min + i]), { hint: H_LINE, explain: `${i} sprongen van ${s.step} na ${s.min}: ${n}.`, visual: asciiLine(s.min, s.max, i) }), check: check(`${s.min}+${i}*${s.step}`) }; }),
+  T('pijl-keuze', (r, L) => { const s = seg(r, L); const i = int(r, 1, 9); const n = s.min + i * s.step; return { q: mc(r, 'Welk getal staat bij de pijl?', n, numDis(r, n, [n + s.step, n - s.step, s.min + i]), { hint: H_LINE, explain: `${nw(i, 'sprong', 'sprongen')} van ${s.step} na ${s.min}: ${n}.`, visual: asciiLine(s.min, s.max, i) }), check: check(`${s.min}+${i}*${s.step}`) }; }),
   T('pijl-typ', (r, L) => { const s = seg(r, L); const i = int(r, 1, 9); const n = s.min + i * s.step; return { q: inp('Welk getal staat bij de pijl? Er zijn 10 gelijke sprongen.', n, { hint: H_LINE, explain: `${s.min} + ${i} × ${s.step} = ${n}.`, visual: asciiLine(s.min, s.max, i) }), check: check(`${s.min}+${i}*${s.step}`) }; }),
   T('sprong-grootte', (r, L) => { const s = seg(r, L); return { q: inp(`Van ${s.min} tot ${s.max} zijn er 10 gelijke sprongen. Hoe groot is één sprong?`, s.step, { hint: 'Hoeveel is het verschil? Deel door 10.', explain: `(${s.max} − ${s.min}) : 10 = ${s.step}.`, visual: asciiLine(s.min, s.max, 0).split('\n').slice(0, 2).join('\n') }), check: check(`(${s.max}-${s.min})/10`) }; }),
   T('midden', (r, L) => { const s = seg(r, L); const mid = (s.min + s.max) / 2; return { q: inp(`Welk getal ligt precies in het midden tussen ${s.min} en ${s.max}?`, mid, { hint: 'Het midden is de 5de streep.', explain: `${s.min} + 5 × ${s.step} = ${mid}.` }), check: check(`(${s.min}+${s.max})/2`) }; }),
@@ -163,7 +163,7 @@ const tiles = (k: number, n: number) => '🟦'.repeat(k) + '⬜'.repeat(n - k);
 
 const BREUK: Template[] = [
   T('deel-van-kaal', (r, L) => { const f = pick(r, FRACS[L]); const n = qty(r, f, L); const v = (n / f.b) * f.a; return { q: inp(`${FS(f)} van ${n} = ?`, v, { hint: H_DEEL, explain: `${n} : ${f.b} × ${f.a} = ${v}.` }), check: check(`${n}/${f.b}*${f.a}`) }; }),
-  T('deel-van-keuze', (r, L) => { const f = pick(r, FRACS[L]); const n = qty(r, f, L); const v = (n / f.b) * f.a; return { q: mc(r, `Hoeveel is ${FS(f) === '1/2' ? 'de helft' : NAMEF[FS(f)]} van ${n}?`, v, numDis(r, v, [n / f.b, n - v, n * f.a, v + 1]), { hint: H_DEEL, explain: `${FS(f)} van ${n} = ${v}.` }), check: check(`${n}/${f.b}*${f.a}`) }; }),
+  T('deel-van-keuze', (r, L) => { const f = pick(r, FRACS[L]); const n = qty(r, f, L); const v = (n / f.b) * f.a; return { q: mc(r, `Hoeveel is ${FS(f) === '1/2' ? 'de helft' : NAMEF[FS(f)]} van ${n}?`, v, [...new Set([n / f.b, n - v, n * f.a, v + 1, v - 1, n, 2 * v])].filter((d) => d > 0 && d !== v && d <= 2 * n), { hint: H_DEEL, explain: `${FS(f)} van ${n} = ${v}.` }), check: check(`${n}/${f.b}*${f.a}`) }; }),
   T('gekleurd', (r, L) => { const f = pick(r, FRACS[L]); return { q: mc(r, 'Welk deel is blauw?', FS(f), frDis(FS(f)), { hint: 'Tel alle vakjes (noemer) en de blauwe vakjes (teller).', explain: `${f.a} van de ${f.b} vakjes: ${FS(f)}.`, visual: tiles(f.a, f.b) }), check: check(`${f.a}/${f.b}`, 'frac') }; }),
   T('niet-gekleurd', (r, L) => { const f = pick(r, FRACS[L]); const rest = `${f.b - f.a}/${f.b}`; return { q: mc(r, 'Welk deel is wit?', rest, frDis(rest).concat([`${f.a}/${f.b}`]).filter((x) => Math.abs(val(x) - val(rest)) > 1e-9), { hint: 'Tel de witte vakjes.', explain: `${f.b - f.a} van de ${f.b} vakjes zijn wit: ${rest}.`, visual: tiles(f.a, f.b) }), check: check(`(${f.b}-${f.a})/${f.b}`, 'frac') }; }),
   T('vergelijk', (r, L) => { const [x, y] = sample(r, FRACS[Math.max(3, L) as Level], 2); return { q: fixed(`Welk teken past? ${FS(x)} … ${FS(y)}`, signOf(val(FS(x)) - val(FS(y))), ['<', '=', '>'], { hint: 'Hoe meer stukken, hoe kleiner elk stuk.', explain: `${FS(x)} ${signOf(val(FS(x)) - val(FS(y)))} ${FS(y)}.` }), check: check(`${x.a}/${x.b}-${y.a}/${y.b}`, 'cmp') }; }),

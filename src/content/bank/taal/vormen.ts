@@ -20,7 +20,7 @@ export const DIMS: Dim[] = [
   D('hond', 'hondje', '🐕'), D('auto', 'autootje', '🚗'), D('raam', 'raampje', '🪟'), D('ring', 'ringetje', '💍'),
   D('kat', 'katje', '🐈'), D('tafel', 'tafeltje', '🍽️'), D('duim', 'duimpje', '👍'), D('ster', 'sterretje', '⭐'),
   D('vis', 'visje', '🐟'), D('deur', 'deurtje', '🚪'), D('arm', 'armpje', '💪'), D('kam', 'kammetje', '🪮'),
-  D('pet', 'petje', '🧢'), D('oma', 'omaatje', '👵'), D('film', 'filmpje', '🎬'), D('bel', 'belletje', '🔔'),
+  D('pet', 'petje', '🧢'), D('trui', 'truitje', '🧶'), D('film', 'filmpje', '🎬'), D('bel', 'belletje', '🔔'),
   D('kip', 'kipje', '🐔'), D('zee', 'zeetje', '🌊'), D('helm', 'helmpje', '⛑️'), D('kar', 'karretje', '🛒'),
   D('brood', 'broodje', '🥖'), D('knie', 'knietje', '🦵'), D('bezem', 'bezempje', '🧹'), D('man', 'mannetje', '👨'),
   D('bus', 'busje', '🚌'), D('ei', 'eitje', '🥚'), D('riem', 'riempje', '🪢'), D('pan', 'pannetje', '🍳'),
@@ -43,13 +43,13 @@ const dimX = (x: Dim) => ({ hint: H_DIM, explain: `Eén ${x.w}, een klein ${x.d}
 
 const DIM_FORMS: Form<Dim>[] = [
   { id: 'kies', make: (r, x, _p, L) => ({ q: choose(r, L, `Maak het klein: één ${x.w} → een klein …`, x.d, shuffle(r, wrongDims(x)), dimX(x)), check: ref(`dim:${x.w}`) }) },
-  { id: 'schrijf', make: (r, x, _p, L) => (L <= 2 ? { q: choose(r, L, `Hoe schrijf je een kleine ${x.w}?`, x.d, shuffle(r, wrongDims(x)), dimX(x)), check: ref(`dim:${x.w}`) } : { q: inp(`Schrijf het verkleinwoord van ${x.w}.`, x.d, dimX(x), 'text'), check: ref(`dim:${x.w}`) }) },
+  { id: 'schrijf', make: (r, x, _p, L) => (L <= 2 ? { q: choose(r, L, `Hoe schrijf je het verkleinwoord van ${x.w}?`, x.d, shuffle(r, wrongDims(x)), dimX(x)), check: ref(`dim:${x.w}`) } : { q: inp(`Schrijf het verkleinwoord van ${x.w}.`, x.d, dimX(x), 'text'), check: ref(`dim:${x.w}`) }) },
   { id: 'terug', make: (r, x, pool, L) => { const ds = [x.d, ...sample(r, pool.filter((p) => p.w !== x.w), 2).map((p) => p.w), `${x.w}en`]; return { q: choose(r, L, `${x.d} is klein. Hoe heet het grote woord?`, x.w, ds, { ...dimX(x), explain: `${x.d} komt van ${x.w}.` }), check: ref(`undim:${x.d}`) }; } },
   { id: 'stukje', make: (_r, x) => ({ q: fixed(`Welk stukje komt achter ${x.w}?`, sufOf(x), SUFS, dimX(x)), check: ref(`dimsuf:${x.w}`) }) },
   { id: 'zelfde', make: (r, x, pool, L) => { const s = sufOf(x); const ds = shuffle(r, pool.filter((p) => sufOf(p) !== s)).map((p) => p.w); return { q: choose(r, L, `Welk woord krijgt ook ${s}?`, x.w, ds, { ...dimX(x), visual: (() => { const ex = pool.find((p) => p.w !== x.w && sufOf(p) === s); return ex ? `${ex.w} → ${ex.d}` : x.e; })() }), check: ref(`dimsel:${s}`) }; } },
   { id: 'klopt', make: (r, x) => { const ok = r() < 0.5; const c = ok ? x.d : pick(r, wrongDims(x)); return { q: yesNo(`Klopt het? één ${x.w} → een klein ${c}`, ok, dimX(x)), check: ref(`dimklopt:${x.w}|${c}`) }; } },
   { id: 'fout', make: (r, x, pool, L) => { const good = sample(r, pool.filter((p) => p.w !== x.w), nOpts(L) - 1).map((p) => `${p.w} → ${p.d}`); const bad = `${x.w} → ${pick(r, wrongDims(x))}`; return { q: choose(r, L, 'Welk verkleinwoord is FOUT?', bad, good, { hint: H_DIM, explain: `Juist is: ${x.w} → ${x.d}.` }), check: ref('dimpairs') }; } },
-  { id: 'zin', make: (r, x, _p, L) => ({ q: choose(r, L, `Kies het juiste woord. In het poppenhuis staat een heel klein …  (${x.w})`, x.d, shuffle(r, wrongDims(x)), dimX(x)), check: ref(`dim:${x.w}`) }) }
+  { id: 'zin', make: (r, x, _p, L) => ({ q: choose(r, L, `Kies het juiste woord. Kijk, daar is een heel klein …  (${x.w})`, x.d, shuffle(r, wrongDims(x)), dimX(x)), check: ref(`dim:${x.w}`) }) }
 ];
 
 export const VERKLEINWOORD: Topic = {
@@ -86,6 +86,11 @@ function soortOf(x: Mv): MvSoort {
   if (x.m.endsWith('s')) return 'met -s';
   return 'met -en';
 }
+/** -s en -'s, -en en -eren lijken te veel op elkaar om als afleider samen te staan (baby's eindigt ook op s, kalveren ook op en). */
+function lijktOp(a: MvSoort, b: MvSoort): boolean {
+  const fam = (x: MvSoort) => (x === 'met -s' || x === "met -'s" ? 's' : 'en');
+  return fam(a) === fam(b);
+}
 function wrongMv(x: Mv): string[] {
   const w = x.w;
   const last = w.slice(-1);
@@ -102,7 +107,7 @@ const MV_FORMS: Form<Mv>[] = [
   { id: 'schrijf', make: (r, x, _p, L) => (L <= 2 ? { q: choose(r, L, `Hoe schrijf je het meervoud van ${x.w}?`, x.m, shuffle(r, wrongMv(x)), mvX(x)), check: ref(`mv:${x.w}`) } : { q: inp(`Schrijf het meervoud: één ${x.w}, veel …`, x.m, mvX(x), 'text'), check: ref(`mv:${x.w}`) }) },
   { id: 'enkelvoud', make: (r, x, _p, L) => { const ds = [x.m.replace(/(eren|en|'s|s)$/, ''), x.m.replace(/en$/, ''), x.m.replace(/n$/, ''), x.m].filter((v) => v !== x.w); return { q: choose(r, L, `Veel ${x.m}, één …`, x.w, ds, mvX(x)), check: ref(`ev:${x.m}`) }; } },
   { id: 'soort', make: (_r, x) => ({ q: fixed(`Hoe maak je het meervoud van ${x.w}?`, soortOf(x), MV_SOORTEN, mvX(x)), check: ref(`mvsoort:${x.w}`) }) },
-  { id: 'zelfde', make: (r, x, pool, L) => { const s = soortOf(x); const ds = shuffle(r, pool.filter((p) => soortOf(p) !== s)).map((p) => p.w); return { q: choose(r, L, `Welk woord krijgt in het meervoud ook ${s.replace('met ', '')}?`, x.w, ds, mvX(x)), check: ref(`mvsel:${s}`) }; } },
+  { id: 'zelfde', make: (r, x, pool, L) => { const s = soortOf(x); const ds = shuffle(r, pool.filter((p) => !lijktOp(soortOf(p), s))).map((p) => p.w); return { q: choose(r, L, `Welk woord krijgt in het meervoud ook ${s.replace('met ', '')}?`, x.w, ds, mvX(x)), check: ref(`mvsel:${s}`) }; } },
   { id: 'klopt', make: (r, x) => { const ok = r() < 0.5; const c = ok ? x.m : pick(r, wrongMv(x)); return { q: yesNo(`Klopt het? één ${x.w}, twee ${c}`, ok, mvX(x)), check: ref(`mvklopt:${x.w}|${c}`) }; } },
   { id: 'fout', make: (r, x, pool, L) => { const good = sample(r, pool.filter((p) => p.w !== x.w), nOpts(L) - 1).map((p) => `${p.w} → ${p.m}`); return { q: choose(r, L, 'Welk meervoud is FOUT?', `${x.w} → ${pick(r, wrongMv(x))}`, good, { hint: H_MV, explain: `Juist is: ${x.w} → ${x.m}.` }), check: ref('mvpairs') }; } },
   { id: 'zin', make: (r, x, _p, L) => ({ q: choose(r, L, `Kies het juiste woord. Op de prent zie ik drie …  (${x.w})`, x.m, shuffle(r, wrongMv(x)), { ...mvX(x), visual: x.e.repeat(3) }), check: ref(`mv:${x.w}`) }) }
@@ -176,16 +181,21 @@ function zinVariants(s: string): string[] {
   const v = new Set<string>();
   v.add(s[0].toLowerCase() + s.slice(1));
   for (const c of caps(s)) v.add(s.replace(c, c.toLowerCase()));
-  for (const m of ['.', '?', '!']) if (m !== endOf(s)) v.add(strip(s) + m);
+  // Leestekens die zeker fout zijn: een vraag zonder vraagteken, of een vraagteken
+  // achter een zin die geen vraag is. Een punt i.p.v. een uitroepteken (of
+  // omgekeerd) kan soms ook, dus die wissel gebruiken we nooit als fout.
+  for (const m of wrongMarks(s)) v.add(strip(s) + m);
   v.add(strip(s));
   if (s.includes(',')) v.add(s.replace(/,/g, ''));
   v.delete(s);
   return [...v];
 }
+/** Leestekens die achter deze zin zeker fout zijn. */
+const wrongMarks = (s: string): string[] => (endOf(s) === '?' ? ['.', '!'] : ['?']);
 const H_ZIN = 'Een zin begint met een hoofdletter. Namen van mensen, steden en landen ook. Achteraan staat een punt, vraagteken of uitroepteken.';
 const ZIN_FORMS: Form<string>[] = [
   { id: 'juist', make: (r, s, _p, L) => ({ q: choose(r, L, 'Welke zin is juist geschreven?', s, shuffle(r, zinVariants(s)), { hint: H_ZIN, explain: `Juist: ${s}` }), check: ref('zin') }) },
-  { id: 'leesteken', make: (_r, s) => ({ q: fixed(`Welk leesteken hoort achteraan?  ${strip(s)} …`, endOf(s), ['.', '?', '!'], { hint: 'Vraag je iets? Dan een vraagteken. Roep je iets uit? Een uitroepteken. Anders een punt.', explain: `${s}` }), check: ref('endmark') }) },
+  { id: 'leesteken', make: (_r, s) => ({ q: fixed(`Welk leesteken hoort achteraan?  ${strip(s)} …`, endOf(s), ['.', '?', '!'].filter((m) => m === endOf(s) || wrongMarks(s).includes(m)), { hint: 'Vraag je iets? Dan een vraagteken. Roep je iets uit? Een uitroepteken. Anders een punt.', explain: `${s}` }), check: ref('endmark') }) },
   { id: 'hoofdletter', make: (r, s0, pool, L) => { const ok = pool.filter((p) => caps(p).length > 0); const s = caps(s0).length ? s0 : pick(r, ok); const c = pick(r, caps(s)); const ds = shuffle(r, words(s).slice(1).map(bare).filter((t) => /^[a-z]/.test(t) && t.length > 2)); return { q: choose(r, L, `Welk woord krijgt een hoofdletter?  ${s.replace(c, c.toLowerCase())}`, c.toLowerCase(), ds, { hint: 'Namen van mensen, steden, rivieren en landen krijgen een hoofdletter.', explain: `${c} is een naam: ${s}` }), check: ref(`cap:${s}`) }; } },
   { id: 'tel', make: (_r, s) => ({ q: inp(`Hoeveel hoofdletters staan er in deze zin?  ${s}`, (s.match(/[A-ZÀ-Ý]/g) ?? []).length, { hint: 'Tel de eerste letter van de zin en de namen.', explain: `${s}` }), check: ref(`ncap:${s}`) }) },
   { id: 'vraag', make: (r, s0, pool, L) => { const q = endOf(s0) === '?' ? s0 : pick(r, pool.filter((p) => endOf(p) === '?')); return { q: choose(r, L, 'Welke zin is een vraag?', q, shuffle(r, pool.filter((p) => endOf(p) !== '?')), { hint: 'Een vraagzin eindigt op een vraagteken.', explain: `${q} Daar vraag je iets.` }), check: ref('re:\\?$') }; } },

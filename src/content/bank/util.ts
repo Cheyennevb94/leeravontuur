@@ -70,6 +70,9 @@ export function numDis(r: Rand, answer: number, typical: number[] = [], min = 0)
 
 export const N = (n: number) => String(n);
 
+/** Getal met het juiste woord: nw(1, 'munt', 'munten') → "1 munt", nw(3, …) → "3 munten". */
+export const nw = (n: number, enkel: string, meer: string) => `${n} ${n === 1 ? enkel : meer}`;
+
 /** Bedrag in cent → "€ 3,50" of "€ 12" (Vlaamse schrijfwijze met komma). */
 export function euro(cents: number): string {
   const e = Math.floor(cents / 100);
