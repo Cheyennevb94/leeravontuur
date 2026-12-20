@@ -11,6 +11,8 @@ const FamilyDevices = lazy(() => import('./family/FamilyDevices'));
 // Deel 4: persoonlijke leerondersteuning en leeranalyse (apart geladen).
 const SupportSettings = lazy(() => import('./support/SupportSettings'));
 const LearningAnalysis = lazy(() => import('./parent/LearningAnalysis'));
+// Ouderportaal: voortgang, vaak fout, huiswerk, rapporten, advies, eigen oefeningen, dagdoel.
+const ParentPortal = lazy(() => import('./parent/ParentPortal'));
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileText, Printer, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../app/AppContext';
@@ -37,7 +39,7 @@ import { SecurityNote } from './ParentGate';
 import { hashPin, isValidPin } from '../domain/pin';
 import { uid } from '../domain/rng';
 
-type Tab = 'overzicht' | 'leeranalyse' | 'leerondersteuning' | 'huiswerk' | 'rapporten' | 'beloningen' | 'profielen' | 'gezin & apparaten' | 'arabisch' | 'levensbeschouwing' | 'ai & privacy' | 'stem' | 'app installeren' | 'testcentrum' | 'gegevens';
+type Tab = 'overzicht' | 'voortgang' | 'leeranalyse' | 'leerondersteuning' | 'huiswerk' | 'rapporten' | 'beloningen' | 'profielen' | 'gezin & apparaten' | 'arabisch' | 'levensbeschouwing' | 'ai & privacy' | 'stem' | 'app installeren' | 'testcentrum' | 'gegevens';
 const NO_CHILD_TABS: Tab[] = ['gezin & apparaten', 'gegevens', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum'];
 type Period = 'dag' | 'week' | 'maand' | 'jaar';
 const PERIOD_DAYS: Record<Period, number> = { dag: 1, week: 7, maand: 31, jaar: 366 };
@@ -98,7 +100,7 @@ export function ParentDashboard() {
       <TopBar wide title="Ouderdashboard" onBack={() => go(child ? { name: 'home' } : { name: 'pick' })} />
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
-          {(['overzicht', 'leeranalyse', 'leerondersteuning', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'gezin & apparaten', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
+          {(['overzicht', 'voortgang', 'leeranalyse', 'leerondersteuning', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'gezin & apparaten', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={`btn tab-pill ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t === 'rapporten' ? 'Schoolrapporten' : t === 'leerondersteuning' ? 'Persoonlijke leerondersteuning' : t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
@@ -116,6 +118,7 @@ export function ParentDashboard() {
         )}
         {profiles.length === 0 && !NO_CHILD_TABS.includes(tab) && <p className="card">Nog geen profielen. <button className="btn btn-soft ml-2" onClick={() => go({ name: 'onboarding' })}>Profiel maken</button></p>}
         {tab === 'overzicht' && selected && <Overview child={selected} />}
+        {tab === 'voortgang' && selected && <Suspense fallback={<p>Even laden…</p>}><ParentPortal child={selected} onSelectChild={setSel} onOpenTab={setTab} /></Suspense>}
         {tab === 'leeranalyse' && selected && <Suspense fallback={<p>Even laden…</p>}><LearningAnalysis child={selected} /></Suspense>}
         {tab === 'leerondersteuning' && selected && <Suspense fallback={<p>Even laden…</p>}><SupportSettings key={selected.id} child={selected} /></Suspense>}
         {tab === 'huiswerk' && selected && <HomeworkAdmin child={selected} />}

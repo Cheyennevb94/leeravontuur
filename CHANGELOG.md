@@ -6,6 +6,11 @@
 - **Dagelijkse oefensessie op maat** (5, 10, 15 of 20 minuten) met een persoonlijke leermotor: herhaling van eerdere fouten (Leitner) en huidige leerstof gemengd; na fouten een andere uitleg, visuele hulp, meteen een nieuwe kans en daarna eenvoudiger; na 3 keer na elkaar juist een stapje moeilijker. Geen aftelklok: is de tijd om, dan mag de vraag rustig af.
 - Nagekeken: nergens in de app een verplichte timer (spelletjes en lessen hebben geen klok).
 
+## Ouderportaal en demo-huiswerkhulp (20 december 2026, branch work/ouder)
+- Ouderdashboard › nieuw tabblad **Voortgang**: gezinsoverzicht met dagdoel per kind, voortgang per vak (met trend), sterktes en oefenpunten per onderwerp, vaak fout (vraag + juiste oplossing; spelling enkel zekere dicteefouten), huiswerkhistoriek (vak, datum, oefeningen, hulp; foto enkel zolang bewaard), afdrukbaar week- en maandrapport, oefenadvies zonder diagnose, eigen oefeningen (invul of meerkeuze, gevalideerd, per kind), dagdoel in minuten of oefeningen, knop naar de leesinstellingen per kind (route `leesinstellingen`, voorlopig een plaatshouder).
+- Kinderscherm: positief dagdoel met balk en "Oefeningen van thuis".
+- Demo: nieuwe demo **Huiswerkhulp** met vier zelfgemaakte voorbeeldbladen (rekenen, spelling, klok/vormen, gemengd), vooraf berekend demo-resultaat met hints, stappen en nieuwe poging; ook als knop na de rondleiding. Werkt offline, bewaart niets, geen netwerk.
+
 ## 7.0.0-alpha.7 (13 december 2026)
 - Deelbare demolink `/?demo=1` (en `/?welkom=1` voor de welkomstpagina): opent meteen de demo met fictieve gegevens, ook op een toestel met profielen. Niets bewaard, niets verstuurd (e2e-getest).
 

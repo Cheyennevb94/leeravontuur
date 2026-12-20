@@ -5,6 +5,9 @@ Geschreven voor ouders, in gewone taal.
 ## Wat blijft op het toestel
 Alles werkt zonder account: profielen, lessen, dictees, foto's van huiswerk en de herkenning van tekst (Tesseract) gebeuren op de tablet zelf.
 
+### Ouderportaal (tabblad Voortgang)
+Voortgang per vak, sterktes en oefenpunten, vaak fout, huiswerkhistoriek, week- en maandrapport en oefenadvies worden op het toestel berekend uit echte oefeningen. Eigen oefeningen en het dagdoel staan in IndexedDB (store `meta`, sleutels `ouderportaal:<kind>:…`): niet gesynchroniseerd, nooit naar de AI, wel in de back-up, en gewist samen met het kind. Huiswerkfoto's verschijnen in de historiek enkel zolang de gekozen bewaartermijn loopt; ze worden nooit geüpload. Afdrukken of PDF gebeurt lokaal via de browser.
+
 ## Wat gaat naar de cloud (enkel als jij koppelt)
 Zonder koppeling gaat er niets naar het internet. Koppel je toestellen (Ouder › Gezin & apparaten), dan gaat dit naar jullie afgeschermde gezinsruimte bij Supabase (servers in Frankfurt). Elk gezin ziet enkel zijn eigen gegevens (rijbeveiliging per gezin, getest).
 
@@ -43,4 +46,5 @@ Voor tests worden enkel verzonnen voorbeeldkinderen gebruikt, nooit gegevens van
 - Geen verbinding met de cloud: de demo laadt de Supabase-code (`src/ai/cloud.ts`) niet en roept geen AI aan. De huiswerkcoach in de demo is een vooraf geschreven voorbeeld, duidelijk gemarkeerd als demo.
 - Geen uploads (geen camera, geen bestanden), geen tracking, geen advertenties.
 - Arabisch in de demo: enkel losse letters met Nederlandse uitleg, geen Koranttekst en geen computerstem als recitatie.
+- Huiswerkhulp in de demo: vier zelfgemaakte voorbeeldbladen (`public/demo/*.svg`, fictieve naam) met een vooraf klaargezet resultaat, duidelijk gemarkeerd als demo. Geen camera, geen tekstherkenning, geen AI; de bladen zitten in de offline-cache. Bewijs: `tests/e2e/ouderportaal.spec.ts` (geen verzoek naar Supabase of Anthropic, IndexedDB en web storage ongewijzigd) en `src/demo/worksheets.test.ts` (blad en resultaat kloppen).
 - Bewijs: `tests/e2e/welcome-demo.spec.ts` vergelijkt alle IndexedDB-stores en web storage vóór en na alle tien demo's (identiek), controleert dat alle verzoeken naar de eigen oorsprong gaan en dat er geen supabase-js geladen wordt, en dat een bestaand profiel onaangeroerd blijft.

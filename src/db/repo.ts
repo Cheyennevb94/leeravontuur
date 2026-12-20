@@ -296,6 +296,8 @@ export interface Backup {
   homework?: Partial<Record<(typeof HW_BACKUP_STORES)[number], unknown[]>>;
   /** 7.0: nagekeken schoolrapporten (store 'meta', sleutel schoolrapport:…). Nooit foto's. */
   reports?: { key: string; value: unknown }[];
+  /** Ouderportaal: eigen oefeningen en dagdoel (store 'meta', sleutel ouderportaal:…). */
+  portal?: { key: string; value: unknown }[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -308,7 +310,8 @@ export async function exportBackup(): Promise<Backup> {
   const homework: NonNullable<Backup['homework']> = {};
   for (const s of HW_BACKUP_STORES) homework[s] = await db.getAll(s);
   const reports = (await db.getAll('meta', IDBKeyRange.bound('schoolrapport:', 'schoolrapport:\uffff'))) as { key: string; value: unknown }[];
-  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework, reports };
+  const portal = (await db.getAll('meta', IDBKeyRange.bound('ouderportaal:', 'ouderportaal:\uffff'))) as { key: string; value: unknown }[];
+  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework, reports, portal };
 }
 
 /**
@@ -398,6 +401,11 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
     const m = typeof r?.key === 'string' ? /^schoolrapport:([^:]+):[^:]{1,80}$/.exec(r.key) : null;
     if (m && kids.has(m[1]) && r.value && typeof r.value === 'object') await tx.objectStore('meta').put({ key: r.key, value: r.value });
   }
+  // Ouderportaal: eigen oefeningen en dagdoel, enkel geldige sleutels van kinderen uit deze back-up.
+  for (const r of Array.isArray(b.portal) ? b.portal : []) {
+    const m = typeof r?.key === 'string' ? /^ouderportaal:([^:]{1,80}):(dagdoel|oefening:[^:]{1,80})$/.exec(r.key) : null;
+    if (m && kids.has(m[1]) && r.value && typeof r.value === 'object') await tx.objectStore('meta').put({ key: r.key, value: r.value });
+  }
   // Pincode blijft altijd die van dit toestel; enkel de beloningenlijst wordt overgenomen.
   if (b.parent) {
     const rewards = mode === 'vervangen' || !cur ? b.parent.rewards : [...cur.rewards, ...b.parent.rewards.filter((r) => !cur.rewards.some((c) => c.id === r.id))];
@@ -421,6 +429,8 @@ export async function deleteChild(childId: string): Promise<void> {
   }
   // Fase 7: schoolrapporten van dit kind (store 'meta', sleutel schoolrapport:<kind>:…).
   await tx.objectStore('meta').delete(childReportRange(childId));
+  // Ouderportaal: eigen oefeningen en dagdoel van dit kind (sleutel ouderportaal:<kind>:…).
+  await tx.objectStore('meta').delete(IDBKeyRange.bound(`ouderportaal:${childId}:`, `ouderportaal:${childId}:\uffff`));
   // Inclusief 8/12: voortgang van het lees- en spellingatelier (sleutel atelier:<kind>:…).
   await tx.objectStore('meta').delete(IDBKeyRange.bound(`atelier:${childId}:`, `atelier:${childId}:\uffff`));
   // Leermotor (dagelijkse oefensessies, sleutel leermotor:<kind>:…).

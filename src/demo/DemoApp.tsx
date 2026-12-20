@@ -4,19 +4,21 @@
 // geen uploads en geen tracking. Bij het sluiten is alles weg.
 import { useState } from 'react';
 import {
-  ArrowLeft, BarChart3, Calculator, Gamepad2, Glasses, Languages, Map as MapIcon, MessageCircle, PenLine, Shirt, UserPlus
+  ArrowLeft, BarChart3, Calculator, Camera, Gamepad2, Glasses, Languages, Map as MapIcon, MessageCircle, PenLine, Shirt, UserPlus
 } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { Lumi } from '../components/art/Lumi';
 import type { Grade } from '../domain/types';
 import { gradeLabel, GRADES } from '../domain/grades';
 import { DEMO_LABEL } from './data';
+import { HomeworkDemo } from './HomeworkDemo';
+import { takePendingDemo } from './pending';
 import {
   AvatarDemo, ArabicDemo, CoachDemo, DashboardDemo, GameDemo, GradeSamples, MathDemo, ReadingDemo, SpellingDemo, SupportDemo, WorldDemo
 } from './demos';
 import '../screens/welcome/welcome.css';
 
-type DemoId = 'wereld' | 'avatar' | 'rekenen' | 'lezen' | 'leeshulp' | 'spelling' | 'spel' | 'coach' | 'arabisch' | 'ouder';
+type DemoId = 'wereld' | 'avatar' | 'rekenen' | 'lezen' | 'leeshulp' | 'spelling' | 'spel' | 'huiswerk' | 'coach' | 'arabisch' | 'ouder';
 
 const DEMOS: { id: DemoId; title: string; sub: string; icon: typeof MapIcon }[] = [
   { id: 'wereld', title: 'Avonturenwereld', sub: 'Een mini 3D-eiland', icon: MapIcon },
@@ -26,6 +28,7 @@ const DEMOS: { id: DemoId; title: string; sub: string; icon: typeof MapIcon }[] 
   { id: 'leeshulp', title: 'Leesondersteuning', sub: 'Met en zonder hulp naast elkaar', icon: Glasses },
   { id: 'spelling', title: 'Spelling', sub: 'ei of ij, klanken, lettergrepen', icon: PenLine },
   { id: 'spel', title: 'Spelletje', sub: 'Ballonnen-sommen', icon: Gamepad2 },
+  { id: 'huiswerk', title: 'Huiswerkhulp', sub: 'Vier voorbeeldbladen nakijken', icon: Camera },
   { id: 'coach', title: 'Huiswerkcoach', sub: 'Gesimuleerd voorbeeld', icon: MessageCircle },
   { id: 'arabisch', title: 'Arabisch', sub: 'Enkele letters', icon: Languages },
   { id: 'ouder', title: 'Ouderdashboard', sub: 'Fictief overzicht', icon: BarChart3 }
@@ -33,7 +36,7 @@ const DEMOS: { id: DemoId; title: string; sub: string; icon: typeof MapIcon }[] 
 
 export function DemoApp() {
   const { go } = useApp();
-  const [open, setOpen] = useState<DemoId | null>(null);
+  const [open, setOpen] = useState<DemoId | null>(() => { const p = takePendingDemo(); return DEMOS.some((d) => d.id === p) ? (p as DemoId) : null; });
   const [grade, setGrade] = useState<Grade>(3);
   const current = DEMOS.find((d) => d.id === open);
   const toMenu = () => { setOpen(null); window.scrollTo?.(0, 0); };
@@ -58,7 +61,7 @@ export function DemoApp() {
               <Lumi mood="zwaait" size={88} />
               <div className="min-w-0 flex-1">
                 <h1 className="display text-3xl sm:text-4xl">Probeer Mijn Leeravontuur</h1>
-                <p className="mt-1 max-w-2xl">Tien korte demo’s met verzonnen voorbeelden. Er wordt niets bewaard en niets verstuurd. Sluit je de demo, dan is alles weg.</p>
+                <p className="mt-1 max-w-2xl">Korte demo’s met verzonnen voorbeelden. Er wordt niets bewaard en niets verstuurd. Sluit je de demo, dan is alles weg.</p>
               </div>
             </section>
 
@@ -116,6 +119,7 @@ function DemoBody({ id, grade }: { id: DemoId; grade: Grade }) {
     case 'leeshulp': return <SupportDemo />;
     case 'spelling': return <SpellingDemo />;
     case 'spel': return <GameDemo grade={grade} />;
+    case 'huiswerk': return <HomeworkDemo />;
     case 'coach': return <CoachDemo />;
     case 'arabisch': return <ArabicDemo />;
     case 'ouder': return <DashboardDemo />;
