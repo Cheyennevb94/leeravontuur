@@ -6,11 +6,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, X } from 'lucide-react';
 import './support.css';
 import { readingActive, readingVars, sanitizeSupport, type SupportSettings } from '../domain/support';
+import { speaker } from '../speech/tts';
 import { setActiveSupport, setCalmReading, setRulerHidden, useSupport } from './store';
 import type { ChildProfile } from '../domain/types';
 
 const VAR_KEYS = ['--rd-font', '--rd-letter', '--rd-word', '--rd-line', '--rd-scale'];
-const ATTRS = ['read', 'readFont', 'readBg', 'calm', 'lessDistraction', 'soundOff', 'oneTask'] as const;
+const ATTRS = ['read', 'readFont', 'readBg', 'calm', 'lessDistraction', 'soundOff', 'oneTask', 'shortInstr', 'visualSupport'] as const;
 
 /** Zet of wist de leesmodus op <html>. Exporteerbaar voor tests. */
 export function applySupportToRoot(s: SupportSettings | null, calm: boolean, root: HTMLElement = document.documentElement) {
@@ -31,6 +32,19 @@ export function applySupportToRoot(s: SupportSettings | null, calm: boolean, roo
   ds.lessDistraction = s.focus.lessDistraction ? 'true' : 'false';
   ds.soundOff = s.sensory.soundOff ? 'true' : 'false';
   ds.oneTask = s.focus.oneAtATime ? 'true' : 'false';
+  ds.shortInstr = s.focus.shortInstructions ? 'true' : 'false';
+  ds.visualSupport = s.focus.visualSupport ? 'true' : 'false';
+}
+
+/**
+ * Voorleesstem en -snelheid van het kind. De snelheid uit de leesinstellingen
+ * geldt enkel als de ouder ze veranderde (anders blijft de toestelkeuze).
+ */
+export function childVoiceFrom(s: SupportSettings | null): { voiceURI?: string; rate?: number } | null {
+  if (!s) return null;
+  const r = s.reading;
+  const rate = Math.abs(r.rate - 0.85) > 0.001 ? r.rate : undefined;
+  return r.voiceURI || rate ? { voiceURI: r.voiceURI, rate } : null;
 }
 
 /**
@@ -87,7 +101,7 @@ function Ruler({ lineFocus, canClose }: { lineFocus: boolean; canClose: boolean 
 }
 
 /** Routes waar het kind leest (geen ouderomgeving, profielkeuze, welkom of demo). */
-const CHILD_ROUTES = new Set(['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion', 'atelier']);
+const CHILD_ROUTES = new Set(['home', 'lesson', 'games', 'game', 'shop', 'collection', 'wardrobe', 'arabic', 'settings', 'coach', 'dictee', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'french', 'religion', 'atelier', 'sessie']);
 
 export function SupportLayer({ child, route }: { child: ChildProfile | null; route: string }) {
   const childRoute = !!child && CHILD_ROUTES.has(route);
@@ -103,8 +117,9 @@ export function SupportLayer({ child, route }: { child: ChildProfile | null; rou
   const active = !!st.childId;
   useLayoutEffect(() => {
     applySupportToRoot(active ? st.settings : null, active && st.calmReading);
+    speaker.setChildVoice(childVoiceFrom(active ? st.settings : null));
   }, [active, st.settings, st.calmReading]);
-  useEffect(() => () => applySupportToRoot(null, false), []);
+  useEffect(() => () => { applySupportToRoot(null, false); speaker.setChildVoice(null); }, []);
 
   if (!active) return null;
   const r = st.settings.reading;

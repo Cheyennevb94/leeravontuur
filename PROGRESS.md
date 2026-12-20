@@ -1,5 +1,7 @@
 # Voortgang – Mijn Leeravontuur 7.0
 
+**20 december 2026 (branch work/dyslexie):** leesinstellingen per kind (route `leesinstellingen`, stem per kind, hoog contrast, korte opdrachten, visuele steun, woordmarkering met terugval) en leermotor + dagelijkse oefensessies (`domain/learner.ts`, `content/itemSource.ts`, `db/learnerRepo.ts`, `screens/session/DailySession.tsx`). Opslag in store `meta` (`leermotor:<kind>:staat`), geen nieuwe DB-versie, geen profielmigratie (nieuwe velden zitten in `support`, gevalideerd door `sanitizeSupport`). Unit + e2e (`tests/e2e/leesinstellingen-sessie.spec.ts`) groen. Open: leermotor-gegevens nog niet in back-up/sync; vragenbank `src/content/bank/` nog in te pluggen via `ItemSource`.
+
 Laatste update: 9 december 2026 (7.0.0-alpha.6, inclusieve fase: leesmodus, atelier, spelletjes, leeranalyse, aangepaste werkboeken, welkomstpagina, demo, automatische updates). Zie VERSLAG_INCLUSIEF_9DEC.md.
 
 Laatste update vorige fase: 8 december 2026. Centrale matrix: **IMPLEMENTATION_STATUS.md**. Specificatie: **MASTER_SPEC.md**.

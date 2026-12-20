@@ -92,3 +92,8 @@ button.rt-word:hover { background: var(--c-soft); }
 
 /* Ruimte onderaan zodat de zwevende knoppen nooit een knop van het scherm bedekken. */
 :root[data-read='on'] #root { padding-bottom: 4.5rem; }
+
+/* ---------- Korte opdrachten en visuele steun (leesinstellingen per kind) ---------- */
+.lv-more { font-size: .95rem; }
+:root[data-visual-support='true'] .q-visual { font-size: 4.5rem; line-height: 1.1; }
+:root[data-visual-support='true'] .tile-icon { width: 2rem; height: 2rem; }
