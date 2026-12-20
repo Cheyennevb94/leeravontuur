@@ -348,7 +348,7 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
               {ex.context && <details><summary className="cursor-pointer font-bold">Toon de leestekst</summary><ReadableText text={ex.context} /></details>}
             </section>
           )}
-          {ex && hw && !practice && <div className="lg:col-start-1"><HelpCard key={`${hw.id}-${ex.id}-${ex.area ?? ''}`} ex={ex} onArea={changeArea} onPractice={practiceTopic} answerBox={!plan} seed={exIdx + 1} /></div>}
+          {ex && hw && !practice && <div className="lg:col-start-1"><HelpCard key={`${hw.id}-${ex.id}-${ex.area ?? ''}`} ex={ex} onArea={changeArea} onPractice={practiceTopic} answerBox={!plan} outsideAttempts={attempts} seed={exIdx + 1} /></div>}
           <section className="card grid content-start gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Gesprek met Lumi">
             <ol className="grid max-h-[55vh] gap-3 overflow-y-auto pr-1" aria-live="polite">
               {msgs.map((m) => (

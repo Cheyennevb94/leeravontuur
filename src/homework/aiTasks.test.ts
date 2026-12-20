@@ -32,3 +32,19 @@ describe('AI-opdrachten van een foto', () => {
     expect(c[1].answer).toBe(''); // geen rekenvak → geen antwoord
   });
 });
+
+describe('AI-onderwerp en eigen controle (review 20/12)', () => {
+  it('gecorrigeerd vak krijgt ook een eigen onderwerp', () => {
+    const [e] = exercisesFromAi([T({ text: '7 x 8 =', area: 'nederlands', topic: 'woordsoorten' })]);
+    expect(e.topic).toBe('tafels');
+  });
+  it('vraagstuk: antwoord van het model nooit als gecontroleerd', () => {
+    const [e] = exercisesFromAi([T({ text: 'Jan heeft 12 knikkers en verliest er 3. Hoeveel heeft hij nog?', area: 'rekenen', expression: '12 + 3', answer: '15' })]);
+    expect(e.aiCheckedAnswer).toBeUndefined();
+  });
+  it('server verbergt het antwoord in uitleg en tips', () => {
+    const [c] = cleanTasks([{ text: 'Wie wint?', area: 'rekenen', topic: '', readable: true, explanation: 'Het is 42, want 6 x 7.', hints: ['Denk aan 42.'], expression: '6 x 7', answer: '42', childAnswer: '' }]);
+    expect(c.explanation).not.toMatch(/42/);
+    expect(c.hints[0]).not.toMatch(/42/);
+  });
+});

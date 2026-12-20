@@ -151,7 +151,7 @@ test('AI & privacy: standaard alles uit, geen cloud, foto’s wissen, gsm-scherm
   await page.goto('/');
   await createProfile(page, 'Yara', 2, { firstTime: true });
   await toParent(page);
-  await page.getByRole('tab', { name: 'Ai & privacy' }).click();
+  await page.getByRole('tab', { name: 'AI & privacy' }).click();
   await expect(page.getByRole('checkbox', { name: /Online AI-coach toestaan/ })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Foto's mogen naar de AI/ })).toBeDisabled();
   await expect(page.getByRole('checkbox', { name: /Online spraakherkenning/ })).not.toBeChecked();

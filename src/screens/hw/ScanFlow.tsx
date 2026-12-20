@@ -19,6 +19,7 @@ import type { Exercise, Homework, HwSubject, OcrResult, ScanPage } from '../../h
 import { AREA_LABEL, AREAS, areaToSubject, classifyText, isMathArea, topicOf, type HwArea } from '../../homework/classify';
 import { findMathTasks } from '../../homework/mathParse';
 import { exercisesFromAi } from '../../homework/aiTasks';
+import { looksUnclear } from '../../homework/assist';
 import { uid } from '../../domain/rng';
 
 export type ScanPurpose = 'help' | 'verbeter' | 'woordenlijst' | 'lezen';
@@ -42,7 +43,7 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
   const [areaChosen, setAreaChosen] = useState(false);
   const [guess, setGuess] = useState<HwArea>('onbekend');
   const [also, setAlso] = useState<HwArea[]>([]);
-  /** Vak per opdracht dat het kind zelf aanpaste (sleutel = tekst van de opdracht). */
+  /** Vak per opdracht dat het kind zelf aanpaste (sleutel = id van de opdracht). */
   const [exAreas, setExAreas] = useState<Record<string, HwArea>>({});
   /** Opdrachten zoals de online coach ze las (blijven gelden tot de tekst verandert). */
   const [aiEx, setAiEx] = useState<{ text: string; exercises: Exercise[] } | null>(null);
@@ -55,7 +56,7 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
   const pdfRef = useRef<HTMLInputElement>(null);
   const baseExercises: Exercise[] = aiEx && aiEx.text === text ? aiEx.exercises : splitExercises(text);
   const exercises: Exercise[] = baseExercises.map((e) => {
-    const own = exAreas[e.text];
+    const own = exAreas[e.id];
     if (own) return { ...e, area: own, areaConfirmed: true, topic: topicOf(own, e.text, isMathArea(own) ? findMathTasks(e.text)[0] : undefined) };
     // Opdracht zonder eigen signaal neemt het gekozen vak van het blad over.
     if ((e.area ?? 'onbekend') === 'onbekend' && area !== 'onbekend') return { ...e, area, topic: topicOf(area, e.text) };
@@ -268,6 +269,16 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
             </div>
           )}
           {aiNote && <p role="status" className="card">{aiNote}</p>}
+          {(() => {
+            const bad = exercises.filter((e) => looksUnclear(e.text));
+            return bad.length > 0 && (quality?.ok ?? true) ? (
+              <div className="card" role="alert" data-testid="onduidelijke-regels">
+                <LumiSays mood="denkt">Sommige regels kon ik niet goed lezen. Misschien mis ik ook een som. Vergelijk met de foto en verbeter de tekst.</LumiSays>
+                <ul className="mt-2 flex flex-wrap gap-2">{bad.map((e) => <li key={e.id} className="rounded-full border-2 border-dashed px-3 py-1">{e.text.slice(0, 40)}</li>)}</ul>
+                {canAiRead && <button className="btn btn-soft mt-2" onClick={readWithAi}><Sparkles aria-hidden /> Laat de online coach lezen</button>}
+              </div>
+            ) : null;
+          })()}
           <section className="card grid gap-3" aria-labelledby="ctl">
             <h2 id="ctl" className="text-xl font-bold">Klopt de tekst?</h2>
             <p className="text-sm">Kijk goed na en verbeter wat fout gelezen is. {unsure.length > 0 && 'Deze woorden waren onduidelijk:'}</p>
@@ -311,7 +322,7 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
                     </label>
                     <label className="ml-12 mt-1 flex items-center gap-2 text-sm">
                       Ander vak?
-                      <select className="rounded-lg border-2 p-1" value={e.area ?? 'onbekend'} onChange={(ev) => setExAreas((m) => ({ ...m, [e.text]: ev.target.value as HwArea }))} aria-label={`Vak van oefening ${e.id.replace('oef-', '')}`}>
+                      <select className="rounded-lg border-2 p-1" value={e.area ?? 'onbekend'} onChange={(ev) => setExAreas((m) => ({ ...m, [e.id]: ev.target.value as HwArea }))} aria-label={`Vak van oefening ${e.id.replace('oef-', '')}`}>
                         {(e.area ?? 'onbekend') === 'onbekend' && <option value="onbekend">Kies…</option>}
                         {AREAS.map((a) => <option key={a} value={a}>{AREA_LABEL[a]}</option>)}
                       </select>

@@ -10,13 +10,15 @@ import { AREA_LABEL, AREAS, type HwArea } from '../../homework/classify';
 import { buildHelp, feedbackFor } from '../../homework/assist';
 import type { Exercise } from '../../homework/types';
 
-export function HelpCard({ ex, onArea, onPractice, answerBox = true, seed = 1 }: {
+export function HelpCard({ ex, onArea, onPractice, answerBox = true, seed = 1, outsideAttempts = 0 }: {
   ex: Exercise;
   onArea: (a: HwArea) => void;
   onPractice?: (bankTopic: string) => void;
   /** Uit als de stap-voor-stap-coach hiernaast al nakijkt. */
   answerBox?: boolean;
   seed?: number;
+  /** Pogingen die het kind al deed in de stap-voor-stap-coach (telt mee voor "Toon de oplossing"). */
+  outsideAttempts?: number;
 }) {
   const help = useMemo(() => buildHelp(ex, seed), [ex, seed]);
   const [hints, setHints] = useState(0);
@@ -26,7 +28,9 @@ export function HelpCard({ ex, onArea, onPractice, answerBox = true, seed = 1 }:
   const [showSolution, setShowSolution] = useState(false);
   const [showSimilar, setShowSimilar] = useState<Record<number, boolean>>({});
   const solved = fb?.status === 'juist';
-  const canReveal = !!help.solution && (tries >= 2 || solved);
+  // De oplossing pas na twee echte pogingen (of als het al juist is), net als bij de online coach.
+  const canReveal = !!help.solution && (tries + outsideAttempts >= 2 || solved);
+  const compact = !answerBox; // de coach hiernaast geeft al tips en tekeningen
 
   function check() {
     if (!given.trim()) return;
@@ -57,11 +61,11 @@ export function HelpCard({ ex, onArea, onPractice, answerBox = true, seed = 1 }:
         <button className="btn btn-soft !min-h-10 justify-self-start" onClick={() => speaker.speak(help.spoken)}><Volume2 aria-hidden size={18} /> Lees de uitleg voor</button>
       </div>
 
-      {help.visual && !help.unclear && (
+      {help.visual && !help.unclear && !compact && (
         <div className="overflow-x-auto" aria-label="Tekening bij de uitleg"><CoachVisual v={help.visual} /></div>
       )}
 
-      {help.hints.length > 0 && (
+      {help.hints.length > 0 && !compact && (
         <div className="grid gap-2">
           <ol className="grid gap-1 list-decimal pl-6" aria-label="Tips">
             {help.hints.slice(0, hints).map((h, i) => <li key={i}><ReadableText text={h} /></li>)}
@@ -80,14 +84,14 @@ export function HelpCard({ ex, onArea, onPractice, answerBox = true, seed = 1 }:
       {fb && <p role="status" className={`rounded-xl p-2 ${fb.status === 'juist' ? 'bg-green-100 text-green-900' : 'bg-soft'}`} data-testid="feedback">{fb.say}</p>}
 
       {help.solution && !help.unclear && (
-        canReveal || !answerBox ? (
+        canReveal ? (
           showSolution ? (
             <p className="rounded-xl border-2 p-2" data-testid="oplossing"><BadgeCheck aria-hidden className="inline" size={18} /> Oplossing: <b>{help.solution.expression}</b> <span className="text-sm">(door de app nagerekend)</span></p>
           ) : (
             <button className="btn btn-soft !min-h-10 justify-self-start" onClick={() => setShowSolution(true)}><Eye aria-hidden size={18} /> Toon de oplossing</button>
           )
         ) : (
-          <p className="text-sm">Probeer eerst zelf. Na twee pogingen kan je de oplossing bekijken.</p>
+          <p className="text-sm">{compact ? 'Werk eerst stap voor stap met Lumi. Na twee pogingen kan je hier de oplossing bekijken.' : 'Probeer eerst zelf. Na twee pogingen kan je de oplossing bekijken.'}</p>
         )
       )}
       {!help.solution && help.task && !help.unclear && <p className="text-sm">Deze opdracht kan de app niet zelf narekenen. Laat je antwoord nakijken door een volwassene.</p>}

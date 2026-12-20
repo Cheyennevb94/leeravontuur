@@ -110,7 +110,7 @@ test('screenshots 4.0: huiswerkhulp, scanner, coach, dictee, ouder', async ({ pa
   await page.getByRole('button', { name: 'Openen' }).click();
   await page.getByRole('tab', { name: 'Huiswerk' }).click();
   await shot('h-ouder-huiswerk');
-  await page.getByRole('tab', { name: 'Ai & privacy' }).click();
+  await page.getByRole('tab', { name: 'AI & privacy' }).click();
   await shot('i-ouder-privacy');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
@@ -132,7 +132,7 @@ test('screenshots 4.1: kindtegels, AI-beheer, testcentrum, persoonlijke herhalin
   await page.getByRole('button', { name: 'Voor ouders' }).click();
   await page.getByLabel('Pincode', { exact: true }).fill(PIN);
   await page.getByRole('button', { name: 'Openen' }).click();
-  await page.getByRole('tab', { name: 'Ai & privacy' }).click();
+  await page.getByRole('tab', { name: 'AI & privacy' }).click();
   await shot('c-ai-beheer');
   await page.getByRole('tab', { name: 'Testcentrum' }).click();
   await expect(page.getByRole('heading', { name: 'Testcentrum voor dit toestel' })).toBeVisible();

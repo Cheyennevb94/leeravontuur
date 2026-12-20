@@ -202,3 +202,36 @@ describe('hulpkaart per opdracht', () => {
     expect(buildHelp(q).bankTopic).toBe('nl-begrijpend-lezen');
   });
 });
+
+describe('reviewbevindingen 20/12 (regressie)', () => {
+  const sol = (t: string) => { const x = findMathTasks(t)[0]; return x ? solveMathTask(x) : null; };
+  it('kloktijd is nooit een deling', () => {
+    expect(findMathTasks('Hoe laat is het?\n8:30 = ......')[0]).toMatchObject({ type: 'klok', h: 8, m: 30 });
+    expect(sol('14:15 =')!.answer).toBe('kwart over 2');
+    expect(findMathTasks('8:15 + 30 min =')).toHaveLength(0);
+    expect(sol('63:9=')!.answer).toBe(7);
+    expect(sol('20:10=')!.answer).toBe(2);
+  });
+  it('Belgisch duizendtal met punt', () => {
+    expect(sol('1.000 - 250 =')!.answer).toBe(750);
+    expect(sol('1.000 + 0 =')!.answer).toBe(1000);
+    expect(sol('€ 2.50 + € 1,20 =')!.answer).toBe(3.7);
+  });
+  it('vergelijken enkel als het blad erom vraagt, nooit in een rij of na een som', () => {
+    expect(findMathTasks('Tel verder. 10 … 20 … 30')).toHaveLength(0);
+    expect(findMathTasks('Taal - blz. 12 ... 14')).toHaveLength(0);
+    expect(findMathTasks('Vergelijk: 12 + 3 … 15').every((t) => t.type !== 'vergelijk')).toBe(true);
+    expect(sol('Vergelijk met < of >.\n45 … 54')!.answer).toBe('<');
+  });
+  it('rest moet erbij; klok in woorden telt', () => {
+    const t = findMathTasks('17 : 5 =')[0];
+    expect(checkAnswer(t, '3 rest 2')).toBe('juist');
+    expect(checkAnswer(t, '3 r 2')).toBe('juist');
+    expect(checkAnswer(t, '3')).toBe('kijk-nog-eens');
+    const k = findMathTasks('[klok: kleine wijzer bij 3, grote wijzer bij 6]')[0];
+    expect(checkAnswer(k, 'half vier')).toBe('juist');
+    expect(checkAnswer(k, '3:30')).toBe('juist');
+    expect(checkAnswer(k, '15.30')).toBe('juist');
+  });
+  it('3/4 = is leesbaar', () => expect(looksUnclear('3/4 =')).toBe(false));
+});

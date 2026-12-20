@@ -41,6 +41,7 @@ export function looksUnclear(text: string): boolean {
   const t = text.trim();
   if (t.length < 3) return true;
   if (findMathTasks(t).length) return false;
+  if (/\d+\s*\/\s*\d+/.test(t)) return false; // breuk zoals 3/4
   const words = t.match(/\p{L}{2,}/gu) ?? [];
   const junk = (t.match(/[^\p{L}\d\s.,:;!?'"()€%/=+\-–—×x_…]/gu) ?? []).length;
   if (words.length === 0) return true;

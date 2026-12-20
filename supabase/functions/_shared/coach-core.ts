@@ -138,10 +138,14 @@ export function cleanTasks(raw: unknown): HwTask[] {
     const readable = x.readable === true && !/\[onleesbaar\]/i.test(str(x.text, 600));
     const area = HW_AREAS.includes(x.area as never) ? (x.area as HwTask['area']) : 'onbekend';
     const math = area === 'rekenen' || area === 'meetkunde';
+    // Uitleg en tips mogen het antwoord niet verklappen.
+    const ans = str(x.answer, 30);
+    const esc = ans.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const hide = (v: string) => (ans && /\d/.test(ans) ? v.replace(new RegExp(`(?<!\\d|\\d,)${esc}(?!\\d|,\\d)`, 'g'), '…') : v);
     return {
       text: str(x.text, 600), area, topic: str(x.topic, 60), readable,
-      explanation: readable ? str(x.explanation, 400) : '',
-      hints: readable && Array.isArray(x.hints) ? x.hints.map((h) => str(h, 200)).filter(Boolean).slice(0, 4) : [],
+      explanation: readable ? hide(str(x.explanation, 400)) : '',
+      hints: readable && Array.isArray(x.hints) ? x.hints.map((h) => hide(str(h, 200))).filter(Boolean).slice(0, 4) : [],
       expression: readable && math ? str(x.expression, 60) : '',
       answer: readable && math ? str(x.answer, 30) : '',
       childAnswer: str(x.childAnswer, 60)

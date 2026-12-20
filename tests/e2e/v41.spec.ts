@@ -41,7 +41,7 @@ test('AI-beheer: drie standen, gebalanceerd standaard, budgetknoppen, geen cloud
   await page.goto('/');
   await createProfile(page, 'Mila', 3, { firstTime: true });
   await toParent(page);
-  await page.getByRole('tab', { name: 'Ai & privacy' }).click();
+  await page.getByRole('tab', { name: 'AI & privacy' }).click();
   const modes = page.getByRole('radiogroup', { name: 'AI-stand' });
   await expect(modes.getByRole('radio')).toHaveCount(3);
   await expect(modes.getByRole('radio', { name: /Gebalanceerd/ })).toBeChecked();
@@ -148,7 +148,7 @@ test('Whisper: ouder ziet uitleg, mislukte download geeft duidelijke melding, st
   await page.goto('/');
   await createProfile(page, 'Jonas', 2, { firstTime: true });
   await toParent(page);
-  await page.getByRole('tab', { name: 'Ai & privacy' }).click();
+  await page.getByRole('tab', { name: 'AI & privacy' }).click();
   await expect(page.getByText(/Spraakherkenning op de tablet zelf \(Whisper\)/)).toBeVisible();
   await page.getByRole('button', { name: 'Downloaden en aanzetten' }).click();
   await expect(page.getByText(/Downloaden lukte niet/)).toBeVisible({ timeout: 60_000 });

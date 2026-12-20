@@ -45,13 +45,15 @@ export function normalizeMath(text: string): string {
   t = t.replace(/(?<=\d)[Oo](?=\d|\b)/g, '0').replace(/(?<=\d)[lI|](?=\d)/g, '1');
   // "1/4 vanl2" (l = 1) en "3/4van20".
   t = t.replace(/\bvan\s*[lI|](?=\d)/g, 'van 1').replace(/(\d)\s*van(?=\s*\d)/g, '$1 van ').replace(/\bvan(?=\d)/g, 'van ');
+  // Belgisch duizendtal met punt (1.000, 12.500) samenvoegen; decimalen hebben 1-2 cijfers.
+  t = t.replace(/(?<![\d.,])(\d{1,3})((?:\.\d{3})+)(?![\d.,])/g, (_m, a: string, b: string) => a + b.replace(/\./g, ''));
   // Getallen met spatie als duizendtal (1 000) samenvoegen.
   t = t.replace(/\b(\d{1,3}) (\d{3})\b(?!\s*[,.]\d)/g, '$1$2');
   return t;
 }
 
 const BLANK = String.raw`(?:_{1,}|\.{2,}|…+|\[\s*\]|□|\?|\(\s*\)|\[\?\])`;
-const NUM = String.raw`(\d{1,6}(?:[.,]\d{1,2})?)`;
+const NUM = String.raw`(?<![\d.,])(\d{1,6}(?:[.,]\d{1,2})?)(?![\d])`;
 const OPS = String.raw`([+\-x:/])`;
 
 const toNum = (s: string) => Number(s.replace(',', '.'));
@@ -87,6 +89,19 @@ export function findMathTasks(input: string): MathTask[] {
     take(m, { type: 'deel-van', n: 1, d, whole: +m[2], raw: m[0] });
   }
 
+  // 1b. Digitale tijd (8:30, 14:15, 07.45): nooit een deling. Een tijd met "=" of een lege plek erachter
+  //     is een klokopdracht; een tijd in een berekening (8:15 + 30 min) rekenen we niet zelf uit.
+  const clockCtx = /hoe laat|\buur\b|klok|minuten|\bmin\b|tijd/i.test(text);
+  for (const m of text.matchAll(/(?<![\d.,:]|€\s*)([01]?\d|2[0-3])(?::|\.(?!\d{3}))([0-5]\d)(?![\d,])/g)) {
+    const h = +m[1], mm = +m[2];
+    const looksTime = clockCtx || m[2].startsWith('0') || h < mm || m[1].length === 2 && m[1].startsWith('0');
+    if (!looksTime) continue;
+    const s0 = m.index ?? 0, rest = text.slice(s0 + m[0].length);
+    const plain = /^\s*(=\s*)?(?:_{1,}|\.{2,}|…+)?\s*(?:$|\n)/.test(rest);
+    if (plain && h >= 0 && h <= 23) take(m, { type: 'klok', h: h % 12 === 0 ? 12 : h % 12, m: mm, raw: m[0] });
+    else { used.push([s0, s0 + m[0].length + (rest.match(/^[^\n]*/)?.[0].length ?? 0)]); }
+  }
+
   // 2. Ontbrekend getal: "7 x __ = 42", "__ + 5 = 12", "36 : 4 = __".
   for (const m of text.matchAll(new RegExp(`${BLANK}\\s*${OPS}\\s*${NUM}\\s*=\\s*${NUM}`, 'g')))
     take(m, { type: 'bewerking', a: null, op: opOf(m[1]), b: toNum(m[2]), c: toNum(m[3]), unknown: 'a', raw: m[0].trim() });
@@ -95,7 +110,7 @@ export function findMathTasks(input: string): MathTask[] {
 
   // 3. Gewone bewerking, eventueel met geld of maat: "245 + 132 = 377", "€ 2,50 + € 1,20 =", "63:9=".
   const unitRe = String.raw`\s*(€|euro|cm|mm|dm|km|m|kg|g|l|cl|ml|dl|min|uur)?`;
-  const re = new RegExp(String.raw`(€\s*)?${NUM}${unitRe}\s*${OPS}\s*(?:€\s*)?${NUM}${unitRe}\s*=\s*(?:€\s*)?(?:${NUM}(?!\s*[+\-x:/]\s*\d))?`, 'gi');
+  const re = new RegExp(String.raw`(?<![\d.,:])(€\s*)?${NUM}${unitRe}\s*${OPS}\s*(?:€\s*)?${NUM}${unitRe}\s*=\s*(?:€\s*)?(?:${NUM}(?!\s*[+\-x:/]\s*\d))?`, 'gi');
   for (const m of text.matchAll(re)) {
     const op = opOf(m[4]);
     if (m[4] === '/' ) continue; // 3/4 = breuk, geen deling
@@ -118,9 +133,18 @@ export function findMathTasks(input: string): MathTask[] {
     if (h >= 1 && h <= 12 && big >= 1 && big <= 12) take(m, { type: 'klok', h, m: (big % 12) * 5, raw: m[0] });
   }
 
-  // 6. Vergelijken: "45 … 54" of "45 __ 54" zonder =.
-  for (const m of text.matchAll(new RegExp(`(?<![\\d=+\\-x:])\\b(\\d{1,6})\\s*(?:_{2,}|\\.{3,}|…|○|◯|\\(\\s*\\))\\s*(\\d{1,6})\\b(?!\\s*=)`, 'g')))
-    take(m, { type: 'vergelijk', a: +m[1], b: +m[2], raw: m[0] });
+  // 6. Vergelijken: "45 … 54" zonder =, enkel als het blad over vergelijken gaat, nooit in een rij
+  //    (10 … 20 … 30) of na een bewerking op dezelfde regel (12 + 3 … 15).
+  if (/vergelijk|[<>]|\bteken\b|groter|kleiner|evenveel/i.test(text)) {
+    for (const m of text.matchAll(new RegExp(`(?<![\\d=+\\-x:./])\\b(\\d{1,6})\\s*(?:_{2,}|\\.{3,}|…|○|◯|\\(\\s*\\))\\s*(\\d{1,6})\\b(?!\\s*=)`, 'g'))) {
+      const s0 = m.index ?? 0;
+      const lineStart = text.lastIndexOf('\n', s0) + 1;
+      const before = text.slice(lineStart, s0);
+      const after = text.slice(s0 + m[0].length).match(/^[^\n]*/)?.[0] ?? '';
+      if (/[+\-x:=]\s*$|[+\-x:]\s*\d+\s*$/.test(before) || /\d\s*(?:_{2,}|\.{3,}|…)\s*$/.test(before) || /^\s*(?:_{2,}|\.{3,}|…)\s*\d/.test(after) || /^\s*[+\-x:]/.test(after)) continue;
+      take(m, { type: 'vergelijk', a: +m[1], b: +m[2], raw: m[0] });
+    }
+  }
 
   out.sort((x, y) => x.at - y.at);
   const tasks = out.map((o) => o.t);
@@ -188,7 +212,7 @@ export function solveMathTask(t: MathTask): MathSolution | null {
         if (r === null || r < 0) return null;
         if (t.op === ':' && !Number.isInteger(r) && !t.unit) {
           const q = Math.floor(t.a / t.b), rest = t.a - q * t.b;
-          return { answer: q, expression: `${fmt(t.a)} : ${fmt(t.b)} = ${q} rest ${rest}`, verified: true };
+          return { answer: `${q} rest ${rest}`, expression: `${fmt(t.a)} : ${fmt(t.b)} = ${q} rest ${rest}`, verified: true };
         }
         return { answer: r, expression: `${u}${fmt(t.a)} ${sym(t.op)} ${u}${fmt(t.b)} = ${u}${fmt(r)}`, verified: true };
       }
@@ -236,12 +260,32 @@ export function evalSimple(expr: string): number | null {
   return apply(toNum(m[1]), opOf(m[2]), toNum(m[3]));
 }
 
-/** Kijkt een antwoord van het kind na. 'onleesbaar' telt nooit als fout. */
+const NUM_WORDS: Record<string, number> = { een: 1, één: 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12, vijftien: 15, twintig: 20, dertig: 30, veertig: 40, vijftig: 50 };
+/** "half vier" → "half 4", "kwart over drie" → "kwart over 3", "drie uur" → "3 uur". */
+export function wordsToDigits(s: string): string {
+  return s.replace(/\p{L}+/gu, (w) => (w.toLowerCase() in NUM_WORDS ? String(NUM_WORDS[w.toLowerCase()]) : w));
+}
+
+/** Kijkt een antwoord van het kind na. 'onleesbaar' telt nooit als fout; twijfel is nooit fout. */
 export function checkAnswer(t: MathTask, given: string): 'juist' | 'kijk-nog-eens' | 'onleesbaar' {
   const sol = solveMathTask(t);
-  const g = given.trim().toLowerCase().replace(/\s+/g, ' ');
+  const g = wordsToDigits(given.trim().toLowerCase().replace(/\s+/g, ' ')).replace(/\s*uur\s*$/, ' uur').trim();
   if (!g || !sol) return 'onleesbaar';
-  if (typeof sol.answer === 'string') return g === sol.answer.toLowerCase() || (t.type === 'klok' && g.replace(/\./g, ':') === `${t.h}:${String(t.m).padStart(2, '0')}`) ? 'juist' : 'kijk-nog-eens';
+  if (typeof sol.answer === 'string') {
+    if (/rest/.test(sol.answer)) {
+      const m = g.match(/^(\d+)\s*(?:r|rest)\.?\s*(\d+)$/);
+      const want = sol.answer.match(/^(\d+) rest (\d+)$/)!;
+      if (!m) return /^\d+$/.test(g) ? 'kijk-nog-eens' : 'onleesbaar';
+      return m[1] === want[1] && m[2] === want[2] ? 'juist' : 'kijk-nog-eens';
+    }
+    if (t.type === 'klok') {
+      const digital = g.replace(/\./g, ':');
+      const ok = [sol.answer.toLowerCase(), `${t.h}:${String(t.m).padStart(2, '0')}`, `${t.h + 12}:${String(t.m).padStart(2, '0')}`, t.m === 0 ? `${t.h}` : ''].filter(Boolean);
+      if (ok.includes(digital) || ok.includes(g)) return 'juist';
+      return /\d/.test(g) ? 'kijk-nog-eens' : 'onleesbaar';
+    }
+    return g === sol.answer.toLowerCase() ? 'juist' : 'kijk-nog-eens';
+  }
   const n = Number(g.replace(/[€\s]/g, '').replace(/[a-z]+$/, '').replace(',', '.'));
   if (Number.isNaN(n)) return 'onleesbaar';
   return Math.abs(n - sol.answer) < 0.005 ? 'juist' : 'kijk-nog-eens';

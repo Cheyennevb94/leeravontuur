@@ -101,7 +101,7 @@ export function ParentDashboard() {
       <Page wide>
         <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Onderdelen">
           {(['overzicht', 'voortgang', 'leeranalyse', 'leerondersteuning', 'huiswerk', 'rapporten', 'beloningen', 'profielen', 'gezin & apparaten', 'arabisch', 'levensbeschouwing', 'ai & privacy', 'stem', 'app installeren', 'testcentrum', 'gegevens'] as Tab[]).map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} className={`btn tab-pill ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t === 'rapporten' ? 'Schoolrapporten' : t === 'leerondersteuning' ? 'Persoonlijke leerondersteuning' : t[0].toUpperCase() + t.slice(1)}</button>
+            <button key={t} role="tab" aria-selected={tab === t} className={`btn tab-pill ${tab === t ? '' : 'btn-soft'}`} onClick={() => setTab(t)}>{t === 'rapporten' ? 'Schoolrapporten' : t === 'leerondersteuning' ? 'Persoonlijke leerondersteuning' : t === 'ai & privacy' ? 'AI & privacy' : t[0].toUpperCase() + t.slice(1)}</button>
           ))}
         </div>
         <div className="-mt-2 mb-4 flex flex-wrap gap-2">
