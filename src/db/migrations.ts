@@ -6,7 +6,7 @@ import { lookFromLegacy, type LegacyParts } from '../domain/avatar';
  * stap toe; oude stappen nooit wijzigen. Profielen worden bij het lezen
  * gemigreerd, zodat oude back-ups ook werken.
  */
-export const PROFILE_SCHEMA_VERSION = 5;
+export const PROFILE_SCHEMA_VERSION = 6;
 
 const EMOJI_TO_ACCESSORY: Record<string, string> = { '🧢': 'pet', '👑': 'kroon', '🕶️': 'bril', '🎀': 'strik', '⛑️': 'helm', '🎩': 'hoed', '🎖️': 'medaille', '🧣': 'sjaal', '🚀': 'raket', '🪄': 'toverstaf' };
 
@@ -59,6 +59,19 @@ export function migrateProfile(raw: ChildProfile | Record<string, unknown>): Chi
     if (!av.look && av.parts && typeof av.parts === 'object') av.look = lookFromLegacy(av.parts, av.accessories ?? []);
     p.avatar = av;
     p.schemaVersion = 5;
+  }
+  if ((p.schemaVersion as number) < 6) {
+    // v5 → v6 (upgrade avatar dec 2026): accessoirekleur en sproetjes in avatar.look.
+    // Enkel aanvullen met de standaard; niets anders verandert. Geen look = emoji-avatar,
+    // blijft zo. De gekozen stijl (avatar.style) verandert nooit automatisch.
+    const av = p.avatar as { look?: Record<string, unknown> } | undefined;
+    if (av?.look && typeof av.look === 'object') {
+      const look = { ...av.look };
+      if (!Number.isInteger(look.accColor)) look.accColor = 2;
+      if (typeof look.freckles !== 'boolean') look.freckles = false;
+      p.avatar = { ...av, look };
+    }
+    p.schemaVersion = 6;
   }
   return p as unknown as ChildProfile;
 }

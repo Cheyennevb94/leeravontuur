@@ -36,6 +36,18 @@ export interface Exercise {
   /** Opdrachtzin die bij deze som hoort (bv. "Reken uit."). */
   instruction?: string;
   kind: 'som' | 'tekst' | 'arabisch' | 'woordenlijst';
+  /** 20/12: fijner schoolvak per opdracht (gemengde werkbladen). Ontbreekt bij oudere records. */
+  area?: import('./classify').HwArea;
+  /** Onderwerp binnen het vak, bv. 'deeltafels', 'kloklezen', 'ei of ij'. */
+  topic?: string;
+  /** Leestekst waar deze vraag bij hoort (begrijpend lezen). */
+  context?: string;
+  /** true als het kind of de ouder het vak zelf koos (niet geraden). */
+  areaConfirmed?: boolean;
+  /** Antwoord dat de AI voorstelde, enkel bewaard als het programmatisch klopt. */
+  aiCheckedAnswer?: string;
+  /** Uitleg en hints die de AI bij het lezen van de foto gaf (gevalideerd). */
+  aiHelp?: { explanation: string; hints: string[] };
 }
 
 /** Een huiswerkopdracht na controle door het kind of de ouder. */
@@ -45,6 +57,8 @@ export interface Homework {
   title: string;
   subject: HwSubject;
   subjectGuess: HwSubject;
+  /** 20/12: alle vakken op het blad (gemengd werkblad). */
+  areas?: import('./classify').HwArea[];
   text: string; // gecontroleerde tekst (geen foto)
   exercises: Exercise[];
   createdAt: string;

@@ -19,6 +19,7 @@ import { calendarWeeks, MONTHS, SCHOOL_MONTH_ORDER, schoolToday, shortDate, type
 import { worldForMonth } from '../domain/worlds';
 import { lookOf } from '../domain/avatar';
 import { useAppOptional } from '../app/AppContext';
+import { WorldAreas } from './adventure/WorldAreas';
 
 type State = 'done' | 'now' | 'busy' | 'todo';
 
@@ -139,7 +140,7 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
         {show3D && rows.length > 0 && (
           <Suspense fallback={<div className="adv-3d-wrap"><div className="adv-3d grid place-items-center">3D-wereld laden…</div></div>}>
             <Map3D world={world} stones={stones3d} now={now} selected={selected} onSelect={onSelect} reducedMotion={reducedMotion} chestOpen={chestOpen}
-              finale={{ text: world.finale, done: doneInMonth, total: lessonsInMonth, nextWeek }} avatarFactory={avatarFactory} avatarLook={avatarLook} key={avatarLook ? JSON.stringify(avatarLook) : 'lumi'} />
+              finale={{ text: world.finale, done: doneInMonth, total: lessonsInMonth, nextWeek }} avatarFactory={avatarFactory} avatarLook={avatarLook} avatarStyle={app?.child?.avatar.style} key={avatarLook ? JSON.stringify(avatarLook) + (app?.child?.avatar.style ?? '') : 'lumi'} />
           </Suspense>
         )}
         {show3D && <p className="px-3 pt-2 text-sm">Draai het eiland met je vinger. Tik op een week of op de eindmissie: je figuurtje wandelt erheen. Alle weken staan ook hieronder.</p>}
@@ -186,6 +187,7 @@ export function AdventureMap({ weeks, done, now, selected, onSelect, simple, sch
             <p className="text-sm">{chestOpen ? 'De schatkist is open. Knap gewerkt!' : `${doneInMonth} van ${lessonsInMonth} lessen van ${MONTHS[month]} gedaan. Elke les telt.`}</p>
           </div>
         </footer>
+        {!simple && <WorldAreas world={world} yearLabel={st.year.label} done={doneInMonth} total={lessonsInMonth} />}
       </section>
       {month !== nowMonth && (
         <button type="button" className="btn btn-soft justify-self-start !min-h-11" onClick={() => setMonth(nowMonth)}>Terug naar {MONTHS[nowMonth]}</button>

@@ -28,9 +28,21 @@ export interface ReadingSupport {
   syllables: boolean;
   soundGroups: boolean;
   tapWords: boolean;
+  /**
+   * Voorleesstem voor dit kind (voiceURI van het toestel). Leeg = automatisch
+   * (lokale nl-BE-stem, anders nl-NL; zie speech/tts.ts). Een stem die op dit
+   * toestel niet bestaat, valt vanzelf terug op de automatische keuze.
+   */
+  voiceURI?: string;
 }
 export interface MathSupport { numberLine: boolean; blocks: boolean; timesTables: boolean; fractions: boolean; clock: boolean; money: boolean; stepByStep: boolean }
-export interface FocusSupport { oneAtATime: boolean; lessDistraction: boolean; shortExercises: boolean; movementBreaks: boolean }
+export interface FocusSupport {
+  oneAtATime: boolean; lessDistraction: boolean; shortExercises: boolean; movementBreaks: boolean;
+  /** Korte opdrachten: eerst één korte zin, de rest achter "Meer uitleg". */
+  shortInstructions: boolean;
+  /** Visuele steun: prenten en rekenhulp meteen zichtbaar in oefensessies, grotere pictogrammen. */
+  visualSupport: boolean;
+}
 /** Minder bewegingen zit in a11y.reducedMotion (bestaande instelling); de schakelaar hier past die aan. */
 export interface SensorySupport { calmScreen: boolean; soundOff: boolean; calmTheme: boolean; prefer2D: boolean }
 export interface WritingSupport { inputOrder: InputMethod[] }
@@ -71,7 +83,7 @@ export function defaultSupport(): SupportSettings {
     v: 1,
     reading: { font: 'standaard', size: 0, letterSpacing: 0, wordSpacing: 0, lineHeight: 0, background: 'standaard', ruler: false, focus: 'uit', readAloud: false, rate: 0.85, syllables: false, soundGroups: false, tapWords: false },
     math: { numberLine: false, blocks: false, timesTables: false, fractions: false, clock: false, money: false, stepByStep: false },
-    focus: { oneAtATime: false, lessDistraction: false, shortExercises: false, movementBreaks: false },
+    focus: { oneAtATime: false, lessDistraction: false, shortExercises: false, movementBreaks: false, shortInstructions: false, visualSupport: false },
     sensory: { calmScreen: false, soundOff: false, calmTheme: false, prefer2D: false },
     writing: { inputOrder: [...INPUT_METHODS] },
     comfort: { noTimers: false, pauseButton: false, positiveFeedback: false, shorterSessions: false }
@@ -115,7 +127,8 @@ export function sanitizeSupport(raw: unknown): SupportSettings {
       rate,
       syllables: bool(rd.syllables, false),
       soundGroups: bool(rd.soundGroups, false),
-      tapWords: bool(rd.tapWords, false)
+      tapWords: bool(rd.tapWords, false),
+      ...(typeof rd.voiceURI === 'string' && rd.voiceURI.length > 0 && rd.voiceURI.length < 300 ? { voiceURI: rd.voiceURI } : {})
     },
     math: bools(r.math, d.math),
     focus: bools(r.focus, d.focus),
@@ -128,7 +141,23 @@ export function sanitizeSupport(raw: unknown): SupportSettings {
 /** Staat er minstens één leeshulp aan? (dan verschijnt de knop "Rustig lezen") */
 export function readingActive(r: ReadingSupport): boolean {
   const d = defaultSupport().reading;
-  return (Object.keys(d) as (keyof ReadingSupport)[]).some((k) => k !== 'rate' && r[k] !== d[k]);
+  return (Object.keys(d) as (keyof ReadingSupport)[]).some((k) => k !== 'rate' && k !== 'voiceURI' && r[k] !== d[k]);
+}
+
+/**
+ * Korte opdracht: de eerste zin (of de eerste 90 tekens, op een woordgrens).
+ * `rest` is wat achter "Meer uitleg" komt (leeg als de tekst al kort is).
+ */
+export function shortInstruction(text: string, max = 90): { short: string; rest: string } {
+  const t = text.replace(/\s+/g, ' ').trim();
+  const m = /^(.+?[.!?…])(\s|$)/.exec(t);
+  let short = m ? m[1] : t;
+  if (short.length > max) {
+    const cut = short.lastIndexOf(' ', max);
+    short = `${short.slice(0, cut > 20 ? cut : max).replace(/[,;:]$/, '')}…`;
+  }
+  const rest = t.startsWith(short) ? t.slice(short.length).trim() : t;
+  return { short, rest: short.endsWith('…') ? t : rest };
 }
 
 /** Korte, neutrale namen van hulpmiddelen die bij een poging geregistreerd worden. */

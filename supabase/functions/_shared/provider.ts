@@ -35,7 +35,11 @@ export function mockProvider(): AiProvider {
           say: asked.includes('foto') ? 'Dit is een testantwoord. Ik lees een rekenblad.' : 'Dit is een testantwoord van de oefencoach. Wat moet je eerst doen?',
           steps: ['Lees de opdracht.', 'Zoek wat er gevraagd wordt.'],
           needsBetterPhoto: false, unreadableParts: [], offTopic: false, safetyConcern: false,
-          similar: ['6 + 7 =', '9 + 4 =', '8 + 6 ='], recognizedText: '', questions: ['Wie is de hoofdpersoon?', 'Waar speelt het verhaal?', 'Waarom is hij blij?'], sentences: [], wordChecks: []
+          similar: ['6 + 7 =', '9 + 4 =', '8 + 6 ='], recognizedText: '', questions: ['Wie is de hoofdpersoon?', 'Waar speelt het verhaal?', 'Waarom is hij blij?'], sentences: [], wordChecks: [],
+          tasks: asked.includes('ELKE opdracht') ? [
+            { text: '7 x 6 =', area: 'rekenen', topic: 'tafels', readable: true, explanation: 'Dit is een maalsom: 7 groepjes van 6.', hints: ['Denk aan de tafel van 6.'], expression: '7 x 6', answer: '42', childAnswer: '' },
+            { text: 'de tr__n', area: 'spelling', topic: 'ei of ij', readable: true, explanation: 'Kies ei of ij.', hints: ['Ken je het woord?'], expression: '', answer: '', childAnswer: '' }
+          ] : []
         },
         inputTokens: 0,
         outputTokens: 0,

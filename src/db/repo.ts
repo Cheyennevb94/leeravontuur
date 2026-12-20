@@ -96,8 +96,17 @@ export async function balances(childId: string) {
   return totals(await byChild('ledger', childId));
 }
 
-export async function recordAttempt(a: Attempt): Promise<void> {
+/**
+ * Bewaart een poging (put: zelfde id = overschrijven, nooit dubbel).
+ * `review: false` voor de dagelijkse sessie: die heeft een eigen herhaaldoos (leermotor);
+ * haar vragen horen niet bij een les en kunnen niet als herhaalles opgevraagd worden.
+ */
+export async function recordAttempt(a: Attempt, opts: { review?: boolean } = {}): Promise<void> {
   const db = await getDB();
+  if (opts.review === false) {
+    await db.put('attempts', a);
+    return;
+  }
   const tx = db.transaction(['attempts', 'review'], 'readwrite');
   await tx.objectStore('attempts').put(a);
   const prev = await tx.objectStore('review').get(`${a.childId}:${a.questionId}`);
@@ -296,6 +305,8 @@ export interface Backup {
   homework?: Partial<Record<(typeof HW_BACKUP_STORES)[number], unknown[]>>;
   /** 7.0: nagekeken schoolrapporten (store 'meta', sleutel schoolrapport:…). Nooit foto's. */
   reports?: { key: string; value: unknown }[];
+  /** Ouderportaal: eigen oefeningen en dagdoel (store 'meta', sleutel ouderportaal:…). */
+  portal?: { key: string; value: unknown }[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -308,7 +319,8 @@ export async function exportBackup(): Promise<Backup> {
   const homework: NonNullable<Backup['homework']> = {};
   for (const s of HW_BACKUP_STORES) homework[s] = await db.getAll(s);
   const reports = (await db.getAll('meta', IDBKeyRange.bound('schoolrapport:', 'schoolrapport:\uffff'))) as { key: string; value: unknown }[];
-  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework, reports };
+  const portal = (await db.getAll('meta', IDBKeyRange.bound('ouderportaal:', 'ouderportaal:\uffff'))) as { key: string; value: unknown }[];
+  return { app: 'mijn-leeravontuur', version: 3, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), profiles: await listProfiles(), data, parent, homework, reports, portal };
 }
 
 /**
@@ -398,6 +410,11 @@ export async function restoreBackup(b: Backup, mode: 'samenvoegen' | 'vervangen'
     const m = typeof r?.key === 'string' ? /^schoolrapport:([^:]+):[^:]{1,80}$/.exec(r.key) : null;
     if (m && kids.has(m[1]) && r.value && typeof r.value === 'object') await tx.objectStore('meta').put({ key: r.key, value: r.value });
   }
+  // Ouderportaal: eigen oefeningen en dagdoel, enkel geldige sleutels van kinderen uit deze back-up.
+  for (const r of Array.isArray(b.portal) ? b.portal : []) {
+    const m = typeof r?.key === 'string' ? /^ouderportaal:([^:]{1,80}):(dagdoel|oefening:[^:]{1,80})$/.exec(r.key) : null;
+    if (m && kids.has(m[1]) && r.value && typeof r.value === 'object') await tx.objectStore('meta').put({ key: r.key, value: r.value });
+  }
   // Pincode blijft altijd die van dit toestel; enkel de beloningenlijst wordt overgenomen.
   if (b.parent) {
     const rewards = mode === 'vervangen' || !cur ? b.parent.rewards : [...cur.rewards, ...b.parent.rewards.filter((r) => !cur.rewards.some((c) => c.id === r.id))];
@@ -421,8 +438,12 @@ export async function deleteChild(childId: string): Promise<void> {
   }
   // Fase 7: schoolrapporten van dit kind (store 'meta', sleutel schoolrapport:<kind>:…).
   await tx.objectStore('meta').delete(childReportRange(childId));
+  // Ouderportaal: eigen oefeningen en dagdoel van dit kind (sleutel ouderportaal:<kind>:…).
+  await tx.objectStore('meta').delete(IDBKeyRange.bound(`ouderportaal:${childId}:`, `ouderportaal:${childId}:\uffff`));
   // Inclusief 8/12: voortgang van het lees- en spellingatelier (sleutel atelier:<kind>:…).
   await tx.objectStore('meta').delete(IDBKeyRange.bound(`atelier:${childId}:`, `atelier:${childId}:\uffff`));
+  // Leermotor (dagelijkse oefensessies, sleutel leermotor:<kind>:…).
+  await tx.objectStore('meta').delete(IDBKeyRange.bound(`leermotor:${childId}:`, `leermotor:${childId}:\uffff`));
   // 7.0: de eenmalige veiligheidskopie (vóór sync) mag dit kind ook niet meer bevatten.
   const safety = (await tx.objectStore('meta').get('backup-voor-sync')) as { key: string; backup?: Record<string, unknown> } | undefined;
   if (safety?.backup) {
@@ -479,13 +500,15 @@ export function sanitizeProfile(p: ChildProfile): ChildProfile {
     support: sanitizeSupport(p.support),
     avatar: p.avatar && typeof p.avatar.emoji === 'string'
       ? {
-          ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts', 'look']) as Partial<ChildProfile['avatar']>),
+          ...(safeExtras(p.avatar as unknown as Record<string, unknown>, ['kind', 'emoji', 'accessories', 'parts', 'look', 'style']) as Partial<ChildProfile['avatar']>),
           kind: p.avatar.kind === 'jongen' || p.avatar.kind === 'meisje' ? p.avatar.kind : 'eigen',
           emoji: p.avatar.emoji.slice(0, 8),
           accessories: Array.isArray(p.avatar.accessories) ? p.avatar.accessories.filter((a): a is string => typeof a === 'string' && a.length <= 20).slice(0, 5) : [],
           parts: sanitizeParts(p.avatar.parts),
           // 8.0: volledig uiterlijk; ongeldige waarden → veilige standaard, geen look → weggelaten.
-          ...((look) => (look ? { look } : {}))(sanitizeLook(p.avatar.look))
+          ...((look) => (look ? { look } : {}))(sanitizeLook(p.avatar.look)),
+          // Herontwerp 13/12: gekozen avatarstijl (enkel gekende waarden; anders de klassieke figuur).
+          ...(p.avatar.style === 'held' || p.avatar.style === 'verhaal' || p.avatar.style === 'cartoon' || p.avatar.style === 'fantasie' ? { style: p.avatar.style } : {})
         }
       : { kind: 'eigen', emoji: '🙂', accessories: [] },
     pausedWeeks: Array.isArray(p.pausedWeeks) ? p.pausedWeeks.filter((n) => Number.isInteger(n)) : [],

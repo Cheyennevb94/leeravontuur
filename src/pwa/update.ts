@@ -20,7 +20,7 @@ export const LESSON_FLAG_KEY = 'lv-lesson-active';
 export const LESSON_FLAG_MAX_MS = 3 * 60 * 60 * 1000;
 
 /** Schermen (route-namen) waarin een kind bezig is: daar nooit een updatemelding. */
-export const BUSY_ROUTES = ['lesson', 'game', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'coach', 'scan', 'french', 'religion', 'arabic', 'atelier'] as const;
+export const BUSY_ROUTES = ['lesson', 'game', 'dicteeRun', 'dicteeCheck', 'spelling', 'lezen', 'toets', 'coach', 'scan', 'french', 'religion', 'arabic', 'atelier', 'sessie'] as const;
 export const isBusyRoute = (name: string) => (BUSY_ROUTES as readonly string[]).includes(name);
 
 declare global {
@@ -36,9 +36,44 @@ export interface UpdateState {
   lessonActive: boolean;
   /** Bezig met bijwerken (herladen volgt). */
   updating: boolean;
+  /** Herontwerp 13/12: welke versie de server aanbiedt (uit /version.json), als die gekend is. */
+  offered?: BuildInfo | null;
+  /** Net bijgewerkt: van welke naar welke versie (één keer tonen na het herladen). */
+  justUpdated?: { from: BuildInfo; to: BuildInfo | null } | null;
 }
 
-let state: UpdateState = { needRefresh: false, offlineReady: false, lessonActive: false, updating: false };
+export interface BuildInfo { version: string; build: string }
+export const CURRENT: BuildInfo = {
+  version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'onbekend',
+  build: typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : 'onbekend'
+};
+const UPDATED_KEY = 'lv-bijgewerkt';
+
+/** Vraagt aan de server welke versie hij nu aanbiedt (nooit uit een cache). */
+export async function fetchOffered(f: typeof fetch = fetch): Promise<BuildInfo | null> {
+  try {
+    const r = await f('/version.json', { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = (await r.json()) as Partial<BuildInfo>;
+    return typeof j.version === 'string' && typeof j.build === 'string' ? { version: j.version, build: j.build } : null;
+  } catch { return null; }
+}
+
+/** Is de aangeboden versie dezelfde build als wat hier al draait? Dan heeft een melding geen zin. */
+export const sameBuild = (a: BuildInfo | null | undefined, b: BuildInfo = CURRENT) => !!a && a.build === b.build && a.version === b.version;
+
+/** Na het herladen: lees (en wis) wat er net bijgewerkt werd. */
+export function readJustUpdated(now: BuildInfo = CURRENT): { from: BuildInfo; to: BuildInfo | null } | null {
+  try {
+    const raw = sessionStorage.getItem(UPDATED_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(UPDATED_KEY);
+    const v = JSON.parse(raw) as { from: BuildInfo };
+    return v?.from ? { from: v.from, to: now } : null;
+  } catch { return null; }
+}
+
+let state: UpdateState = { needRefresh: false, offlineReady: false, lessonActive: false, updating: false, offered: null, justUpdated: null };
 const listeners = new Set<() => void>();
 let doUpdate: ((reload?: boolean) => Promise<void>) | null = null;
 let started = false;
@@ -99,7 +134,7 @@ export function autoUpdateWhenHidden(hidden: boolean): boolean {
 }
 
 /** Moet de melding "Er is een nieuwe versie" nu zichtbaar zijn? */
-export const shouldShowUpdate = (s: UpdateState = state) => s.needRefresh && !s.lessonActive && !s.updating;
+export const shouldShowUpdate = (s: UpdateState = state) => s.needRefresh && !s.lessonActive && !s.updating && !sameBuild(s.offered);
 
 /**
  * Werkt bij naar de nieuwe versie (herlaadt de pagina). Weigert tijdens een les.
@@ -109,6 +144,7 @@ export async function applyUpdate(): Promise<'bijgewerkt' | 'les-bezig' | 'geen-
   if (isLessonActive()) { set({ lessonActive: true }); return 'les-bezig'; }
   if (!state.needRefresh || !doUpdate) return 'geen-update';
   set({ updating: true });
+  try { sessionStorage.setItem(UPDATED_KEY, JSON.stringify({ from: CURRENT })); } catch { /* privémodus */ }
   try { await doUpdate(true); } catch { set({ updating: false }); return 'geen-update'; }
   return 'bijgewerkt';
 }
@@ -116,6 +152,7 @@ export async function applyUpdate(): Promise<'bijgewerkt' | 'les-bezig' | 'geen-
 /** Melding later opnieuw tonen (bij de volgende controle of herstart). */
 export const dismissUpdate = () => set({ needRefresh: false });
 export const dismissOfflineReady = () => set({ offlineReady: false });
+export const dismissJustUpdated = () => set({ justUpdated: null });
 
 /** Testhaak: doe alsof er een update klaarstaat (enkel voor unit tests en het testcentrum). */
 export function __simulateUpdate(fn: (reload?: boolean) => Promise<void> = async () => {}) {
@@ -133,11 +170,14 @@ export async function initUpdates() {
   if (started || typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
   started = true;
   window.addEventListener('storage', (e) => { if (e.key === LESSON_FLAG_KEY) set({ lessonActive: isLessonActive() }); });
-  set({ lessonActive: isLessonActive() });
+  set({ lessonActive: isLessonActive(), justUpdated: readJustUpdated() });
   const { registerSW } = await import('virtual:pwa-register');
   doUpdate = registerSW({
     immediate: true,
-    onNeedRefresh: () => set({ needRefresh: true }),
+    onNeedRefresh: () => {
+      set({ needRefresh: true });
+      void fetchOffered().then((offered) => set({ offered }));
+    },
     onOfflineReady: () => set({ offlineReady: true }),
     onRegisteredSW(_url, reg) {
       if (!reg) return;

@@ -1,5 +1,29 @@
 # Changelog
 
+## 8.0.0-alpha.1 (20 december 2026, branch claude/project-thread-989dbv)
+- **Huiswerkfoto's: rekenhuiswerk wordt niet langer als taaloefening behandeld.** Oorzaak: de lokale vakherkenning telde Nederlandse stopwoorden en lange tekst mee als "Nederlands", en sommen in kolom, ontbrekende getallen, breuken, klokken en vraagstukken werden niet herkend, waarna de coach taaluitleg gaf. Nieuw: `homework/mathParse.ts` (rekenopdrachten herkennen en programmatisch oplossen), `homework/classify.ts` (10 vakken, "onbekend" in plaats van Nederlands als standaard), `homework/assist.ts` + `screens/hw/HelpCard.tsx` (hulpkaart per opdracht: opdracht, vak, onderwerp, uitleg, visuele en gesproken uitleg, tips, nagerekende oplossing pas na pogingen, gelijkaardige oefeningen, feedback), vak per blad en per opdracht aan te passen, waarschuwing bij onleesbare regels, AI-modus `huiswerk-analyse` met gevalideerde uitvoer (antwoord enkel overgenomen als de app hetzelfde berekent).
+- Oefenbank `content/bank/`: 38 onderwerpen (rekenen, taal, WO, verkeer, Frans) met elk minstens 30 sjablonen in 5 niveaus; dagelijkse sessie gebruikt bank + jaarprogramma.
+- Samengevoegd: leesinstellingen en leermotor, ouderportaal en demo-huiswerkhulp, avatarstijl Held en avonturenwereld, herontwerp 7.1.
+- Tests: 15 huiswerkcategorieën als foto (`tests/ocr/hw`, `tests/e2e/huiswerk-vakken.spec.ts`).
+
+## Onuitgebracht (20 december 2026: leesinstellingen per kind en leermotor)
+- **Leesinstellingen per kind** (ouder, achter de pincode): eigen scherm `leesinstellingen` en uitbreiding van de tab Persoonlijke leerondersteuning met voorleesstem per kind (lijst met Nederlandse stemmen van het toestel, nl-BE vóór nl-NL, proefknop), voorleesknop bij elke vraag, hoog contrast, korte opdrachten ("Meer uitleg"), visuele steun en "geen tijdsgrens in oefensessies".
+- **Woordmarkering bij voorlezen** werkt nu ook met stemmen die geen woordsignalen geven (geschat tempo als terugval; echte signalen gaan voor).
+- **Dagelijkse oefensessie op maat** (5, 10, 15 of 20 minuten) met een persoonlijke leermotor: herhaling van eerdere fouten (Leitner) en huidige leerstof gemengd; na fouten een andere uitleg, visuele hulp, meteen een nieuwe kans en daarna eenvoudiger; na 3 keer na elkaar juist een stapje moeilijker. Geen aftelklok: is de tijd om, dan mag de vraag rustig af.
+- Nagekeken: nergens in de app een verplichte timer (spelletjes en lessen hebben geen klok).
+
+## Ouderportaal en demo-huiswerkhulp (20 december 2026, branch work/ouder)
+- Ouderdashboard › nieuw tabblad **Voortgang**: gezinsoverzicht met dagdoel per kind, voortgang per vak (met trend), sterktes en oefenpunten per onderwerp, vaak fout (vraag + juiste oplossing; spelling enkel zekere dicteefouten), huiswerkhistoriek (vak, datum, oefeningen, hulp; foto enkel zolang bewaard), afdrukbaar week- en maandrapport, oefenadvies zonder diagnose, eigen oefeningen (invul of meerkeuze, gevalideerd, per kind), dagdoel in minuten of oefeningen, knop naar de leesinstellingen per kind (route `leesinstellingen`, voorlopig een plaatshouder).
+- Kinderscherm: positief dagdoel met balk en "Oefeningen van thuis".
+- Demo: nieuwe demo **Huiswerkhulp** met vier zelfgemaakte voorbeeldbladen (rekenen, spelling, klok/vormen, gemengd), vooraf berekend demo-resultaat met hints, stappen en nieuwe poging; ook als knop na de rondleiding. Werkt offline, bewaart niets, geen netwerk.
+## Ontwerp-upgrade avatar en avonturenwereld (december 2026, branch work/design)
+- Nieuwe avatarstijl **Held** (standaard voor nieuwe profielen; bestaande profielen houden hun stijl): eigen procedureel 3D-figuur met zachte toonshading, randlicht, contactschaduw, grote ogen met glimlichtjes, wenkbrauwen, blosjes, sproetjes (optie), lach en juichmond. Hoofd ±37 % van de hoogte met halsje; gladde haarlijn en hoofddoekopening. Ademt, knippert, wiegt; zwaaien en juichen met ellebogen. Animatie stopt buiten beeld of op een verborgen tabblad.
+- Lichte 2D-versie (SVG) met dezelfde maten en lijnkleur; automatisch zonder WebGL, bij weinig geheugen of minder bewegingen; met de hand te kiezen in de kledingkast (Weergave: Automatisch / 3D / Lichte tekening).
+- Kledingkast: kleur van accessoires, sproetjes, kant-en-klare looks; stijlkeuze breekt geen woorden meer af op de gsm.
+- Profielschema v6 (nieuwe migratiestap): `accColor` en `freckles` aangevuld met de standaard; oude stappen ongewijzigd.
+- Avonturenwereld: per maandwereld vier gebieden die opengaan door lessen (nooit door te kopen), een vondst per gebied, brons/zilver/goud per maand; op het dashboard drie missies van vandaag uit echte activiteit met vaste ledger-id's (idempotent), missiemedailles. Geen timers, kans, aankopen of ranglijsten.
+- Momentopnames van avatars worden na elkaar getekend met een korte pauze: de pagina blijft reageren.
+
 ## 7.0.0-alpha.7 (13 december 2026)
 - Deelbare demolink `/?demo=1` (en `/?welkom=1` voor de welkomstpagina): opent meteen de demo met fictieve gegevens, ook op een toestel met profielen. Niets bewaard, niets verstuurd (e2e-getest).
 

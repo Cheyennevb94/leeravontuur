@@ -275,6 +275,24 @@ export function dutchVoiceStatus(voices: SpeechSynthesisVoice[], prefs: Pick<Voi
   };
 }
 
+/**
+ * Geschatte woordgrenzen voor stemmen die geen 'boundary' melden (veel Android-
+ * en sommige online stemmen). Ongeveer 14 tekens per seconde bij snelheid 1
+ * (gewoon Nederlands spreektempo), trager bij een lagere snelheid.
+ * Geeft per woord de tekenpositie en het moment (ms na de start) terug.
+ */
+export const CHARS_PER_SECOND = 14;
+export function estimateWordTimings(text: string, rate = 1): { charIndex: number; atMs: number }[] {
+  const out: { charIndex: number; atMs: number }[] = [];
+  const cps = CHARS_PER_SECOND * Math.max(0.3, Math.min(2, rate || 1));
+  const re = /\S+/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) out.push({ charIndex: m.index, atMs: Math.round((m.index / cps) * 1000) });
+  return out;
+}
+/** Na zoveel ms zonder echte woordgrens schakelen we over op de geschatte markering. */
+export const BOUNDARY_FALLBACK_MS = 400;
+
 class Speaker {
   private sentences: string[] = [];
   private index = 0;
@@ -284,6 +302,18 @@ class Speaker {
   private token = 0;
   /** Instellingen voor alleen de huidige beurt (bv. trager dicteewoord); blijven niet hangen. */
   private once: { lang?: string; rate?: number; pitch?: number; voiceURI?: string; gapMs: number } = { gapMs: 0 };
+  /** Voorkeur van het actieve kind (leesinstellingen van de ouder); gaat vóór de toestelvoorkeur. */
+  private child: { voiceURI?: string; rate?: number } | null = null;
+  /** Stem en snelheid van het actieve kind (null = enkel de toestelvoorkeur). Enkel voor Nederlands. */
+  setChildVoice(o: { voiceURI?: string; rate?: number } | null) {
+    this.child = o && (o.voiceURI || o.rate) ? { voiceURI: o.voiceURI || undefined, rate: o.rate } : null;
+  }
+  get childVoice() { return this.child; }
+  private fallbackTimers: ReturnType<typeof setTimeout>[] = [];
+  private clearFallback() {
+    for (const t of this.fallbackTimers) clearTimeout(t);
+    this.fallbackTimers = [];
+  }
 
   get supported() {
     return typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -310,9 +340,9 @@ class Speaker {
     if (!this.supported) return undefined;
     return pickVoice(lang, window.speechSynthesis.getVoices(), this.opts.voiceURI, this.opts.allowOnline);
   }
-  private boundaryListeners = new Set<(b: { sentence: number; charIndex: number; spoken: string }) => void>();
+  private boundaryListeners = new Set<(b: { sentence: number; charIndex: number; spoken: string; estimated?: boolean }) => void>();
   /** Woordgrenzen tijdens het voorlezen (niet elke stem meldt ze). `spoken` = de uitgesproken tekst van dat stuk. */
-  onBoundary(l: (b: { sentence: number; charIndex: number; spoken: string }) => void) {
+  onBoundary(l: (b: { sentence: number; charIndex: number; spoken: string; estimated?: boolean }) => void) {
     this.boundaryListeners.add(l);
     return () => void this.boundaryListeners.delete(l);
   }
@@ -356,6 +386,7 @@ class Speaker {
   private clearWatchdog() {
     if (this.watchdog) clearInterval(this.watchdog);
     this.watchdog = null;
+    this.clearFallback();
   }
   private playFrom(i: number, retry = false) {
     const synth = window.speechSynthesis;
@@ -372,10 +403,11 @@ class Speaker {
     const text = lang === 'ar' ? this.sentences[i] : spokenText(this.sentences[i], lang);
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang === 'ar' ? 'ar-SA' : lang;
-    u.rate = this.once.rate ?? this.opts.rate;
+    const nl = lang !== 'ar' && lang.toLowerCase().startsWith('nl');
+    u.rate = this.once.rate ?? (nl ? this.child?.rate : undefined) ?? this.opts.rate;
     u.pitch = this.once.pitch ?? this.opts.pitch;
     u.volume = this.opts.volume;
-    const v = retry ? undefined : pickVoice(u.lang, synth.getVoices(), lang === 'ar' ? undefined : this.once.voiceURI ?? this.opts.voiceURI, this.opts.allowOnline);
+    const v = retry ? undefined : pickVoice(u.lang, synth.getVoices(), lang === 'ar' ? undefined : this.once.voiceURI ?? (nl ? this.child?.voiceURI : undefined) ?? this.opts.voiceURI, this.opts.allowOnline);
     if (v) u.voice = v;
     let ended = false;
     const next = () => {
@@ -388,10 +420,28 @@ class Speaker {
     };
     u.onend = next;
     // Deel 4: woordmarkering bij voorlezen (enkel waar de stem 'boundary' meldt).
+    let realBoundary = false;
     u.onboundary = (e: SpeechSynthesisEvent) => {
       if (my !== this.token || e.name === 'sentence') return;
+      if (!realBoundary) { realBoundary = true; this.clearFallback(); }
       for (const b of this.boundaryListeners) b({ sentence: i, charIndex: e.charIndex, spoken: text });
     };
+    // Geen 'boundary' van deze stem? Dan markeren we de woorden op een geschat tempo.
+    const startFallback = () => {
+      if (my !== this.token || lang === 'ar' || !this.boundaryListeners.size) return;
+      this.clearFallback();
+      this.fallbackTimers.push(setTimeout(() => {
+        if (my !== this.token || realBoundary || ended) return;
+        for (const w of estimateWordTimings(text, u.rate)) {
+          this.fallbackTimers.push(setTimeout(() => {
+            if (my !== this.token || realBoundary || ended || this.state !== 'spreekt') return;
+            for (const b of this.boundaryListeners) b({ sentence: i, charIndex: w.charIndex, spoken: text, estimated: true });
+          }, Math.max(0, w.atMs - BOUNDARY_FALLBACK_MS)));
+        }
+      }, BOUNDARY_FALLBACK_MS));
+    };
+    let hasStarted = false;
+    u.onstart = () => { if (!hasStarted) { hasStarted = true; startFallback(); } };
     u.onerror = (e?: Event) => {
       if (my !== this.token || ended) return;
       const code = (e as SpeechSynthesisErrorEvent | undefined)?.error;
@@ -410,6 +460,8 @@ class Speaker {
     // Chrome blijft soms in een 'gepauzeerde' toestand hangen; dan zwijgt speak().
     if (synth.paused) synth.resume?.();
     synth.speak(u);
+    // Sommige engines melden 'start' nooit: dan begint de geschatte markering toch.
+    this.fallbackTimers.push(setTimeout(() => { if (!hasStarted) { hasStarted = true; startFallback(); } }, 250));
     // Waakhond: komt 'end' niet (bekende fout in Chrome en sommige Android-
     // engines), dan gaan we zelf verder zodra de stem stil is, of na een ruime tijd.
     const started = Date.now();

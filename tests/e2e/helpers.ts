@@ -5,8 +5,8 @@ import type { Question } from '../../src/domain/types';
 export const PIN = '2580';
 
 export async function createProfile(page: Page, name: string, grade: 1 | 2 | 3 | 4 | 5 | 6 = 2, opts: { firstTime?: boolean; theme?: string; arabic?: boolean; start?: 'schooljaar' | 'eigen' } = {}) {
-  // Inclusief 8/12: een nieuw toestel start op de welkomstpagina ("Account aanmaken" = nieuw profiel).
-  const fresh = page.getByRole('button', { name: 'Account aanmaken' }).first();
+  // Inclusief 8/12: een nieuw toestel start op de welkomstpagina ("Profiel aanmaken" = nieuw profiel).
+  const fresh = page.getByRole('button', { name: 'Profiel aanmaken' }).first();
   await expect(page.getByRole('button', { name: 'Nieuw profiel' }).or(fresh).first()).toBeVisible();
   if (await fresh.isVisible()) await fresh.click();
   else await page.getByRole('button', { name: 'Nieuw profiel' }).click();
@@ -33,7 +33,7 @@ export async function createProfile(page: Page, name: string, grade: 1 | 2 | 3 |
 /** Sluit de offline-melding als die er staat (die verdwijnt ook vanzelf). */
 export async function dismissToast(page: Page) {
   const close = page.getByRole('button', { name: 'Sluiten', exact: true });
-  if (await close.isVisible().catch(() => false)) await close.click();
+  if (await close.isVisible().catch(() => false)) await close.click({ timeout: 3000 }).catch(() => undefined);
 }
 
 export async function answer(page: Page, q: Question) {

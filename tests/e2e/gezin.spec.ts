@@ -22,7 +22,7 @@ test('Gezin & apparaten: eigen tab, zonder cloud duidelijke uitleg, geen netwerk
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious').map((v) => v.id)).toEqual([]);
   // AI-tab verwijst naar het nieuwe tabblad en het budget staat op € 0
-  await page.getByRole('tab', { name: 'Ai & privacy' }).click();
+  await page.getByRole('tab', { name: 'AI & privacy' }).click();
   await expect(page.getByRole('group', { name: 'Maandbudget kiezen' }).getByRole('button', { name: '€ 0', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/Maximum: € 2 per gezin per maand/)).toBeVisible();
   expect(external).toEqual([]);

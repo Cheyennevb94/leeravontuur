@@ -1,5 +1,12 @@
 # Voortgang – Mijn Leeravontuur 7.0
 
+**20 december 2026, 8.0.0-alpha.1 (branch claude/project-thread-989dbv):** alle werkbranches samengevoegd + nieuwe huiswerkassistent (zie CHANGELOG). Tests: tsc ok, Vitest 75 bestanden / 1.223 tests groen, Playwright alle projecten 114 groen / 4 overgeslagen, build ok. Open: Edge Function `coach` met modus `huiswerk-analyse` nog niet gedeployed (app valt terug op `foto-lezen`), echte handschriftfoto's en toestellen niet getest, alle bankinhoud `needsReview`, dagsessie schrijft nog geen LessonResult, tabbladen ouderdashboard druk op gsm.
+
+**20 december 2026 (branch work/dyslexie):** leesinstellingen per kind (route `leesinstellingen`, stem per kind, hoog contrast, korte opdrachten, visuele steun, woordmarkering met terugval) en leermotor + dagelijkse oefensessies (`domain/learner.ts`, `content/itemSource.ts`, `db/learnerRepo.ts`, `screens/session/DailySession.tsx`). Opslag in store `meta` (`leermotor:<kind>:staat`), geen nieuwe DB-versie, geen profielmigratie (nieuwe velden zitten in `support`, gevalideerd door `sanitizeSupport`). Unit + e2e (`tests/e2e/leesinstellingen-sessie.spec.ts`) groen. Open: leermotor-gegevens nog niet in back-up/sync; vragenbank `src/content/bank/` nog in te pluggen via `ItemSource`.
+
+**20 december 2026 (branch work/ouder): ouderportaal en demo-huiswerkhulp.** Tab Voortgang (`src/screens/parent/ParentPortal.tsx`, logica `src/domain/parentPortal.ts`, opslag `src/homework/portalRepo.ts` in store `meta`, geen DB-sprong, geen profielmigratie), `ChildGoalCard` op het kinderscherm, demo `HomeworkDemo` met `public/demo/*.svg` (gemaakt met `scripts/make-demo-sheets.py`). Tests: tsc ok, 822 unit tests groen (63 bestanden), Playwright `ouderportaal.spec.ts` (2) + flows, layout, v70, welcome-demo, support, huiswerk, gezin, atelier, v41, avatar-stijl groen. `install.spec.ts` faalt enkel op een andere poort dan 4173 (QR-adres hard gecodeerd). Open: echt leesinstellingenscherm (plaatshouder), ouder verlaat het dashboard bij "Leesinstellingen openen" (pincode opnieuw nodig).
+**Ontwerp-upgrade december 2026 (branch work/design):** avatarstijl Held (3D + 2D), avonturenwereld (gebieden, vondsten, medailles, dagmissies), profielschema v6. Getest: tsc, 815 unit tests, Playwright desktop `held-avontuur`, `avatar-stijl`, `flows`, `layout`, `welcome-demo` groen. Screenshots: `screenshots/voor-upgrade/` en `screenshots/na-upgrade/` (gsm 390×844, tablet 800×1280, desktop 1440×900). Open: echte toestellen (GPU, trage Android), visuele review door kinderen, tablet/gsm-projecten van Playwright niet gedraaid voor deze specs.
+
 Laatste update: 9 december 2026 (7.0.0-alpha.6, inclusieve fase: leesmodus, atelier, spelletjes, leeranalyse, aangepaste werkboeken, welkomstpagina, demo, automatische updates). Zie VERSLAG_INCLUSIEF_9DEC.md.
 
 Laatste update vorige fase: 8 december 2026. Centrale matrix: **IMPLEMENTATION_STATUS.md**. Specificatie: **MASTER_SPEC.md**.
@@ -112,3 +119,8 @@ Legenda: ✅ klaar en getest · 🟡 klaar, maar menselijke controle of meer tes
 2. Met toestemming: Firefox en WebKit installeren en de tests daar draaien; testen op een echte tablet en met een schermlezer.
 3. Werkboeken een keer op papier afdrukken en bijsturen.
 4. vite-plugin-pwa opvolgen voor een versie zonder de matige kwetsbaarheden in bouwgereedschap.
+
+## 20 december 2026 – Oefenbank (branch work/inhoud)
+- Af: `src/content/bank/` met 38 topics (rekenen 19, Nederlands 14, WO 4, Frans 1). Daarbij: `pickFresh` (geen herhaling binnen 200 oefeningen per topic), `bankLesson`, `bankItem`, `topicsForGradeAndPeriod`.
+- Getest: `bank.test.ts`. Per topic en per niveau 200 oefeningen, met de antwoorden onafhankelijk nagerekend of opgezocht (`refs.testutil.ts`).
+- Open: de bank aansluiten op de interface; nakijken door een leerkracht (`needsReview`); de verkeersvragen opnieuw nakijken na de nieuwe wegcode van 1 juni 2027. Zie `CONTENT_BANK.md`.

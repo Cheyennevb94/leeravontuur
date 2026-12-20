@@ -4,7 +4,7 @@ import * as repo from './repo';
 import { levelForXp, LEVEL_THRESHOLDS, BADGES, lessonAwards } from '../domain/gamification';
 import { hashPin, isValidPin, verifyPin } from '../domain/pin';
 import { updateReview, dueReviews, supportMode } from '../domain/adaptive';
-import { migrateProfile } from './migrations';
+import { migrateProfile, PROFILE_SCHEMA_VERSION } from './migrations';
 import type { LessonResult } from '../domain/types';
 
 const mk = () =>
@@ -45,7 +45,7 @@ describe('profielen', () => {
     const p = migrateProfile({ id: 'x', name: 'Oud', grade: 2, age: 8 });
     expect(p.name).toBe('Oud');
     expect(p.a11y.readAloud).toBe(true);
-    expect(p.schemaVersion).toBe(5);
+    expect(p.schemaVersion).toBe(PROFILE_SCHEMA_VERSION);
     expect(p.weekMode).toBe('schooljaar');
     expect(p.practiceMode).toBe('normaal');
   });

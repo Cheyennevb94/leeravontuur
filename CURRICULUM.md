@@ -118,3 +118,6 @@ Status: **automatisch gevalideerd, nog niet nagekeken door een leerkracht.** Bro
 - De AI-coach (Edge Function) aanvaardt nog alleen leerjaar 2 en 3. De app stuurt daarom leerjaar 1 door als 2 en leerjaar 4–6 als 3 (`coachGrade`). De Edge Function moet nog aangepast worden.
 
 **Werkboeken:** rekenen en Nederlands voor het 1ste, 4de, 5de en 6de leerjaar (`rek1`…`ned6`) staan in `src/print/WorkbookDocument.tsx` en `scripts/make-pdfs.mjs`, samen 16 werkboeken. De PDF's zijn nog niet opnieuw gemaakt (geen build in deze fase).
+
+## Oefenbank 3de leerjaar (20 december 2026)
+Er is een aparte oefenbank in `src/content/bank/` met 38 topics: 19 voor rekenen, 14 voor Nederlands, 4 voor WO en 1 voor Frans. Elk topic heeft minstens 30 sjablonen en niveaus 1–5. Rekenantwoorden worden berekend. Taal en WO komen uit een nagekeken databank en worden onafhankelijk gecontroleerd. Status: automatisch gevalideerd. Alle taal- en WO-inhoud heeft `needsReview: true`. Details staan in `CONTENT_BANK.md`, bronnen en periodes in `CURRICULUM_SOURCES.md`. `program.ts` is niet gewijzigd.

@@ -3,7 +3,7 @@
 // cloud, geen tracking. Nieuwe bezoekers zien deze pagina eerst (zie
 // src/app/welcome.ts); bestaande gebruikers via "Over Mijn Leeravontuur".
 import {
-  ArrowLeft, BookOpen, Camera, Check, Download, FileText, Gamepad2, GraduationCap, HeartHandshake, Languages,
+  ArrowRight, BookOpen, Calculator, Glasses, Shirt, Camera, Check, Download, FileText, Gamepad2, GraduationCap, HeartHandshake, Languages,
   LogIn, Map as MapIcon, PlayCircle, ShieldCheck, Sparkles, UserPlus, Users, Wallet
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -49,11 +49,14 @@ export function Welcome() {
   const create = () => go({ name: 'onboarding' });
   const signIn = () => go({ name: 'gsmOuder' });
 
+  // Herontwerp 13/12: één duidelijke hoofdknop; profiel aanmaken en aanmelden als kleinere links.
   const ctas = (
-    <div className="wl-ctas">
-      <button type="button" className="btn" onClick={tryDemo}><PlayCircle aria-hidden size={22} /> Gratis uitproberen</button>
-      <button type="button" className="btn btn-soft" onClick={create}><UserPlus aria-hidden size={22} /> Account aanmaken</button>
-      <button type="button" className="btn btn-ghost" onClick={signIn}><LogIn aria-hidden size={22} /> Aanmelden</button>
+    <div className="grid gap-3">
+      <button type="button" className="btn wl-hero-cta justify-self-start" onClick={tryDemo}><PlayCircle aria-hidden size={26} /> Probeer zonder account</button>
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-base">
+        <button type="button" className="wl-link" onClick={create}><UserPlus aria-hidden size={18} /> Profiel aanmaken</button>
+        <button type="button" className="wl-link" onClick={signIn}><LogIn aria-hidden size={18} /> Aanmelden als ouder</button>
+      </p>
     </div>
   );
 
@@ -62,12 +65,18 @@ export function Welcome() {
       <div className="wl-wrap">
         <header className="wl-top">
           <span className="wl-brand"><img src="/icon.svg" alt="" width={40} height={40} /> Mijn Leeravontuur</span>
-          {known ? (
-            <button type="button" className="btn btn-ghost" onClick={() => go({ name: 'pick' })}><ArrowLeft aria-hidden size={20} /> Terug naar de profielen</button>
-          ) : (
-            <button type="button" className="btn btn-ghost" onClick={signIn}><LogIn aria-hidden size={20} /> Aanmelden</button>
-          )}
+          {!known && <button type="button" className="btn btn-ghost" onClick={signIn}><LogIn aria-hidden size={20} /> Aanmelden</button>}
         </header>
+
+        {known && (
+          <section className="wl-back-card" aria-labelledby="wl-terug" data-testid="welkom-terug">
+            <div>
+              <h2 id="wl-terug" className="text-xl font-extrabold">Welkom terug!</h2>
+              <p>Op dit toestel {profiles.length === 1 ? 'staat al een profiel' : `staan al ${profiles.length} profielen`}. Je voortgang is veilig bewaard.</p>
+            </div>
+            <button type="button" className="btn" onClick={() => go({ name: 'pick' })}>Verder naar mijn profiel <ArrowRight aria-hidden size={20} /></button>
+          </section>
+        )}
 
         <main>
           <section className="wl-hero" aria-labelledby="wl-titel">
@@ -79,7 +88,7 @@ export function Welcome() {
                 Korte lessen, eigen avonturenwerelden, hulp bij huiswerk en lezen, en de ouder houdt het overzicht.
               </p>
               {ctas}
-              <p className="mt-3 text-sm">Uitproberen kan zonder account. De demo bewaart niets.</p>
+              <p className="mt-3 text-sm">Twee minuten, zonder naam of e-mailadres. De demo bewaart niets.</p>
             </div>
             <div className="wl-island" aria-hidden>
               <p className="wl-bubble">Hoi! Ik ben Lumi. Kom je mee op avontuur?</p>
@@ -90,6 +99,20 @@ export function Welcome() {
                 <LookArt look={DEMO_LOOKS[2].look} size={96} framing="volledig" round={false} />
               </div>
             </div>
+          </section>
+
+          <section className="wl-section" aria-labelledby="wl-nu">
+            <h2 id="wl-nu">Dit kun je nu meteen proberen</h2>
+            <p>De demo zonder account heeft drie korte stappen. Alles is verzonnen en blijft niet bewaard.</p>
+            <div className="wl-features">
+              <Feature icon={<Glasses aria-hidden />} title="Lezen met Leeshulp">Een kort verhaal met grotere letters, meer ruimte, een leesliniaal en voorlezen met pauze. Eén vraag tegelijk.</Feature>
+              <Feature icon={<Calculator aria-hidden />} title="Rekenen met groepjes">Lumi toont eerst een voorbeeld en stelt dan één maaltafelvraag met zichtbare groepjes.</Feature>
+              <Feature icon={<Shirt aria-hidden />} title="Maak je figuur">Kies een stijl, een kapsel en een huidskleur voor je avatar.</Feature>
+            </div>
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+              <button type="button" className="wl-link" onClick={() => go({ name: 'demoMenu' })}>Meer voorbeelden (spelletje, spelling, ouderoverzicht …)</button>
+              <button type="button" className="wl-link" onClick={() => go({ name: 'stijlen' })}>Nieuwe avatarstijlen vergelijken</button>
+            </p>
           </section>
 
           <section className="wl-section" aria-labelledby="wl-werelden">
@@ -154,7 +177,8 @@ export function Welcome() {
           </section>
 
           <section className="wl-section" aria-labelledby="wl-wat">
-            <h2 id="wl-wat">Wat zit erin?</h2>
+            <h2 id="wl-wat">Met een gratis profiel</h2>
+            <p>Een ouder maakt het profiel aan op dit toestel. Daarna kan je kind dit allemaal gebruiken.</p>
             <div className="wl-features">
               <Feature icon={<MapIcon aria-hidden />} title="Leertrajecten">Volg het schooljaar week per week, of start bij een eigen startweek en werk op eigen tempo. Herhaling komt vanzelf terug.</Feature>
               <Feature icon={<BookOpen aria-hidden />} title="Leesondersteuning">Mijn Leeravontuur ondersteunt kinderen met leesmoeilijkheden zoals dyslexie: grotere letters, meer ruimte, rustige kleuren, een leesliniaal, lettergrepen en voorlezen. De app vervangt geen school of logopedist.</Feature>
@@ -164,7 +188,7 @@ export function Welcome() {
               <Feature icon={<Gamepad2 aria-hidden />} title="Educatieve spelletjes">Spelletjes bij elke wereld. Je verdient sterren en munten met inzet, nooit met echt geld.</Feature>
               <Feature icon={<Languages aria-hidden />} title="Frans en Arabisch">Frans vanaf het 3de leerjaar. Arabisch is er enkel als een ouder het aanzet, en religieuze inhoud wordt eerst door een bevoegde leerkracht nagekeken.</Feature>
               <Feature icon={<Users aria-hidden />} title="Ouderbeheer">Profielen, pincode, weekplanning, voortgang en afdrukbare werkboeken. Meerdere kinderen en toestellen in één gezin.</Feature>
-              <Feature icon={<Download aria-hidden />} title="Installeren">Werkt in de browser en als app op Android, Samsung-tablets, iPhone, iPad en Windows. Ook zonder internet; updates komen vanzelf.</Feature>
+              <Feature icon={<Download aria-hidden />} title="Installeren">Werkt in de browser en als app op Android, Samsung-tablets, iPhone, iPad en Windows, ook zonder internet.</Feature>
               <Feature icon={<GraduationCap aria-hidden />} title="Gemaakt met zorg">Uitleg in eenvoudig Vlaams Nederlands, één vraag tegelijk en altijd positieve feedback.</Feature>
             </div>
           </section>
@@ -197,7 +221,7 @@ export function Welcome() {
             <Sparkles aria-hidden className="mx-auto" size={36} />
             <h2 id="wl-start" className="display text-3xl">Klaar om te beginnen?</h2>
             <p className="mx-auto mt-2 max-w-xl">Probeer eerst de demo met fictieve voorbeelden, of maak meteen een profiel aan.</p>
-            {ctas}
+            <div className="mt-4 flex justify-center"><button type="button" className="btn wl-hero-cta" onClick={tryDemo}><PlayCircle aria-hidden size={26} /> Probeer zonder account</button></div>
           </section>
         </main>
 

@@ -34,8 +34,15 @@ export type Route =
   // Inclusief 8/12: openbare welkomstpagina en demo zonder account.
   | { name: 'welcome' }
   | { name: 'demo' }
+  // Herontwerp 13/12: 'demo' = rondleiding van 2 minuten, 'demoMenu' = de tien losse demo's.
+  | { name: 'demoMenu' }
+  // Herontwerp 13/12: testpreview met drie avatarstijlen (?stijlen=1).
+  | { name: 'stijlen' }
   // Inclusief 8/12: lees- en spellingatelier.
-  | { name: 'atelier' };
+  | { name: 'atelier' }
+  // Dyslexie en leermotor 20/12: leesinstellingen per kind (ouder, achter pincode) en dagelijkse oefensessie.
+  | { name: 'leesinstellingen'; childId: string }
+  | { name: 'sessie' };
 
 interface Ctx {
   route: Route;
@@ -58,6 +65,7 @@ export function initialRoute(search = typeof location !== 'undefined' ? location
   if (/[?&](ouder|herstel)=1/.test(search) || /access_token=|error_description=/.test(hash)) return { name: 'gsmOuder' };
   if (/[?&]demo(=1)?(&|$)/.test(search)) return { name: 'demo' };
   if (/[?&]welkom(=1)?(&|$)/.test(search)) return { name: 'welcome' };
+  if (/[?&]stijlen(=1)?(&|$)/.test(search)) return { name: 'stijlen' };
   return { name: 'pick' };
 }
 
@@ -132,7 +140,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const go = (r: Route) => {
     // Ouderomgeving vergrendelt zodra je ze verlaat.
-    if (r.name !== 'parent' && r.name !== 'print' && (route.name === 'parent' || route.name === 'print')) setParentUnlocked(false);
+    const parentRoutes = ['parent', 'print', 'leesinstellingen'];
+    if (!parentRoutes.includes(r.name) && parentRoutes.includes(route.name)) setParentUnlocked(false);
     setRoute(r);
     window.scrollTo?.(0, 0);
   };

@@ -3,12 +3,16 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { AvatarLook } from '../../domain/avatar';
 import { buildAvatarMesh, disposeAvatarMesh } from './buildAvatar';
+import { buildStyledAvatar, frameStyled, type AvatarStyle } from './styled';
 
 export type Framing = 'volledig' | 'portret';
 
 /** Zachte, warme studiobelichting met randlicht. Geeft de op te ruimen objecten terug. */
-export function setupLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer): { dispose(): void } {
-  scene.add(new THREE.HemisphereLight('#fff7ef', '#f1d9ff', 1.25));
+export interface StageLights { dispose(): void; /** Upgrade dec 2026: belichting voor de toonshading van 'held' (meer contrast, warm randlicht). */ setHero(on: boolean): void }
+
+export function setupLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer): StageLights {
+  const hemi = new THREE.HemisphereLight('#fff7ef', '#f1d9ff', 1.25);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight('#fff1df', 2.1);
   key.position.set(2.5, 4.5, 5);
   const rim = new THREE.DirectionalLight('#d9e8ff', 2.2);
@@ -26,7 +30,18 @@ export function setupLights(scene: THREE.Scene, renderer: THREE.WebGLRenderer): 
   scene.environmentIntensity = 0.45;
   room.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); (m.material as THREE.Material | undefined)?.dispose?.(); });
   pmrem.dispose();
-  return { dispose: () => env.dispose() };
+  return {
+    dispose: () => env.dispose(),
+    setHero(on) {
+      hemi.intensity = on ? 0.8 : 1.25;
+      hemi.groundColor.set(on ? '#c9b6e8' : '#f1d9ff');
+      key.intensity = on ? 2.7 : 2.1;
+      key.position.set(on ? 3.2 : 2.5, on ? 4.2 : 4.5, on ? 3.6 : 5);
+      fill.intensity = on ? 0.35 : 0.6;
+      rim.intensity = on ? 1.6 : 2.2;
+      rim2.intensity = on ? 1.0 : 1.3;
+    }
+  };
 }
 
 /** Camera zo zetten dat het hele figuur (en het huisdier) of enkel hoofd en schouders past. */
@@ -55,7 +70,7 @@ export function prepareRenderer(r: THREE.WebGLRenderer) {
 // Zo staat er op het dashboard of in een spel geen WebGL-canvas open.
 // De renderer wordt na 20 s zonder werk opgeruimd.
 // ---------------------------------------------------------------------------
-let shared: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; lights: { dispose(): void } } | null = null;
+let shared: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; lights: StageLights } | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 const cache = new Map<string, string>();
 const MAX_CACHE = 40;
@@ -94,9 +109,39 @@ export function snapshotAvatar(look: AvatarLook, px: number, framing: Framing): 
   s.renderer.setSize(size, size, false);
   s.camera.aspect = 1;
   s.camera.updateProjectionMatrix();
+  s.lights.setHero(false);
   const g = buildAvatarMesh(look, { pet: framing === 'volledig', shadow: framing === 'volledig', detail: size < 140 ? 'laag' : 'normaal' });
   s.scene.add(g);
   frameCamera(s.camera, framing, framing === 'volledig' && look.pet !== 'geen', framing === 'volledig' ? 1.15 : 1);
+  s.renderer.render(s.scene, s.camera);
+  const url = s.renderer.domElement.toDataURL('image/png');
+  s.scene.remove(g);
+  disposeAvatarMesh(g);
+  if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value as string);
+  cache.set(key, url);
+  releaseSoon();
+  return url;
+}
+
+/**
+ * PNG van een gestileerde avatar (herontwerp 13/12), van voren (yaw 0) of op
+ * driekwart (yaw ±0,6). Zelfde gedeelde renderer en cache als hierboven.
+ */
+export function snapshotStyled(look: AvatarLook, style: AvatarStyle, px: number, framing: Framing, yaw = 0, month?: number): string {
+  const size = Math.max(32, Math.min(768, Math.round(px)));
+  const key = `stijl|${style}|${framing}|${size}|${yaw}|${month ?? ''}|${JSON.stringify(look)}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const s = getShared();
+  s.renderer.setPixelRatio(1);
+  s.renderer.setSize(size, size, false);
+  s.camera.aspect = 1;
+  s.camera.updateProjectionMatrix();
+  s.lights.setHero(style === 'held');
+  const g = buildStyledAvatar(look, style, { month, shadow: framing === 'volledig', detail: size < 140 ? 'laag' : 'normaal', pet: framing === 'volledig' && size >= 140 });
+  g.rotation.y = yaw;
+  s.scene.add(g);
+  frameStyled(s.camera, g, framing);
   s.renderer.render(s.scene, s.camera);
   const url = s.renderer.domElement.toDataURL('image/png');
   s.scene.remove(g);

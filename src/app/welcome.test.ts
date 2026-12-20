@@ -20,6 +20,7 @@ describe('deelbare demolink', () => {
     expect(initialRoute('?demo=1', '')).toEqual({ name: 'demo' });
     expect(initialRoute('?demo', '')).toEqual({ name: 'demo' });
     expect(initialRoute('?welkom=1', '')).toEqual({ name: 'welcome' });
+    expect(initialRoute('?stijlen=1', '')).toEqual({ name: 'stijlen' });
     expect(initialRoute('?ouder=1&demo=1', '')).toEqual({ name: 'gsmOuder' });
     expect(initialRoute('', '')).toEqual({ name: 'pick' });
     expect(initialRoute('?demonstratie=1', '')).toEqual({ name: 'pick' });

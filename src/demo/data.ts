@@ -74,3 +74,19 @@ export const DEMO_ARABIC = [
   { ch: 'ت', name: 'taa', sound: 't', uitleg: 'Hetzelfde bootje, maar met twee punten erboven. Zoals de t in “tas”.' },
   { ch: 'م', name: 'miem', sound: 'm', uitleg: 'Een rondje met een staartje. Zoals de m in “maan”.' }
 ];
+
+// Herontwerp 13/12: vaste figuren om de drie avatarstijlen eerlijk te vergelijken.
+/** Eén vast figuur om de stijlen eerlijk te vergelijken. */
+export const COMPARE_LOOK: AvatarLook = {
+  ...DEFAULT_LOOK, skin: 6, hair: 'vlechten', hairLength: 'midden', hairColor: 0, eyes: 'glans', eyeColor: 0,
+  top: 'trui', topColor: 4, bottom: 'broek', bottomColor: 10, shoes: 'sneakers', shoeColor: 2, accessories: ['rugzak']
+};
+
+/** Variatie: huidtinten, krullen, afro, hoofddoek, paardenstaart. */
+export const VARIANTS: { name: string; look: AvatarLook }[] = [
+  { name: 'Lou: krullen, lichte huid', look: { ...COMPARE_LOOK, skin: 1, hair: 'krullen', hairColor: 4, eyeColor: 3, accessories: [] } },
+  { name: 'Amira: hoofddoek', look: { ...COMPARE_LOOK, skin: 7, hair: 'hoofddoek', scarfColor: 6, eyes: 'wimpers', accessories: [] } },
+  { name: 'Noah: afro, donkere huid', look: { ...COMPARE_LOOK, skin: 10, hair: 'afro', hairColor: 0, topColor: 3, accessories: [] } },
+  { name: 'Mila: paardenstaart', look: { ...COMPARE_LOOK, skin: 3, hair: 'paardenstaart', hairColor: 5, eyeColor: 4, bottom: 'rokje', bottomColor: 6, accessories: [] } }
+];
+

@@ -20,7 +20,10 @@ import { LookArt, PetArt } from '../components/art/AvatarArt';
 import { AvatarView, setStoredAvatarMode, storedAvatarMode, supportsAvatar3D } from '../components/avatar3d/AvatarView';
 import type { AvatarControls } from '../components/avatar3d/Avatar3DCanvas';
 import { Page, TopBar } from '../components/ui';
+import { AVATAR_STYLES, type AvatarStyle } from '../components/avatar3d/styleList';
+import { StyledFlat } from '../components/art/StyledFlat';
 import { LumiSays } from '../components/art/Lumi';
+import { LOOK_PRESETS, applyPreset } from '../domain/avatarPresets';
 
 // ---------------------------------------------------------------------------
 // Kleine bouwstenen
@@ -78,7 +81,7 @@ function ItemCard({ title, own, on, onClick, children }: { title: string; own: O
 // ---------------------------------------------------------------------------
 // De podiumkant: 3D (of 2D) met draaien, zoomen en animaties
 // ---------------------------------------------------------------------------
-export function AvatarStage({ look, label, compact = false, children }: { look: AvatarLook; label: string; compact?: boolean; children?: ReactNode }) {
+export function AvatarStage({ look, label, compact = false, children, styleId }: { look: AvatarLook; label: string; compact?: boolean; children?: ReactNode; styleId?: AvatarStyle | null }) {
   const [controls, setControls] = useState<AvatarControls | null>(null);
   const [kind, setKind] = useState<'3d' | '2d'>('2d');
   const [anim, setAnim] = useState<{ name: AvatarAnimation; key: number } | null>(null);
@@ -89,7 +92,7 @@ export function AvatarStage({ look, label, compact = false, children }: { look: 
     <div className="grid gap-3">
       <div className={`studio-stage ${compact ? 'is-compact' : ''}`}>
         <div className="studio-stage-glow" aria-hidden />
-        <AvatarView look={look} framing="volledig" live interactive sparkles animation={anim} label={label} onControls={setControls} onRender={setKind} round={false} />
+        <AvatarView key={styleId ?? 'klassiek'} look={look} styleId={styleId} framing="volledig" live interactive sparkles animation={anim} label={label} onControls={setControls} onRender={setKind} round={false} />
         {kind === '3d' && controls && (
           <div className="studio-stage-tools">
             <button type="button" className="studio-round" aria-label="Draai naar links" onClick={() => controls.rotate(-Math.PI / 4)}><RotateCcw aria-hidden size={20} /></button>
@@ -110,9 +113,10 @@ export function AvatarStage({ look, label, compact = false, children }: { look: 
       {can3D && !compact && (
         <div className="flex flex-wrap items-center justify-center gap-2 text-sm" role="group" aria-label="Weergave van je avatar">
           <span className="font-bold">Weergave:</span>
-          <button type="button" className="option !min-h-11 !px-3" aria-pressed={kind === '3d'} onClick={() => { setStoredAvatarMode('3d'); setMode('3d'); }}>3D</button>
-          <button type="button" className="option !min-h-11 !px-3" aria-pressed={kind === '2d'} onClick={() => { setStoredAvatarMode('2d'); setMode('2d'); }}>Tekening</button>
-          {mode === null && kind === '2d' && <span className="sr-only">Nu als tekening</span>}
+          <button type="button" className="option !min-h-11 !px-3" aria-pressed={mode === null} onClick={() => { setStoredAvatarMode(null); setMode(null); }}>Automatisch</button>
+          <button type="button" className="option !min-h-11 !px-3" aria-pressed={mode === '3d'} onClick={() => { setStoredAvatarMode('3d'); setMode('3d'); }}>3D</button>
+          <button type="button" className="option !min-h-11 !px-3" aria-pressed={mode === '2d'} onClick={() => { setStoredAvatarMode('2d'); setMode('2d'); }}>Lichte tekening</button>
+          {mode === null && <span className="w-full text-center">Automatisch toont nu {kind === '3d' ? '3D' : 'de lichte tekening (sneller op dit toestel)'}.</span>}
         </div>
       )}
     </div>
@@ -187,6 +191,10 @@ export function AvatarStudio({ look, onChange, onTryOn, level, unlocked, initial
             <Swatches title="Huidskleur" list={SKIN_TONES} value={look.skin} onPick={(i) => set({ skin: i })} />
             <Group title="Ogen">{EYE_STYLES.map((f) => <Choice key={f.id} on={look.eyes === f.id} label={f.title} onClick={() => set({ eyes: f.id })} />)}</Group>
             <Swatches title="Oogkleur" list={EYE_COLORS} value={look.eyeColor} onPick={(i) => set({ eyeColor: i })} />
+            <Group title="Sproetjes">
+              <Choice on={!look.freckles} label="Zonder" onClick={() => set({ freckles: false })} />
+              <Choice on={!!look.freckles} label="Met sproetjes" onClick={() => set({ freckles: true })} />
+            </Group>
           </>
         )}
         {tab === 'haar' && (
@@ -205,6 +213,23 @@ export function AvatarStudio({ look, onChange, onTryOn, level, unlocked, initial
         )}
         {tab === 'kleren' && (
           <>
+            <fieldset className="studio-group">
+              <legend className="studio-legend">Snelle looks</legend>
+              <p className="w-full text-sm">Eén tik: nieuwe kleren. Je kapsel, hoofddoek en gezicht blijven.</p>
+              <ul className="studio-grid" aria-label="Snelle looks">
+                {LOOK_PRESETS.map((p) => {
+                  const next = applyPreset(look, p);
+                  return (
+                    <li key={p.id}>
+                      <button type="button" className="studio-item" aria-label={`Snelle look: ${p.title}`} onClick={() => onChange(next)}>
+                        <span className="studio-thumb" aria-hidden><StyledFlat look={{ ...next, pet: 'geen' }} styleId="held" size={84} /></span>
+                        <span className="studio-item-title">{p.title}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </fieldset>
             {wearing && (
               <div className="studio-note">
                 <span>Je draagt nu een pak. Kies hieronder iets of</span>
@@ -255,6 +280,7 @@ export function AvatarStudio({ look, onChange, onTryOn, level, unlocked, initial
         {tab === 'accessoires' && (
           <>
             <p className="text-sm">Eén ding per plek. Tik nog eens om het uit te doen.</p>
+            <Swatches title="Kleur van hoeden, strikken en ballon" list={CLOTH_COLORS} value={look.accColor ?? 2} onPick={(i) => set({ accColor: i })} />
             {(Object.keys(SLOT_TITLES) as AccessorySlot[]).map((slot) => {
               const list = visible(ACCESSORIES.filter((a) => a.slot === slot));
               if (!list.length) return null;
@@ -342,6 +368,18 @@ export function Wardrobe() {
     setMsg(res === 'gekocht' ? `${t.title} is nu van jou!` : `${t.title} had je al.`);
   }
 
+  const [styleSel, setStyleSel] = useState<AvatarStyle | null>(() => child.avatar.style ?? null);
+  const pickStyle = (st: AvatarStyle | null) => {
+    setStyleSel(st);
+    saving.current = saving.current
+      .then(() => repo.patchProfile(child.id, (cur) => {
+        const { style: _old, ...rest } = cur.avatar;
+        return { avatar: st ? { ...rest, style: st } : rest };
+      }))
+      .then(() => reloadProfiles())
+      .catch(() => setMsg('Bewaren lukte even niet. Probeer het nog eens.'));
+  };
+
   const shown = trying?.look ?? look;
   return (
     <>
@@ -351,7 +389,21 @@ export function Wardrobe() {
           <div className="studio-left">
             <div className="wardrobe-frame">
               <div className="wardrobe-top" aria-hidden><Sparkles size={18} /> <span>{child.name}</span> <Sparkles size={18} /></div>
-              <AvatarStage look={shown} label={`Avatar van ${child.name}: ${describeLook(shown)}`}>
+              <fieldset className="stijl-kies" aria-describedby="stijl-uitleg">
+                <legend className="studio-legend">Stijl van je figuur <span className="stijl-nieuw">Nieuw</span></legend>
+                <p id="stijl-uitleg" className="text-sm">Je kleren, kapsel en kleuren blijven hetzelfde. Je kan altijd terug.</p>
+                <div className="stijl-opties">
+                  {AVATAR_STYLES.map((st) => (
+                    <button key={st.id} type="button" className="option stijl-optie" aria-pressed={styleSel === st.id} aria-label={st.short} onClick={() => pickStyle(st.id)}>
+                      <StyledFlat look={shown} styleId={st.id} size={56} /><span>{st.short}</span>
+                    </button>
+                  ))}
+                  <button type="button" className="option stijl-optie" aria-pressed={styleSel === null} aria-label="Klassiek" onClick={() => pickStyle(null)}>
+                    <LookArt look={shown} size={56} framing="volledig" round={false} /><span>Klassiek</span>
+                  </button>
+                </div>
+              </fieldset>
+              <AvatarStage look={shown} styleId={styleSel} label={`Avatar van ${child.name}: ${describeLook(shown)}`}>
                 <div role="status" className="grid gap-2">
                   {trying && (
                     <div className="studio-try">

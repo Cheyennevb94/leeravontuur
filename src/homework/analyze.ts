@@ -1,38 +1,29 @@
 // Pure analyse van herkende huiswerktekst: schoolvak raden, oefeningen
 // opsplitsen, sommen herkennen. Geen netwerk, geen AI.
 import type { Exercise, HwSubject, OcrResult } from './types';
+import { classifyExercise, classifyText, topicOf, areaToSubject, type HwArea } from './classify';
+import { findMathTasks, normalizeMath, type MathTask } from './mathParse';
 
 const ARABIC = /[؀-ۿ]/;
-const ARABIC_ALL = /[؀-ۿ]/g;
 const HARAKAT = /[ً-ْ]/g; // tanwīn, fatha, damma, kasra, shadda, sukūn
 
-const NL_WORDS = ['de', 'het', 'een', 'en', 'is', 'zijn', 'schrijf', 'lees', 'kleur', 'vul', 'aan', 'zin', 'woord', 'woorden', 'dictee', 'spelling', 'meervoud', 'verkleinwoord', 'werkwoord', 'klinker', 'medeklinker', 'lettergreep', 'alfabet', 'tekst', 'vragen', 'hoofdletter', 'punt'];
-const MATH_WORDS = ['som', 'sommen', 'tel', 'reken', 'bereken', 'splits', 'tafel', 'maal', 'gedeeld', 'plus', 'min', 'getal', 'getallen', 'tiental', 'tientallen', 'eenheden', 'honderdtal', 'getallenlijn', 'meer', 'minder', 'euro', 'cent', 'cm', 'meter', 'kg', 'liter', 'uur', 'klok', 'breuk', 'helft', 'kwart', 'dubbel', 'verschil', 'rekenverhaal', 'hoeveel'];
-const WO_WORDS = ['dier', 'dieren', 'plant', 'planten', 'seizoen', 'lente', 'zomer', 'herfst', 'winter', 'weer', 'water', 'lichaam', 'gezond', 'verkeer', 'kaart', 'vroeger', 'tijdlijn', 'natuur', 'milieu', 'afval', 'gemeente', 'belgië', 'vlaanderen', 'beroep', 'familie', 'zintuig', 'zintuigen', 'materiaal', 'magneet', 'energie'];
 
 export interface SubjectGuess {
   subject: HwSubject;
   confidence: number; // 0..1
-  scores: Record<Exclude<HwSubject, 'onbekend'>, number>;
+  /** Fijner vak (zie classify.ts). */
+  area: HwArea;
+  also: HwArea[];
 }
 
+/**
+ * Grof schoolvak van een blad. Sinds 20/12 gebaseerd op classify.ts: lidwoorden
+ * tellen niet meer mee, rekentaken wegen zwaar en bij twijfel is het 'onbekend'
+ * (nooit automatisch Nederlands).
+ */
 export function guessSubject(text: string): SubjectGuess {
-  const t = text.toLowerCase();
-  const words = t.match(/[a-zà-ÿ]+/g) ?? [];
-  const arabicChars = (text.match(ARABIC_ALL) ?? []).length;
-  const latinChars = (text.match(/[a-zA-Zà-ÿ]/g) ?? []).length;
-  const sums = findSums(text).length;
-  const digits = (t.match(/\d/g) ?? []).length;
-  const scores = { rekenen: 0, nederlands: 0, wo: 0, arabisch: 0 };
-  scores.arabisch = arabicChars > 0 ? (arabicChars / Math.max(1, arabicChars + latinChars)) * 10 : 0;
-  scores.rekenen = sums * 2 + digits * 0.15 + words.filter((w) => MATH_WORDS.includes(w)).length * 1.5;
-  scores.wo = words.filter((w) => WO_WORDS.includes(w)).length * 1.5;
-  scores.nederlands = words.filter((w) => NL_WORDS.includes(w)).length * 0.6 + (words.length > 15 && digits < 5 ? 2 : 0);
-  const entries = Object.entries(scores).sort((a, b) => b[1] - a[1]) as [Exclude<HwSubject, 'onbekend'>, number][];
-  const [best, second] = entries;
-  const total = entries.reduce((s, e) => s + e[1], 0);
-  if (best[1] < 1.5) return { subject: 'onbekend', confidence: 0, scores };
-  return { subject: best[0], confidence: Math.min(1, (best[1] - second[1]) / Math.max(1, total) + 0.3), scores };
+  const g = classifyText(text);
+  return { subject: areaToSubject(g.area), confidence: g.confidence, area: g.area, also: g.also };
 }
 
 /** Een eenvoudige som zoals 23 + 45 = of 7 x 8 = ___ of 56 : 7 =. */
@@ -48,7 +39,7 @@ const SUM_RE = /(\d{1,4})[ \t]*([+\-−–x×*:÷/])[ \t]*(\d{1,4})[ \t]*=[ \t]*
 
 export function findSums(text: string): Sum[] {
   const out: Sum[] = [];
-  for (const m of text.matchAll(SUM_RE)) {
+  for (const m of normalizeMath(text).matchAll(SUM_RE)) {
     const opRaw = m[2];
     const op: Sum['op'] = opRaw === '+' ? '+' : /[-−–]/.test(opRaw) ? '-' : /[x×*]/.test(opRaw) ? 'x' : ':';
     const s: Sum = { raw: m[0].trim(), a: Number(m[1]), op, b: Number(m[3]) };
@@ -67,48 +58,96 @@ export function solveSum(s: Pick<Sum, 'a' | 'op' | 'b'>): number | null {
   }
 }
 
+const ATOMIC: MathTask['type'][] = ['bewerking', 'deel-van', 'klok', 'vergelijk', 'cijferen'];
+const NUMBERED = /^(\(?\d{1,2}[.)]|\(?[a-h][.)])\s+/i;
+const ADMIN = /^(naam|datum|klas|klasnummer|nr\.?|handtekening)\b[\s:._-]*/i;
+
+type Block = { kind: 'text'; lines: string[] } | { kind: 'tasks'; tasks: MathTask[]; lines: string[] };
+
 /**
- * Splitst herkende tekst in afzonderlijke oefeningen. Herkent nummering
- * (1. 2) a) b)), losse sommen per regel en anders alinea's.
+ * Splitst herkende tekst in afzonderlijke opdrachten en geeft elke opdracht
+ * een vak en onderwerp. Herkent nummering, losse sommen (ook meerdere per
+ * regel en onder elkaar), opdrachtzinnen, vraagstukken en leesteksten met vragen.
  */
 export function splitExercises(text: string): Exercise[] {
-  const lines = text.split(/\r?\n/).map((l) => l.trim());
-  const numbered = /^(\(?\d{1,2}[.)]|\(?[a-h][.)])\s+/i;
-  const out: Exercise[] = [];
+  const sheet = classifyText(text);
+  const raw = text.split(/\r?\n/).map((l) => l.trim());
+  const blocks: Block[] = [];
   let cur: string[] = [];
-  const flush = () => {
-    const t = cur.join('\n').trim();
-    if (t) out.push(make(t));
-    cur = [];
-  };
-  const hasNumbering = lines.filter((l) => numbered.test(l)).length >= 2;
-  let instruction: string | undefined;
-  for (const [idx, line] of lines.entries()) {
-    if (hasNumbering) {
-      if (numbered.test(line)) flush();
-      if (line) cur.push(line);
+  const flush = () => { if (cur.length) blocks.push({ kind: 'text', lines: cur }); cur = []; };
+  for (let i = 0; i < raw.length; i++) {
+    const line = raw[i];
+    if (!line) { flush(); continue; }
+    if (ADMIN.test(line) && line.replace(ADMIN, '').replace(/[_.\s:]+/g, '').length < 25) continue; // naam/datum: niet nodig
+    // Onder elkaar: "456" en daaronder "+ 237".
+    const next = raw[i + 1] ?? '';
+    if (/^\d{2,6}$/.test(line) && /^[+\-−–—x×:]\s*\d{1,6}$/.test(next)) {
+      const t = findMathTasks(`${line}\n${next}`).find((x) => x.type === 'cijferen');
+      if (t) { flush(); blocks.push({ kind: 'tasks', tasks: [t], lines: [line, next] }); i++; continue; }
+    }
+    const atomic = findMathTasks(line).filter((t) => ATOMIC.includes(t.type));
+    if (atomic.length) {
+      // Tekst vóór de som op dezelfde regel ("1. Reken uit: 7 x 8 =") wordt opdrachtzin.
+      const firstRaw = 'raw' in atomic[0] ? atomic[0].raw : '';
+      const lead = firstRaw ? normalizeMath(line).split(firstRaw)[0].trim() : '';
+      if (lead && /[a-z]{3,}/i.test(lead)) { flush(); blocks.push({ kind: 'text', lines: [lead] }); }
+      else if (cur.length && cur.join(' ').length <= 160) flush();
+      else flush();
+      blocks.push({ kind: 'tasks', tasks: atomic, lines: [line] });
       continue;
     }
-    const sums = findSums(line);
-    if (sums.length) {
-      // Een korte opdrachtzin vlak boven de sommen hoort bij die sommen.
-      const t = cur.join(' ').trim();
-      if (t && cur.length <= 2 && t.length <= 120) { instruction = t; cur = []; } else flush();
-      for (const s of sums) out.push({ ...make(s.raw), instruction });
-    } else if (!line) {
-      // Lege regel: opdrachtzin blijft staan als er meteen sommen volgen.
-      const nextLine = lines.slice(idx + 1).find((l) => l);
-      if (!(nextLine && findSums(nextLine).length && cur.length <= 2)) flush();
-    }
-    else { cur.push(line); instruction = undefined; }
+    if (NUMBERED.test(line)) flush();
+    cur.push(line);
   }
   flush();
-  return out.slice(0, 40).map((e, i) => ({ ...e, id: `oef-${i + 1}` }));
+
+  // Vervolg van een vorige tekstblok samenvoegen: "Antwoord: …", of een regel die met een kleine letter begint (OCR knipte de zin).
+  for (let i = blocks.length - 1; i > 0; i--) {
+    const b = blocks[i], prev = blocks[i - 1];
+    if (b.kind === 'text' && prev.kind === 'text' && (/^(antwoord|antw\.?|oplossing|bewerking)\b/i.test(b.lines[0]) || /^[a-zà-ÿ]/.test(b.lines[0]))) {
+      prev.lines.push(...b.lines);
+      blocks.splice(i, 1);
+    }
+  }
+
+  // Titel bovenaan ("Rekenen – week 12") is geen opdracht.
+  if (blocks.length > 1 && blocks[1].kind === 'text' && blocks[0].kind === 'text' && blocks[0].lines.length === 1 && blocks[0].lines[0].length <= 50 && !/[?:]/.test(blocks[0].lines[0]) && !findMathTasks(blocks[0].lines[0]).length) blocks.shift();
+
+  const out: Exercise[] = [];
+  let instruction: string | undefined;
+  let reading: string | undefined;
+  for (const [bi, b] of blocks.entries()) {
+    if (b.kind === 'tasks') {
+      for (const t of b.tasks) {
+        const shown = t.type === 'cijferen' ? `${b.lines.join('\n')}\n(onder elkaar)` : 'raw' in t ? t.raw : b.lines.join(' ');
+        const geo = instruction && /omtrek|vorm|figuur|meet/i.test(instruction);
+        out.push({ id: '', text: shown, kind: 'som', instruction, area: geo ? 'meetkunde' : 'rekenen', topic: topicOf('rekenen', `${instruction ?? ''} ${shown}`, t) });
+      }
+      continue;
+    }
+    const txt = b.lines.join('\n').trim();
+    const nextIsTasks = blocks[bi + 1]?.kind === 'tasks';
+    const isShortInstruction = txt.length <= 160 && !/\?\s*$/.test(txt) && !findMathTasks(txt).length;
+    if (nextIsTasks && isShortInstruction) { instruction = txt; continue; }
+    instruction = undefined;
+    if (ARABIC.test(txt)) { out.push({ id: '', text: txt, kind: 'arabisch', area: 'arabisch', topic: topicOf('arabisch', txt) }); continue; }
+    const c = classifyExercise(txt, sheet);
+    // Lange tekst zonder vraag = leestekst; de vragen erna krijgen hem als context.
+    if (txt.length > 220 && !/\?/.test(txt) && c.area !== 'rekenen') { reading = txt; out.push({ id: '', text: txt, kind: 'tekst', area: 'begrijpend-lezen', topic: 'begrijpend lezen' }); continue; }
+    const ex: Exercise = { id: '', text: txt, kind: c.task ? 'som' : 'tekst', area: c.area, topic: topicOf(c.area, txt, c.task) };
+    if (reading && /\?/.test(txt) && !c.task) { ex.context = reading; ex.area = 'begrijpend-lezen'; ex.topic = 'begrijpend lezen'; }
+    out.push(ex);
+  }
+  return out.slice(0, 40).map((e, i) => {
+    const r: Exercise = { ...e, id: `oef-${i + 1}` };
+    for (const k of Object.keys(r) as (keyof Exercise)[]) if (r[k] === undefined) delete r[k];
+    return r;
+  });
 }
 
-function make(text: string): Exercise {
-  const kind: Exercise['kind'] = ARABIC.test(text) ? 'arabisch' : findSums(text).length ? 'som' : 'tekst';
-  return { id: '', text, kind };
+/** Rekentaak van een opdracht (of undefined). */
+export function taskOf(ex: Pick<Exercise, 'text'>): MathTask | undefined {
+  return findMathTasks(ex.text)[0];
 }
 
 export interface QualityCheck {

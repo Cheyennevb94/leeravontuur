@@ -21,6 +21,11 @@ import { speaker } from '../../speech/tts';
 import { SpeechControls } from '../../speech/SpeechBar';
 import { TalkButton } from '../../speech/TalkButton';
 import type { Exercise, Homework } from '../../homework/types';
+import { HelpCard } from './HelpCard';
+import { buildHelp } from '../../homework/assist';
+import { areaToSubject, isMathArea, topicOf, type HwArea } from '../../homework/classify';
+import { findMathTasks } from '../../homework/mathParse';
+import { bankLesson, levelRangeFor } from '../../content/bank';
 import type { CoachTurn } from '../../../supabase/functions/_shared/contract.ts';
 import { uid } from '../../domain/rng';
 
@@ -72,6 +77,15 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     if (!ex) return;
     if (check) { setMsgs([{ id: uid(), from: 'coach', text: 'Ik kijk je antwoorden na. Ik zeg niet wat het juiste antwoord is, maar wel waar je nog eens moet kijken.' }]); return; }
     const intro = localIntro(ex.text, child.grade);
+    // Onder elkaar cijferen: dezelfde stap-voor-stap-begeleiding als een gewone som.
+    const task = findMathTasks(ex.text)[0];
+    if (!intro.plan && task?.type === 'cijferen') { const p = planSum({ raw: `${task.a} ${task.op} ${task.b} =`, a: task.a, op: task.op, b: task.b }); if (p) { intro.plan = p; intro.say = p.intro; } }
+    if (!intro.plan) {
+      // Geen som die Lumi stap voor stap kan begeleiden: uitleg volgens het VAK van de opdracht
+      // (vroeger kreeg elke niet-som een taaluitleg, ook rekenhuiswerk).
+      const h = buildHelp(ex);
+      intro.say = h.unclear ? h.explanation : `${h.areaLabel}: ${h.topic}. ${h.explanation} Kijk naar de hulpkaart voor tips.`;
+    }
     setPlan(intro.plan);
     const extra = ex.kind === 'arabisch' ? arabicNote(ex.text) : '';
     setMsgs([{ id: uid(), from: 'coach', text: intro.say + extra }]);
@@ -183,8 +197,12 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
       return;
     }
     if (aiOn) return ai('hint');
+    const h = ex ? buildHelp(ex) : null;
+    const tip = h?.hints[Math.min(hintLevel, Math.max(0, (h?.hints.length ?? 1) - 1))];
+    setHintLevel((l) => l + 1);
+    if (tip) { pushCoach(`Tip: ${tip}`, hintLevel >= 1 ? h?.visual : undefined); return; }
     const instr = explainInstructions(ex?.text ?? '');
-    pushCoach(instr.length ? instr.join(' ') : 'Lees de opdracht nog eens zin per zin. Wat is het belangrijkste woord? Vraag anders hulp aan mama, papa of de juf.');
+    pushCoach(instr.length ? instr.join(' ') : 'Lees de opdracht nog eens rustig. Wat moet je doen? Vraag anders hulp aan mama, papa of de juf.');
   }
 
   async function notUnderstood() {
@@ -198,6 +216,8 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
       }
     }
     if (aiOn) return ai('gesprek', 'Ik snap het niet. Kun je het anders uitleggen?');
+    const h = ex ? buildHelp(ex) : null;
+    if (h && isMathArea(h.area)) { pushCoach(`Geen probleem. ${h.explanation} ${h.hints[0] ?? ''}`, h.visual); return; }
     pushCoach('Zullen we het in kleine stukjes doen? Lees eerst alleen de eerste zin. Ik lees hem voor.');
     speaker.speak(ex?.text.split(/\n/)[0] ?? '');
   }
@@ -208,8 +228,8 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     const names = profiles.map((p) => p.name);
     const history: CoachTurn[] = msgs.slice(-10).map((m) => ({ role: m.from, text: maskPII(m.text, names).text }));
     const res = await askCoach({
-      mode, grade: coachGrade(child!.grade), subject: hw?.subject ?? 'onbekend',
-      exerciseText: maskPII(ex?.text ?? '', names).text,
+      mode, grade: coachGrade(child!.grade), subject: ex?.area ? areaToSubject(ex.area) : hw?.subject ?? 'onbekend', area: ex?.area,
+      exerciseText: maskPII(ex?.context ? `${ex.context}\n\nVraag: ${ex.text}` : ex?.text ?? '', names).text,
       childMessage: childMessage ? maskPII(childMessage, names).text : undefined,
       history, attempts
     }, child!.id);
@@ -274,6 +294,21 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
     pushCoach(`Nieuwe oefening: ${p.sum.raw} ${p.steps[0].say}`, p.steps[0].visual);
   }
 
+  /** Het kind of de ouder verbetert het vak van deze opdracht. */
+  async function changeArea(area: HwArea) {
+    if (!hw || !ex) return;
+    const exs = hw.exercises.length ? hw.exercises : exercises;
+    const nextEx = exs.map((e) => (e.id === ex.id ? { ...e, area, areaConfirmed: true, topic: topicOf(area, e.text, isMathArea(area) ? findMathTasks(e.text)[0] : undefined) } : e));
+    const areas = [...new Set(nextEx.map((e) => e.area).filter((a): a is HwArea => !!a && a !== 'onbekend'))];
+    const next: Homework = { ...hw, exercises: nextEx, areas, subject: areaToSubject(areas[0] ?? area), updatedAt: new Date().toISOString() };
+    setHw(next);
+    await putHw('homework', next);
+  }
+  function practiceTopic(topicId: string) {
+    const [lo, hi] = levelRangeFor(child!.grade);
+    go({ name: 'lesson', lesson: bankLesson(child!.grade, topicId, Math.round((lo + hi) / 2), Date.now() >>> 0) });
+  }
+
   async function leave() {
     speaker.stop();
     const st = stats.current;
@@ -310,9 +345,11 @@ export function CoachScreen({ homeworkId, check }: { homeworkId?: string; check?
               {ex.instruction && !practice && <p className="text-lg">{ex.instruction}</p>}
               <p className={`whitespace-pre-wrap text-2xl ${ex.kind === 'arabisch' ? 'ar' : ''}`} dir="auto">{practice ? practice.raw : ex.text}</p>
               <SpeechControls text={practice ? practice.raw : ex.text} rate={settings.speechRate} onRate={(r) => save({ speechRate: r })} label="Lees de opdracht voor" />
+              {ex.context && <details><summary className="cursor-pointer font-bold">Toon de leestekst</summary><ReadableText text={ex.context} /></details>}
             </section>
           )}
-          <section className="card grid content-start gap-3" aria-label="Gesprek met Lumi">
+          {ex && hw && !practice && <div className="lg:col-start-1"><HelpCard key={`${hw.id}-${ex.id}-${ex.area ?? ''}`} ex={ex} onArea={changeArea} onPractice={practiceTopic} answerBox={!plan} outsideAttempts={attempts} seed={exIdx + 1} /></div>}
+          <section className="card grid content-start gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Gesprek met Lumi">
             <ol className="grid max-h-[55vh] gap-3 overflow-y-auto pr-1" aria-live="polite">
               {msgs.map((m) => (
                 <li key={m.id} className={`flex items-end gap-2 ${m.from === 'kind' ? 'justify-end' : ''}`}>

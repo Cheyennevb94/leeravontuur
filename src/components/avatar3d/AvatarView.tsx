@@ -18,6 +18,9 @@ import type { AvatarAnimation, AvatarLook } from '../../domain/avatar';
 import { LookArt } from '../art/AvatarArt';
 import { useAppOptional } from '../../app/AppContext';
 import type { AvatarControls } from './Avatar3DCanvas';
+import type { AvatarStyle } from './styleList';
+import { StyledFlat } from '../art/StyledFlat';
+import { enqueueSnapshot } from './snapshotQueue';
 
 export type AvatarMode = '3d' | '2d' | 'auto';
 export type AvatarFraming = 'portret' | 'volledig';
@@ -34,8 +37,8 @@ export function storedAvatarMode(): '3d' | '2d' | null {
   }
 }
 
-export function setStoredAvatarMode(m: '3d' | '2d') {
-  try { localStorage.setItem(AVATAR_MODE_KEY, m); } catch { /* geen opslag */ }
+export function setStoredAvatarMode(m: '3d' | '2d' | null) {
+  try { if (m) localStorage.setItem(AVATAR_MODE_KEY, m); else localStorage.removeItem(AVATAR_MODE_KEY); } catch { /* geen opslag */ }
   window.dispatchEvent(new Event('lv-avatar-modus'));
 }
 
@@ -57,6 +60,20 @@ export function supportsAvatar3D(): boolean {
   return webglOk;
 }
 
+/**
+ * Upgrade dec 2026: lichte modus vanzelf op trage toestellen of bij "minder
+ * bewegingen" van het toestel. Enkel in de automatische stand: wie zelf 3D
+ * kiest in de kledingkast, krijgt 3D (als WebGL werkt).
+ */
+export function prefersLightAvatar(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const mem = (navigator as { deviceMemory?: number }).deviceMemory;
+  if (mem !== undefined && mem <= 2) return true;
+  if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2) return true;
+  try { if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch { /* */ }
+  return false;
+}
+
 /** Wordt de avatar in 3D getoond voor deze modus? (zie uitleg bovenaan) */
 export function wants3D(mode: AvatarMode): boolean {
   if (mode === '2d') return false;
@@ -68,6 +85,7 @@ export function wants3D(mode: AvatarMode): boolean {
   const stored = storedAvatarMode();
   if (stored === '2d') return false;
   if (stored !== '3d' && typeof navigator !== 'undefined' && navigator.webdriver) return false;
+  if (stored !== '3d' && prefersLightAvatar()) return false;
   return supportsAvatar3D();
 }
 
@@ -125,57 +143,65 @@ export interface AvatarViewProps {
   onControls?: (c: AvatarControls | null) => void;
   /** Meldt welke weergave echt gebruikt wordt (bv. om 3D-knoppen te verbergen). */
   onRender?: (kind: '3d' | '2d') => void;
+  /**
+   * Herontwerp 13/12: avatarstijl. Niet gegeven = de stijl die het actieve kind
+   * zelf koos (child.avatar.style); null = altijd de klassieke figuur.
+   */
+  styleId?: AvatarStyle | null;
 }
 
-export function AvatarView({ look, mode = 'auto', framing = 'portret', size, live = false, interactive = false, sparkles = false, animation = null, reducedMotion, round = true, label = 'Avatar', className, onControls, onRender }: AvatarViewProps) {
+export function AvatarView({ look, mode = 'auto', framing = 'portret', size, live = false, interactive = false, sparkles = false, animation = null, reducedMotion, round = true, label = 'Avatar', className, onControls, onRender, styleId }: AvatarViewProps) {
+  const app = useAppOptional();
+  const style = styleId === undefined ? app?.child?.avatar.style : styleId ?? undefined;
   const use3D = useWants3D(mode);
   const rm = useReducedMotion(reducedMotion);
   const [failed, setFailed] = useState(false);
   const three = use3D && !failed;
   useEffect(() => { onRender?.(three ? '3d' : '2d'); }, [three, onRender]);
   const px = size ?? 96;
-  const flat = <LookArt look={look} size={px} framing={framing} round={round} label={label} />;
+  const Flat = ({ sz, lbl }: { sz: number; lbl?: string }) => (style ? <StyledFlat look={look} styleId={style} size={sz} framing={framing} round={round && framing === 'portret'} label={lbl} /> : <LookArt look={look} size={sz} framing={framing} round={round} label={lbl} />);
+  const flat = <Flat sz={px} lbl={label} />;
 
   if (!three) {
-    if (live && !size) return <div className={className ?? 'grid h-full w-full place-items-center'} role="img" aria-label={label}><div className="h-full w-full [&>svg]:h-full [&>svg]:w-full" aria-hidden><LookArt look={look} size={px} framing={framing} round={round} /></div></div>;
+    if (live && !size) return <div className={className ?? 'grid h-full w-full place-items-center'} role="img" aria-label={label}><div className="h-full w-full [&>svg]:h-full [&>svg]:w-full" aria-hidden><Flat sz={px} /></div></div>;
     return flat;
   }
   if (live) {
-    const flatLive = <div className="grid h-full w-full place-items-center [&>svg]:h-full [&>svg]:w-full" aria-hidden><LookArt look={look} size={px} framing={framing} round={round} /></div>;
+    const flatLive = <div className="grid h-full w-full place-items-center [&>svg]:h-full [&>svg]:w-full" aria-hidden><Flat sz={px} /></div>;
     return (
       <div role="img" aria-label={label} className={className ?? 'h-full w-full'} style={size ? { width: size, height: size } : undefined}>
         <Fallback fallback={flatLive} onError={() => setFailed(true)}>
           <Suspense fallback={flatLive}>
-            <Avatar3DCanvas look={look} framing={framing === 'portret' ? 'portret' : 'volledig'} animation={animation} reducedMotion={rm} interactive={interactive} sparkles={sparkles && !rm} onControls={onControls} onFail={() => setFailed(true)} />
+            <Avatar3DCanvas look={look} styleId={style} month={new Date().getMonth()} framing={framing === 'portret' ? 'portret' : 'volledig'} animation={animation} reducedMotion={rm} interactive={interactive} sparkles={sparkles && !rm} onControls={onControls} onFail={() => setFailed(true)} />
           </Suspense>
         </Fallback>
       </div>
     );
   }
-  return <Snapshot look={look} size={px} framing={framing} round={round} label={label} flat={flat} onFail={() => setFailed(true)} />;
+  return <Snapshot look={look} styleId={style} size={px} framing={framing} round={round} label={label} flat={flat} onFail={() => setFailed(true)} />;
 }
 
 /** Stilstaande 3D-avatar als afbeelding. Tot die klaar is: de 2D-tekening. */
-function Snapshot({ look, size, framing, round, label, flat, onFail }: { look: AvatarLook; size: number; framing: AvatarFraming; round: boolean; label: string; flat: ReactNode; onFail: () => void }) {
+function Snapshot({ look, styleId, size, framing, round, label, flat, onFail }: { look: AvatarLook; styleId?: AvatarStyle; size: number; framing: AvatarFraming; round: boolean; label: string; flat: ReactNode; onFail: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const key = JSON.stringify(look);
   useEffect(() => {
     let alive = true;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     import('./stage')
-      .then((m) => {
+      .then((m) => enqueueSnapshot(() => {
         if (!alive) return;
         try {
-          const u = m.snapshotAvatar(look, size * dpr, framing);
+          const u = styleId ? m.snapshotStyled(look, styleId, size * dpr, framing === 'portret' ? 'portret' : 'volledig', 0, new Date().getMonth()) : m.snapshotAvatar(look, size * dpr, framing);
           if (alive) setUrl(u);
         } catch {
           if (alive) onFail();
         }
-      })
+      }))
       .catch(() => alive && onFail());
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, size, framing]);
+  }, [key, size, framing, styleId]);
   if (!url) return <>{flat}</>;
   return (
     <span className="relative inline-grid shrink-0 place-items-center overflow-hidden" style={{ width: size, height: size, borderRadius: round && framing === 'portret' ? '50%' : undefined, background: round && framing === 'portret' ? 'radial-gradient(circle at 50% 35%, #fffaf3, var(--c-soft) 70%)' : undefined }}>

@@ -15,7 +15,7 @@ import { ENCOURAGEMENTS, PRAISE, fewerOptions, similarQuestion, smallSteps } fro
 import { MOVEMENT_BREAKS } from '../content/dutchData';
 import { Lumi, LumiSays } from '../components/art/Lumi';
 import { Celebration } from '../components/Celebration';
-import { sanitizeSupport } from '../domain/support';
+import { sanitizeSupport, shortInstruction } from '../domain/support';
 import { resetSupportUses, supportUsesNow, noteSupport } from '../support/store';
 import { MathAids } from '../support/MathAids';
 import { clearPause, loadPause, savePause } from '../support/lessonPause';
@@ -40,6 +40,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const [mode, setMode] = useState<PracticeMode>(sup.focus.shortExercises ? 'rustig' : child?.practiceMode ?? 'normaal');
   const [moveBreak, setMoveBreak] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [moreInfo, setMoreInfo] = useState(false);
   const [started, setStarted] = useState(false);
   const [i, setI] = useState(0);
   const [value, setValue] = useState<Answer>(null);
@@ -217,7 +218,9 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
             {guide && (
               <section className="card grid gap-2" aria-labelledby="uitleg-h">
                 <h2 id="uitleg-h" className="display text-2xl">Eerst even uitleg: {guide.title}</h2>
-                <p className="text-lg">{guide.uitleg}</p>
+                {sup.focus.shortInstructions && !moreInfo && shortInstruction(guide.uitleg).rest
+                  ? <p className="text-lg">{shortInstruction(guide.uitleg).short} <button type="button" className="btn btn-soft lv-more !min-h-11" onClick={() => setMoreInfo(true)}>Meer uitleg</button></p>
+                  : <p className="text-lg">{guide.uitleg}</p>}
                 <ol className="ml-6 list-decimal text-lg">{guide.voorbeeld.map((s, k) => <li key={k}>{s}</li>)}</ol>
                 <p className="flex items-start gap-2 rounded-2xl bg-soft p-3"><Lightbulb aria-hidden className="shrink-0 text-accent" /> {guide.tip}</p>
               </section>
