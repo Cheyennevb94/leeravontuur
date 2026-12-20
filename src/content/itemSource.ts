@@ -19,6 +19,8 @@ import { DUTCH_TOPIC_NAMES } from './dutch';
 import { WO_TOPIC_NAMES } from './woData';
 import { fewerOptions } from './coach';
 import { brusselsDay, schoolToday } from '../domain/schoolCalendar';
+import { bankItem, topicsForGradeAndPeriod, questionSubject } from './bank';
+
 
 const VAK = { rek: 'rekenen', ned: 'nederlands', wo: 'wo' } as const;
 const VAK_LABEL = { rek: 'Rekenen', ned: 'Nederlands', wo: 'WO' } as const;
@@ -74,5 +76,33 @@ export const programSource: ItemSource = {
   },
   startLevel(_topicId: string, date: Date): number {
     return difficultyOfWeek(weekOf(date)) + 1;
+  }
+};
+
+// ---------- 20/12: oefenbank (src/content/bank) erbij ----------
+
+/**
+ * Bron voor de dagelijkse sessie: de leerstof van het jaarprogramma (huidige
+ * weken eerst) aangevuld met de oefenbank voor dit leerjaar en deze periode
+ * van het schooljaar. Frans blijft optioneel en zit hier niet in.
+ * Niveaus 1-5; programma-onderwerpen hebben er 4 (niveau 5 = 4).
+ */
+export const sessionSource: ItemSource = {
+  levels: 5,
+  topics(grade: Grade, date: Date): TopicInfo[] {
+    const prog = programSource.topics(grade, date);
+    const bank = topicsForGradeAndPeriod(grade, date).filter((t) => t.subject !== 'frans').map((t) => ({ id: t.id, subject: questionSubject(t.subject), label: t.title }));
+    return [...prog, ...bank];
+  },
+  item(topicId: string, level: number, seed: number): Question | null {
+    if (parseTopic(topicId)) return programSource.item(topicId, Math.min(4, level), seed);
+    try {
+      return bankItem(topicId, level, seed).question;
+    } catch {
+      return null;
+    }
+  },
+  startLevel(topicId: string, date: Date): number {
+    return parseTopic(topicId) ? programSource.startLevel!(topicId, date) : 2;
   }
 };

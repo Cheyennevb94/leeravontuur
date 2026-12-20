@@ -15,7 +15,7 @@ import { Lumi, LumiSays } from '../../components/art/Lumi';
 import { isCorrect } from '../../content/helpers';
 import { guideFor } from '../../content/guides';
 import { PRAISE, smallSteps } from '../../content/coach';
-import { programSource } from '../../content/itemSource';
+import { sessionSource } from '../../content/itemSource';
 import { localDay } from '../../domain/dates';
 import { hashString, uid } from '../../domain/rng';
 import { sanitizeSupport, shortInstruction, type MathSupport } from '../../domain/support';
@@ -69,7 +69,7 @@ function Explanation({ style, q, grade, short }: { style: ExplainStyle; q: Quest
   );
 }
 
-export function DailySession({ source = programSource }: { source?: ItemSource }) {
+export function DailySession({ source = sessionSource }: { source?: ItemSource }) {
   const { child, go, refreshBalance } = useApp();
   const sup = useMemo(() => sanitizeSupport(child?.support), [child?.support]);
   const [phase, setPhase] = useState<'kies' | 'bezig' | 'klaar'>('kies');

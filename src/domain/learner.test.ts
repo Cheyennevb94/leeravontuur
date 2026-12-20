@@ -186,3 +186,14 @@ describe('standaardbron (bestaande inhoud)', () => {
     expect(programSource.item('ar-fatha', 1, 1)).toBeNull();
   });
 });
+
+import { sessionSource } from '../content/itemSource';
+describe('sessiebron met oefenbank', () => {
+  it('3de leerjaar: programma én oefenbank, elk onderwerp levert vragen op alle niveaus', () => {
+    const topics = sessionSource.topics(3, new Date('2026-12-20T10:00:00Z'));
+    expect(topics.some((t) => t.id.startsWith('g3-'))).toBe(true);
+    expect(topics.some((t) => t.id === 'rek-tafels')).toBe(true);
+    expect(topics.some((t) => t.id.startsWith('fr-'))).toBe(false);
+    for (const t of topics) for (let lv = 1; lv <= 5; lv++) expect(sessionSource.item(t.id, lv, 7), `${t.id} ${lv}`).toBeTruthy();
+  });
+});

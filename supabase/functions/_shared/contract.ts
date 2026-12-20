@@ -1,7 +1,11 @@
 // Contract tussen de app en de Edge Function `coach`. Pure TypeScript zonder
 // afhankelijkheden: wordt gebruikt door de app (Vite) én de server (Deno).
 
-export const COACH_MODES = ['uitleg', 'hint', 'gesprek', 'vergelijkbaar', 'foto-lezen', 'leesvragen', 'woord-uitleg', 'voorbeeldzinnen', 'handschrift', 'arabisch-lezen'] as const;
+export const COACH_MODES = ['uitleg', 'hint', 'gesprek', 'vergelijkbaar', 'foto-lezen', 'leesvragen', 'woord-uitleg', 'voorbeeldzinnen', 'handschrift', 'arabisch-lezen', 'huiswerk-analyse'] as const;
+
+/** Fijne vakken voor huiswerk (20/12). 'onbekend' als het model twijfelt: nooit standaard Nederlands. */
+export const HW_AREAS = ['rekenen', 'meetkunde', 'nederlands', 'spelling', 'dictee', 'begrijpend-lezen', 'wo', 'arabisch', 'overig', 'onbekend'] as const;
+export type HwAreaId = (typeof HW_AREAS)[number];
 export type AiMode = 'zuinig' | 'gebalanceerd' | 'extra';
 export const AI_MODES: AiMode[] = ['zuinig', 'gebalanceerd', 'extra'];
 export type CoachMode = (typeof COACH_MODES)[number];
@@ -15,6 +19,8 @@ export interface CoachRequest {
   mode: CoachMode;
   grade: 1 | 2 | 3 | 4 | 5 | 6;
   subject: 'rekenen' | 'nederlands' | 'wo' | 'arabisch' | 'onbekend';
+  /** Fijner vak van de opdracht (optioneel, 20/12). */
+  area?: HwAreaId;
   /** Gemaskeerde tekst van de oefening of leestekst (nooit namen). */
   exerciseText: string;
   /** Wat het kind nu zegt of vraagt (getypt of via spraak). */
@@ -53,6 +59,25 @@ export interface CoachReply {
   sentences: { word: string; sentence: string }[];
   /** Voor 'handschrift': per verwacht woord wat er staat en hoe zeker. */
   wordChecks: { expected: string; read: string; status: 'correct' | 'mogelijk-fout' | 'onzeker' }[];
+  /** Voor 'huiswerk-analyse': elke opdracht op de foto apart, met vak en hulp. */
+  tasks: HwTask[];
+}
+
+export interface HwTask {
+  /** Letterlijk gelezen opdracht ([onleesbaar] waar nodig). */
+  text: string;
+  area: HwAreaId;
+  topic: string;
+  /** false als de opdracht (deels) onleesbaar is: dan geen uitleg of antwoord verzinnen. */
+  readable: boolean;
+  explanation: string;
+  hints: string[];
+  /** Enkel bij rekenen: de bewerking, bv. "7 x 6". Wordt in de app nagerekend. */
+  expression: string;
+  /** Voorgesteld antwoord; enkel getoond als de app het zelf kan narekenen. */
+  answer: string;
+  /** Wat het kind al invulde (letterlijk), leeg als niets. */
+  childAnswer: string;
 }
 
 export interface CoachResponse {
@@ -79,7 +104,7 @@ export const LIMITS = {
 export const REPLY_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['say', 'steps', 'needsBetterPhoto', 'unreadableParts', 'offTopic', 'safetyConcern', 'similar', 'recognizedText', 'questions', 'sentences', 'wordChecks'],
+  required: ['say', 'steps', 'needsBetterPhoto', 'unreadableParts', 'offTopic', 'safetyConcern', 'similar', 'recognizedText', 'questions', 'sentences', 'wordChecks', 'tasks'],
   properties: {
     say: { type: 'string' },
     steps: { type: 'array', items: { type: 'string' } },
@@ -97,6 +122,17 @@ export const REPLY_SCHEMA = {
     wordChecks: {
       type: 'array',
       items: { type: 'object', additionalProperties: false, required: ['expected', 'read', 'status'], properties: { expected: { type: 'string' }, read: { type: 'string' }, status: { type: 'string', enum: ['correct', 'mogelijk-fout', 'onzeker'] } } }
+    },
+    tasks: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false,
+        required: ['text', 'area', 'topic', 'readable', 'explanation', 'hints', 'expression', 'answer', 'childAnswer'],
+        properties: {
+          text: { type: 'string' }, area: { type: 'string', enum: [...HW_AREAS] }, topic: { type: 'string' }, readable: { type: 'boolean' },
+          explanation: { type: 'string' }, hints: { type: 'array', items: { type: 'string' } }, expression: { type: 'string' }, answer: { type: 'string' }, childAnswer: { type: 'string' }
+        }
+      }
     }
   }
 } as const;

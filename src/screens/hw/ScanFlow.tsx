@@ -10,19 +10,19 @@ import { ImageEditor } from './ImageEditor';
 import { autoCrop, blobToCanvas, canvasToBlob, photoQuality } from '../../ocr/image';
 import { recognize } from '../../ocr/ocr';
 import { readPdf } from '../../ocr/pdf';
-import { checkOcrQuality, guessSubject, splitExercises, type QualityCheck } from '../../homework/analyze';
+import { checkOcrQuality, splitExercises, type QualityCheck } from '../../homework/analyze';
 import { expiryFor, newWordList, cleanWords, putHw } from '../../homework/hwRepo';
 import { useHwSettings } from '../../homework/useHwSettings';
 import { askCoach, cloudConfigured } from '../../ai/cloud';
 import { looksLikeInjection } from '../../ai/privacy';
 import type { Exercise, Homework, HwSubject, OcrResult, ScanPage } from '../../homework/types';
+import { AREA_LABEL, AREAS, areaToSubject, classifyText, isMathArea, topicOf, type HwArea } from '../../homework/classify';
+import { findMathTasks } from '../../homework/mathParse';
+import { exercisesFromAi } from '../../homework/aiTasks';
 import { uid } from '../../domain/rng';
 
 export type ScanPurpose = 'help' | 'verbeter' | 'woordenlijst' | 'lezen';
 const TITLES: Record<ScanPurpose, string> = { help: 'Help met mijn huiswerk', verbeter: 'Verbeter mijn huiswerk', woordenlijst: 'Woordenlijst inscannen', lezen: 'Leestekst inscannen' };
-const SUBJECTS: { id: HwSubject; label: string }[] = [
-  { id: 'rekenen', label: 'Wiskunde' }, { id: 'nederlands', label: 'Nederlands' }, { id: 'wo', label: 'Wereldoriëntatie' }, { id: 'arabisch', label: 'Arabisch' }, { id: 'onbekend', label: 'Ander vak' }
-];
 
 interface PageDraft { id: string; canvas: HTMLCanvasElement; thumb: string; ocr?: OcrResult; pdfText?: string }
 
@@ -37,8 +37,15 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
   const [text, setText] = useState('');
   const [quality, setQuality] = useState<QualityCheck | null>(null);
   const [unsure, setUnsure] = useState<string[]>([]);
-  const [subject, setSubject] = useState<HwSubject>('onbekend');
-  const [guess, setGuess] = useState<HwSubject>('onbekend');
+  /** Vak van het blad: geraden of door het kind gekozen. 'onbekend' = nog kiezen (nooit stil Nederlands). */
+  const [area, setArea] = useState<HwArea>('onbekend');
+  const [areaChosen, setAreaChosen] = useState(false);
+  const [guess, setGuess] = useState<HwArea>('onbekend');
+  const [also, setAlso] = useState<HwArea[]>([]);
+  /** Vak per opdracht dat het kind zelf aanpaste (sleutel = tekst van de opdracht). */
+  const [exAreas, setExAreas] = useState<Record<string, HwArea>>({});
+  /** Opdrachten zoals de online coach ze las (blijven gelden tot de tekst verandert). */
+  const [aiEx, setAiEx] = useState<{ text: string; exercises: Exercise[] } | null>(null);
   const [title, setTitle] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [err, setErr] = useState('');
@@ -46,7 +53,16 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
-  const exercises: Exercise[] = splitExercises(text);
+  const baseExercises: Exercise[] = aiEx && aiEx.text === text ? aiEx.exercises : splitExercises(text);
+  const exercises: Exercise[] = baseExercises.map((e) => {
+    const own = exAreas[e.text];
+    if (own) return { ...e, area: own, areaConfirmed: true, topic: topicOf(own, e.text, isMathArea(own) ? findMathTasks(e.text)[0] : undefined) };
+    // Opdracht zonder eigen signaal neemt het gekozen vak van het blad over.
+    if ((e.area ?? 'onbekend') === 'onbekend' && area !== 'onbekend') return { ...e, area, topic: topicOf(area, e.text) };
+    return e;
+  });
+  const subject: HwSubject = purpose === 'woordenlijst' || purpose === 'lezen' ? 'nederlands' : areaToSubject(area);
+  const needsChoice = (purpose === 'help' || purpose === 'verbeter') && area === 'onbekend' && exercises.some((e) => (e.area ?? 'onbekend') === 'onbekend');
 
   useEffect(() => { if (purpose === 'help' || purpose === 'verbeter') setSelected(new Set(exercises.map((e) => e.id))); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -107,9 +123,12 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
     const q = checkOcrQuality(r);
     setQuality(q);
     setUnsure([...new Set(r.words.filter((w) => w.conf < 60).map((w) => w.text))].slice(0, 30));
-    const g = guessSubject(r.text);
-    setGuess(g.subject);
-    setSubject(purpose === 'woordenlijst' || purpose === 'lezen' ? 'nederlands' : g.subject);
+    const g = classifyText(r.text);
+    setGuess(g.area);
+    setAlso(g.also);
+    setExAreas({});
+    setAreaChosen(false);
+    setArea(purpose === 'woordenlijst' ? 'dictee' : purpose === 'lezen' ? 'begrijpend-lezen' : g.area);
     setTitle(purpose === 'woordenlijst' ? 'Woordenlijst' : purpose === 'lezen' ? 'Leestekst' : `Huiswerk ${new Date().toLocaleDateString('nl-BE')}`);
     setProgress('');
     setStep('controle');
@@ -122,11 +141,25 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
     setProgress('De online coach leest het blad…');
     const blob = await canvasToBlob(shrink(pages[0].canvas, 1600), 'image/jpeg', 0.8);
     const data = await blobToBase64(blob);
-    const res = await askCoach({ mode: lang === 'nld' ? 'foto-lezen' : 'arabisch-lezen', grade: coachGrade(child!.grade), subject: lang === 'nld' ? 'onbekend' : 'arabisch', exerciseText: '', image: { mime: 'image/jpeg', data } }, child!.id);
+    const base = { grade: coachGrade(child!.grade), exerciseText: '', image: { mime: 'image/jpeg' as const, data } };
+    // Huiswerk: elke opdracht apart met vak en hulp (gestructureerde uitvoer). Arabisch: eigen leesmodus.
+    const wantTasks = lang === 'nld' && (purpose === 'help' || purpose === 'verbeter');
+    let res = await askCoach({ ...base, mode: wantTasks ? 'huiswerk-analyse' : lang === 'nld' ? 'foto-lezen' : 'arabisch-lezen', subject: lang === 'nld' ? 'onbekend' : 'arabisch' }, child!.id);
+    // Oudere server zonder 'huiswerk-analyse': gewoon lezen, de app splitst en herkent zelf.
+    if (!res.ok && res.code === 'ongeldig' && wantTasks) res = await askCoach({ ...base, mode: 'foto-lezen', subject: 'onbekend' }, child!.id);
     setProgress('');
     if (!res.ok) { setAiNote(res.message); return; }
-    if (res.reply.needsBetterPhoto || res.reply.unreadableParts.length) setAiNote(`Niet alles was leesbaar: ${res.reply.unreadableParts.join(', ') || 'neem een betere foto'}.`);
-    finishReading({ text: res.reply.recognizedText, confidence: 80, words: [], lang, engine: 'ai' });
+    const reply = res.reply;
+    if (reply.needsBetterPhoto || reply.unreadableParts.length) setAiNote(`Niet alles was leesbaar: ${reply.unreadableParts.join(', ') || 'neem een betere foto'}. Ik heb niets verzonnen.`);
+    const tasks = reply.tasks ?? [];
+    if (tasks.length) {
+      const exs = exercisesFromAi(tasks);
+      const joined = exs.map((e) => e.text).join('\n');
+      finishReading({ text: joined, confidence: 80, words: [], lang, engine: 'ai' });
+      setAiEx({ text: joined, exercises: exs });
+      return;
+    }
+    finishReading({ text: reply.recognizedText, confidence: 80, words: [], lang, engine: 'ai' });
   }
 
   async function save() {
@@ -150,9 +183,10 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
     }
     const chosen = exercises.filter((e) => selected.has(e.id));
     const hw: Homework = {
-      id: uid(), childId, title: title.trim().slice(0, 80) || 'Huiswerk', subject, subjectGuess: guess,
+      id: uid(), childId, title: title.trim().slice(0, 80) || 'Huiswerk', subject, subjectGuess: areaToSubject(guess),
+      areas: [...new Set((chosen.length ? chosen : exercises).map((e) => e.area).filter((a): a is HwArea => !!a && a !== 'onbekend'))],
       text: cleanText, // lokaal bewaard; maskeren gebeurt telkens vóór verzenden naar de AI
-      exercises: purpose === 'lezen' ? [{ id: 'tekst', text: cleanText, kind: 'tekst' }] : chosen.length ? chosen : exercises,
+      exercises: purpose === 'lezen' ? [{ id: 'tekst', text: cleanText, kind: 'tekst', area: 'begrijpend-lezen', topic: 'begrijpend lezen' }] : chosen.length ? chosen : exercises,
       createdAt: new Date().toISOString(), source: pages.some((p) => p.pdfText) ? 'pdf' : pages.length ? 'scan' : 'manueel', progress: {}, updatedAt: new Date().toISOString()
     };
     await putHw('homework', hw);
@@ -248,11 +282,12 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
               <textarea className={`min-h-48 rounded-xl border-2 p-3 font-normal ${lang !== 'nld' ? 'ar' : ''}`} dir="auto" value={text} onChange={(e) => setText(e.target.value)} />
             </label>
             {purpose !== 'woordenlijst' && purpose !== 'lezen' && (
-              <fieldset className="flex flex-wrap items-center gap-2">
-                <legend className="mb-1 font-bold">Schoolvak {guess !== 'onbekend' && <span className="font-normal">(ik denk: {SUBJECTS.find((s) => s.id === guess)?.label})</span>}</legend>
-                {SUBJECTS.map((s) => <button key={s.id} className={`btn !min-h-11 ${subject === s.id ? '' : 'btn-soft'}`} aria-pressed={subject === s.id} onClick={() => setSubject(s.id)}>{s.label}</button>)}
+              <fieldset className="flex flex-wrap items-center gap-2" data-testid="vak-blad">
+                <legend className="mb-1 font-bold">Schoolvak {guess !== 'onbekend' && !areaChosen ? <span className="font-normal">(ik denk: {AREA_LABEL[guess]}{also.length ? `, en ook ${also.map((a) => AREA_LABEL[a].toLowerCase()).join(', ')}` : ''})</span> : null}</legend>
+                {AREAS.map((a) => <button key={a} className={`btn !min-h-11 ${area === a ? '' : 'btn-soft'}`} aria-pressed={area === a} onClick={() => { setArea(a); setAreaChosen(true); }}>{AREA_LABEL[a]}</button>)}
               </fieldset>
             )}
+            {needsChoice && <p role="alert" className="rounded-xl bg-soft p-2" data-testid="kies-vak">Ik weet niet zeker welk vak dit is. Kies het vak, dan krijg je de juiste uitleg.</p>}
           </section>
           {(purpose === 'help' || purpose === 'verbeter') && exercises.length > 0 && (
             <section className="card" aria-labelledby="oef">
@@ -262,7 +297,17 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
                   <li key={e.id}>
                     <label className="flex items-start gap-3 rounded-xl border-2 p-3">
                       <input type="checkbox" className="mt-1 h-6 w-6" checked={selected.has(e.id)} onChange={(ev) => setSelected((s) => { const n = new Set(s); if (ev.target.checked) n.add(e.id); else n.delete(e.id); return n; })} />
-                      <span className="whitespace-pre-wrap" dir="auto">{e.text}</span>
+                      <span className="grid flex-1 gap-1">
+                        <span className="whitespace-pre-wrap" dir="auto">{e.instruction ? <span className="block text-sm">{e.instruction}</span> : null}{e.text}</span>
+                        <span className="text-sm opacity-80" data-testid="oef-vak">{AREA_LABEL[e.area ?? 'onbekend']}{e.topic ? ` · ${e.topic}` : ''}</span>
+                      </span>
+                    </label>
+                    <label className="ml-12 mt-1 flex items-center gap-2 text-sm">
+                      Ander vak?
+                      <select className="rounded-lg border-2 p-1" value={e.area ?? 'onbekend'} onChange={(ev) => setExAreas((m) => ({ ...m, [e.text]: ev.target.value as HwArea }))} aria-label={`Vak van oefening ${e.id.replace('oef-', '')}`}>
+                        {(e.area ?? 'onbekend') === 'onbekend' && <option value="onbekend">Kies…</option>}
+                        {AREAS.map((a) => <option key={a} value={a}>{AREA_LABEL[a]}</option>)}
+                      </select>
                     </label>
                   </li>
                 ))}
@@ -271,7 +316,7 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
           )}
           {err && <p role="alert" className="card">{err}</p>}
           <div className="flex flex-wrap gap-2">
-            <button className="btn text-xl" onClick={save} disabled={!text.trim()}>{purpose === 'woordenlijst' ? 'Bewaar de woordenlijst' : purpose === 'lezen' ? 'Start de leescoach' : purpose === 'verbeter' ? 'Kijk mijn antwoorden na' : 'Start met de coach'}</button>
+            <button className="btn text-xl" onClick={save} disabled={!text.trim() || needsChoice}>{purpose === 'woordenlijst' ? 'Bewaar de woordenlijst' : purpose === 'lezen' ? 'Start de leescoach' : purpose === 'verbeter' ? 'Kijk mijn antwoorden na' : 'Start met de coach'}</button>
             <button className="btn btn-ghost" onClick={() => setStep('pagina')}>Terug naar de bladen</button>
           </div>
           <p className="text-xs">Foto's blijven {settings.photoRetentionDays === 0 ? 'niet bewaard' : `${settings.photoRetentionDays} ${settings.photoRetentionDays === 1 ? 'dag' : 'dagen'} op deze tablet en worden dan vanzelf gewist`}. Ze gaan niet naar het internet{canAiRead ? ', behalve als je de online coach laat lezen' : ''}.</p>
