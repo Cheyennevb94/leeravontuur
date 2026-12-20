@@ -1,6 +1,6 @@
 import { gradeLabel } from '../domain/grades';
 import { useEffect, useMemo, useState } from 'react';
-import { Lock, BookOpen, BookOpenText, Calculator, Camera, CheckCircle2, ClipboardCheck, Coins, Dices, Gamepad2, Gift, Globe2, Library, Map as MapIcon, MessageCircle, Moon, PencilLine, Play, Repeat, Settings, Shirt, Star, Target, Trees, Users, HeartHandshake, Languages, type LucideIcon } from 'lucide-react';
+import { Lock, BookOpen, BookOpenText, Calculator, Camera, CheckCircle2, ClipboardCheck, Coins, Dices, Gamepad2, Gift, Globe2, Library, Map as MapIcon, MessageCircle, Moon, PencilLine, Play, Repeat, Settings, Shirt, Sparkles, Star, Target, Trees, Users, HeartHandshake, Languages, type LucideIcon } from 'lucide-react';
 import { useApp, type Route } from '../app/AppContext';
 import * as repo from '../db/repo';
 import { childWeek, getProgram, monthGoals } from '../content/program';
