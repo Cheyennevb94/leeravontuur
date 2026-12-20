@@ -1,7 +1,7 @@
 {
   "name": "mijn-leeravontuur",
   "private": true,
-  "version": "7.1.0-alpha.1",
+  "version": "8.0.0-alpha.1",
   "type": "module",
   "scripts": {
     "assets": "node scripts/copy-ocr-assets.mjs",

@@ -4,6 +4,20 @@ export interface ReleaseNote { version: string; date: string; items: string[] }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '8.0.0-alpha.1',
+    date: '20 december 2026',
+    items: [
+      'Huiswerkhulp herkent nu het juiste vak per opdracht (rekenen, meetkunde, spelling, dictee, begrijpend lezen, WO, Arabisch). Rekenhuiswerk krijgt rekenuitleg, nooit meer een taaloefening. Twijfelt de app, dan kies je zelf het vak.',
+      'Per opdracht een hulpkaart: uitleg, tekening, voorlezen, tips, nakijken, een oplossing die de app zelf narekent (pas na twee pogingen) en gelijkaardige oefeningen.',
+      'Oefensessie op maat van 5, 10, 15 of 20 minuten die zich aanpast: makkelijker als het moeilijk gaat, moeilijker als het goed gaat. Geen aftelklok.',
+      'Nieuwe oefenbank voor het 3de leerjaar: 38 onderwerpen met telkens minstens 30 soorten oefeningen.',
+      'Leesinstellingen per kind voor ouders: lettertype, grootte, afstand, achtergrond, stem, voorleessnelheid en woordmarkering.',
+      'Nieuwe, mooiere avatars met meer huidskleuren en kapsels, een lichte tekenversie voor tragere toestellen, dagelijkse missies en medailles.',
+      'Ouderportaal: voortgang per vak, sterke en zwakke punten, vaak fout, huiswerkgeschiedenis, week- en maandrapport, eigen oefeningen en een dagdoel.',
+      'Demo zonder account: probeer ook de huiswerkhulp met voorbeeldbladen.'
+    ]
+  },
+  {
     version: '7.1.0-alpha.1',
     date: '13 december 2026',
     items: [

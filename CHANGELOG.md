@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.0.0-alpha.1 (20 december 2026, branch claude/project-thread-989dbv)
+- **Huiswerkfoto's: rekenhuiswerk wordt niet langer als taaloefening behandeld.** Oorzaak: de lokale vakherkenning telde Nederlandse stopwoorden en lange tekst mee als "Nederlands", en sommen in kolom, ontbrekende getallen, breuken, klokken en vraagstukken werden niet herkend, waarna de coach taaluitleg gaf. Nieuw: `homework/mathParse.ts` (rekenopdrachten herkennen en programmatisch oplossen), `homework/classify.ts` (10 vakken, "onbekend" in plaats van Nederlands als standaard), `homework/assist.ts` + `screens/hw/HelpCard.tsx` (hulpkaart per opdracht: opdracht, vak, onderwerp, uitleg, visuele en gesproken uitleg, tips, nagerekende oplossing pas na pogingen, gelijkaardige oefeningen, feedback), vak per blad en per opdracht aan te passen, waarschuwing bij onleesbare regels, AI-modus `huiswerk-analyse` met gevalideerde uitvoer (antwoord enkel overgenomen als de app hetzelfde berekent).
+- Oefenbank `content/bank/`: 38 onderwerpen (rekenen, taal, WO, verkeer, Frans) met elk minstens 30 sjablonen in 5 niveaus; dagelijkse sessie gebruikt bank + jaarprogramma.
+- Samengevoegd: leesinstellingen en leermotor, ouderportaal en demo-huiswerkhulp, avatarstijl Held en avonturenwereld, herontwerp 7.1.
+- Tests: 15 huiswerkcategorieën als foto (`tests/ocr/hw`, `tests/e2e/huiswerk-vakken.spec.ts`).
+
 ## Onuitgebracht (20 december 2026: leesinstellingen per kind en leermotor)
 - **Leesinstellingen per kind** (ouder, achter de pincode): eigen scherm `leesinstellingen` en uitbreiding van de tab Persoonlijke leerondersteuning met voorleesstem per kind (lijst met Nederlandse stemmen van het toestel, nl-BE vóór nl-NL, proefknop), voorleesknop bij elke vraag, hoog contrast, korte opdrachten ("Meer uitleg"), visuele steun en "geen tijdsgrens in oefensessies".
 - **Woordmarkering bij voorlezen** werkt nu ook met stemmen die geen woordsignalen geven (geschat tempo als terugval; echte signalen gaan voor).
