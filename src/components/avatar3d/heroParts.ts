@@ -10,6 +10,10 @@ export const HF = HEAD.rx / 0.54;
 export const NECK_Y = 1.7;
 /** Middelpunt van het hoofd boven het nekscharnier. */
 export const HEAD_C = 0.57;
+/** Schaal van de hele hoofdgroep (hoofd, haar, hoeden): houdt het hoofd ±37 % van de hoogte. */
+export const HEAD_S = 0.86;
+/** Hoofd iets boven de schouders, zodat een halsje zichtbaar is. */
+export const NECK_LIFT = 0.035;
 export const HIP_Y = 0.92;
 export const SHOULDER = { x: 0.36, y: 1.5 };
 export const UPPER_ARM = 0.34;

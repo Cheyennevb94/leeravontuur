@@ -5,11 +5,20 @@
 // tijdelijke weergave tot de 3D-versie klaar is.
 import { useId, type ReactNode } from 'react';
 import { CLOTH_COLORS, EYE_COLORS, HAIR_COLORS, PET_BY_ID, SKIN_TONES, isScarf, type AvatarLook, type EyeStyle } from '../../domain/avatar';
-import { FOREARM, HEAD, HEAD_C, HIP_Y, NECK_Y, SHOULDER, UPPER_ARM, capSpec, hairVolume, heroClothes, luminance, shade } from '../avatar3d/heroParts';
+import { FOREARM, HEAD, HEAD_C, HEAD_S, HIP_Y, NECK_LIFT, NECK_Y, SHOULDER, UPPER_ARM, capSpec, hairVolume, heroClothes, luminance, shade } from '../avatar3d/heroParts';
 
 const K = 62; // px per eenheid
 const X = 100;
 const Y = (u: number) => 204 - u * K;
+/** Hoofdgroep geschaald zoals in 3D (HEAD_S, NECK_LIFT): rond het nekpunt. */
+const HEAD_T = `translate(${X},${Y(NECK_Y + NECK_LIFT)}) scale(${HEAD_S}) translate(${-X},${-Y(NECK_Y)})`;
+/** Lijnkleur zoals in 3D: eigen kleur gemengd met warm donkerpaars. */
+function inkOf(hex: string): string {
+  const a = parseInt(hex.slice(1), 16), b = 0x3a2438;
+  const t = luminance(hex) > 0.55 ? 0.62 : 0.5;
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t);
+  return '#' + [16, 8, 0].map((sh) => ch(sh).toString(16).padStart(2, '0')).join('');
+}
 
 export function HeroFlat({ look, size = 96, framing = 'volledig', label, round = false, expression = 'lach' }: { look: AvatarLook; size?: number; framing?: 'volledig' | 'portret'; label?: string; round?: boolean; expression?: 'lach' | 'juich' }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -20,7 +29,7 @@ export function HeroFlat({ look, size = 96, framing = 'volledig', label, round =
   const cl = heroClothes(look);
   const scarf = isScarf(look.hair);
   const scarfC = shadeSafe(look.scarfColor);
-  const ink = (c: string) => shade(c, luminance(c) > 0.55 ? -0.32 : -0.2, 0.05);
+  const ink = inkOf;
   const sw = 1.6;
   const vol = hairVolume(look.hair);
   const ids = new Set([...look.accessories, ...cl.extra]);
@@ -87,7 +96,7 @@ export function HeroFlat({ look, size = 96, framing = 'volledig', label, round =
       }
     }
     if (look.hair === 'paardenstaart') back.push(<path key="ps" d={`M${X + hx * 0.55},${HY - hy * 0.55} q${hx * 0.75},${hy * 0.2} ${hx * 0.55},${hy * (0.9 + 0.8 * L)} q-${hx * 0.15},-${hy * 0.5} -${hx * 0.5},-${hy * (0.75 + 0.6 * L)} Z`} fill={hairC} stroke={ink(hairC)} strokeWidth={sw} />);
-    if (look.hair === 'staartjes') for (const s of [-1, 1]) back.push(<path key={`st${s}`} d={`M${X + s * hx * 0.95},${HY - hy * 0.25} q${s * hx * 0.55},${hy * 0.1} ${s * hx * 0.45},${hy * (0.7 + 0.7 * L)} q-${s * hx * 0.2},-${hy * 0.45} -${s * hx * 0.45},-${hy * 0.6} Z`} fill={hairC} stroke={ink(hairC)} strokeWidth={sw} />);
+    if (look.hair === 'staartjes') for (const s of [-1, 1]) back.push(<path key={`st${s}`} d={`M${X + s * hx * 0.8},${HY - hy * 0.6} q${s * hx * 0.75},${hy * 0.05} ${s * hx * 0.6},${hy * (0.85 + 0.6 * L)} q${-s * hx * 0.2},${-hy * 0.45} ${-s * hx * 0.5},${-hy * 0.75} Z`} fill={hairC} stroke={ink(hairC)} strokeWidth={sw} />);
     if (look.hair === 'knot') front.push(<g key="knot"><circle cx={X} cy={HY - hy * 1.22} r={hx * 0.44} fill={hairC} stroke={ink(hairC)} strokeWidth={sw} /><rect x={X - hx * 0.3} y={HY - hy * 0.98} width={hx * 0.6} height={4} rx={2} fill="#ff6f91" /></g>);
     if (look.hair === 'vlechten') for (const s of [-1, 1]) {
       const n = Math.round(5 + 4 * L);
@@ -207,7 +216,7 @@ export function HeroFlat({ look, size = 96, framing = 'volledig', label, round =
 
   const body = (
     <g>
-      {back}
+      <g transform={HEAD_T}>{back}</g>
       {(ids.has('cape')) && <path d={`M${X - 0.24 * K},${shY - 4} L${X - 0.5 * K},${Y(0.5)} Q${X},${Y(0.44)} ${X + 0.5 * K},${Y(0.5)} L${X + 0.24 * K},${shY - 4} Z`} fill={look.accessories.includes('cape') ? '#ff5c7a' : shade(cl.top, -0.12)} stroke={ink(cl.top)} strokeWidth={sw} />}
       {(ids.has('vlinder') || ids.has('feevleugels')) && [-1, 1].map((sd) => <path key={`w${sd}`} d={`M${X},${Y(1.32)} q${sd * 18},-26 ${sd * 34},-14 q${sd * 4},12 ${-sd * 8},16 q${sd * 10},12 ${-sd * 4},22 q${-sd * 12},2 ${-sd * 22},-24 Z`} fill={ids.has('feevleugels') ? 'rgba(200,235,255,0.8)' : '#ff9fd0'} stroke={ink('#ff9fd0')} strokeWidth={sw * 0.8} />)}
       {(ids.has('rugzak') || ids.has('raket')) && <rect x={X - 0.26 * K} y={Y(1.42)} width={0.52 * K} height={0.44 * K} rx={10} fill={ids.has('raket') ? '#e8ecf5' : acc} stroke={ink(acc)} strokeWidth={sw} />}
@@ -235,6 +244,7 @@ export function HeroFlat({ look, size = 96, framing = 'volledig', label, round =
       {(ids.has('ketting') || ids.has('parelketting')) && <path d={`M${X - 0.16 * K},${Y(1.64)} Q${X},${Y(1.48)} ${X + 0.16 * K},${Y(1.64)}`} stroke={ids.has('parelketting') ? '#fffaf0' : '#ff6f91'} strokeWidth={3.4} strokeDasharray="0.1 4" strokeLinecap="round" fill="none" />}
       {ids.has('medaille') && <g><path d={`M${X - 6},${Y(1.64)} L${X},${Y(1.4)} L${X + 6},${Y(1.64)}`} stroke="#4d6bff" strokeWidth={3} fill="none" /><circle cx={X} cy={Y(1.38)} r={5} fill="#ffc93c" stroke={ink('#ffc93c')} strokeWidth={sw * 0.6} /></g>}
       {/* hoofd */}
+      <g transform={HEAD_T}>
       {!scarf && [-1, 1].map((sd) => <ellipse key={`ear${sd}`} cx={X + sd * hx * wf * 0.98} cy={HY + hy * 0.12} rx={0.06 * K} ry={0.1 * K} fill={skin} stroke={ink(skin)} strokeWidth={sw * 0.8} />)}
       <path d={headPath} fill={skin} stroke={ink(skin)} strokeWidth={sw} />
       {[-1, 1].map((sd) => <ellipse key={`bl${sd}`} cx={X + sd * hx * 0.56} cy={HY + hy * 0.3} rx={0.1 * K} ry={0.06 * K} fill={blush} filter={`url(#zacht${uid})`} />)}
@@ -246,6 +256,7 @@ export function HeroFlat({ look, size = 96, framing = 'volledig', label, round =
       {front}
       {glasses && <g>{[-1, 1].map((sd) => ids.has('sterren') ? <path key={`g${sd}`} d={star(X + sd * eyeX, eyeY, 8.5, 4)} fill="none" stroke={glasses} strokeWidth={2} /> : <circle key={`g${sd}`} cx={X + sd * eyeX} cy={eyeY} r={6.8} fill={ids.has('bril') ? 'rgba(48,52,74,0.85)' : 'none'} stroke={glasses} strokeWidth={1.8} />)}<path d={`M${X - eyeX + 6.6},${eyeY - 1} Q${X},${eyeY - 4} ${X + eyeX - 6.6},${eyeY - 1}`} stroke={glasses} strokeWidth={1.6} fill="none" /></g>}
       {hats}
+      </g>
       {/* in de hand */}
       {ids.has('toverstaf') && <g><line x1={X - SHOULDER.x * K - 6} y1={Y(0.86)} x2={X - SHOULDER.x * K - 14} y2={Y(1.2)} stroke="#3d405b" strokeWidth={2.4} strokeLinecap="round" /><path d={star(X - SHOULDER.x * K - 15, Y(1.24), 6.5, 3)} fill="#ffc93c" /></g>}
       {ids.has('ballon') && <g><line x1={X + SHOULDER.x * K + 8} y1={Y(0.82)} x2={X + SHOULDER.x * K + 14} y2={Y(2.1)} stroke="#6b6b7b" strokeWidth={0.8} /><ellipse cx={X + SHOULDER.x * K + 15} cy={Y(2.3)} rx={13} ry={16} fill={acc} stroke={ink(acc)} strokeWidth={sw} /></g>}
@@ -254,7 +265,8 @@ export function HeroFlat({ look, size = 96, framing = 'volledig', label, round =
     </g>
   );
   const pet = look.pet !== 'geen' && framing === 'volledig' ? PET_BY_ID[look.pet] : undefined;
-  const vb = framing === 'portret' ? `${X - hx * 1.75} ${HY - hy * 1.5} ${hx * 3.5} ${hx * 3.5}` : pet ? '6 2 214 214' : '10 0 180 210';
+  const pHY = Y(NECK_Y + NECK_LIFT) + (HY - Y(NECK_Y)) * HEAD_S, phx = hx * HEAD_S;
+  const vb = framing === 'portret' ? `${X - phx * 1.75} ${pHY - hy * HEAD_S * 1.5} ${phx * 3.5} ${phx * 3.5}` : pet ? '6 2 214 214' : '10 0 180 210';
   return (
     <svg viewBox={vb} width={size} height={size} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} data-stijl-2d="held" data-testid="held-2d" style={round ? { borderRadius: '50%', background: 'radial-gradient(circle at 50% 35%, #fffaf3, var(--c-soft) 70%)' } : undefined}>
       <defs>

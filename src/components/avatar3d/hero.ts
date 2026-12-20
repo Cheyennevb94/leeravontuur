@@ -25,7 +25,7 @@ import {
   CLOTH_COLORS, EYE_COLORS, HAIR_COLORS, PET_BY_ID, SKIN_TONES, isScarf,
   type AvatarAnimation, type AvatarLook, type EyeStyle, type FaceShape
 } from '../../domain/avatar';
-import { FOREARM, HEAD, HEAD_C, HF, HIP_Y, NECK_Y, SHOULDER, UPPER_ARM, capSpec, hairVolume, heroClothes, luminance, shade, type HairCap, type HeroClothes } from './heroParts';
+import { FOREARM, HEAD, HEAD_C, HEAD_S, HF, NECK_LIFT, HIP_Y, NECK_Y, SHOULDER, UPPER_ARM, capSpec, hairVolume, heroClothes, luminance, shade, type HairCap, type HeroClothes } from './heroParts';
 
 export interface HeroOptions {
   shadow?: boolean;
@@ -85,6 +85,8 @@ class Kit {
   private mats = new Map<string, THREE.Material>();
   private texs = new Map<string, THREE.Texture>();
   constructor(public seg: number, public outline: boolean) {}
+  /** Fijner raster voor hoofd en haarkap: een gladde haarlijn zonder kartels. */
+  get hiSeg() { return this.seg * 2.4; }
   own<T extends { dispose(): void }>(x: T): T { this.disposables.push(x); return x; }
 
   toon(color: string, opts: { map?: THREE.Texture | null; rim?: number; emissive?: number; side?: THREE.Side } = {}): THREE.Material {
@@ -143,6 +145,13 @@ function outlined(k: Kit, m: THREE.Mesh, color: string, t = 0.014): THREE.Mesh {
   return m;
 }
 
+/** Lijnkleur: de eigen kleur gemengd met warm donkerpaars, nooit fel oranje of zwart. */
+function inkOf(hex: string): string {
+  const a = new THREE.Color(hex), b = new THREE.Color('#3a2438');
+  const l = luminance(hex);
+  return '#' + a.lerp(b, l > 0.55 ? 0.62 : 0.5).getHexString();
+}
+
 function applyOutlines(k: Kit) {
   for (const { mesh: m, color, t } of k.outlines) {
     const geo = m.geometry;
@@ -150,7 +159,7 @@ function applyOutlines(k: Kit) {
     const r = geo.boundingSphere?.radius ?? 1;
     const s = Math.max(Math.abs(m.scale.x), Math.abs(m.scale.y), Math.abs(m.scale.z));
     const f = 1 + t / Math.max(0.03, r * s);
-    const ol = new THREE.Mesh(geo, k.basic(shade(color, luminance(color) > 0.55 ? -0.32 : -0.2, 0.05), { side: THREE.BackSide }));
+    const ol = new THREE.Mesh(geo, k.basic(inkOf(color), { side: THREE.BackSide }));
     ol.scale.setScalar(f);
     ol.position.copy(geo.boundingSphere?.center ?? new THREE.Vector3()).multiplyScalar(1 - f);
     ol.raycast = () => undefined;
@@ -185,7 +194,7 @@ function dirOf(yaw: number, pitch: number): THREE.Vector3 {
 }
 
 function headGeometry(k: Kit, face: FaceShape): THREE.BufferGeometry {
-  const g0 = new THREE.SphereGeometry(1, k.seg * 2, Math.round(k.seg * 1.5));
+  const g0 = new THREE.SphereGeometry(1, Math.round(k.hiSeg * 2), Math.round(k.hiSeg * 1.5));
   g0.deleteAttribute('uv');
   const g = mergeVertices(g0);
   g0.dispose();
@@ -370,7 +379,7 @@ function drawBlush(g: CanvasRenderingContext2D, W: number, H: number, color: str
 // ---------------------------------------------------------------------------
 /** Bol rond het hoofd; binnen de haarlijn (of het gezichtsovaal bij een hoofddoek) zakt het oppervlak in het hoofd. */
 function capGeometry(k: Kit, face: FaceShape, cover: (d: THREE.Vector3) => number, thick: (d: THREE.Vector3) => number): THREE.BufferGeometry {
-  const g0 = new THREE.SphereGeometry(1, k.seg * 2, Math.round(k.seg * 1.5));
+  const g0 = new THREE.SphereGeometry(1, Math.round(k.hiSeg * 2), Math.round(k.hiSeg * 1.5));
   g0.deleteAttribute('uv');
   const g = mergeVertices(g0);
   g0.dispose();
@@ -460,7 +469,8 @@ function buildHair(k: Kit, look: AvatarLook, head: THREE.Group): void {
     case 'lang': {
       // haargordijn achter en naast het hoofd, tot kin, schouders of halverwege de rug
       const h = 0.55 + 0.75 * L;
-      const geo = new THREE.CylinderGeometry(1, 1, h, k.seg * 2, 12, true, Math.PI * 0.3, Math.PI * 1.4);
+      // enkel naast en achter het hoofd (vanaf net voor het oor): nooit over de wang
+      const geo = new THREE.CylinderGeometry(1, 1, h, k.seg * 2, 12, true, Math.PI * 0.4, Math.PI * 1.2);
       const p = geo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -494,9 +504,9 @@ function buildHair(k: Kit, look: AvatarLook, head: THREE.Group): void {
     }
     case 'staartjes': {
       for (const sx of [-1, 1]) {
-        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.5, 0.12, -0.12), new THREE.Vector3(sx * 0.72, 0.05, -0.12), new THREE.Vector3(sx * 0.8, -0.25, -0.08), new THREE.Vector3(sx * 0.74, -0.25 - 0.4 * L, 0)]);
+        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.42, 0.3, -0.14), new THREE.Vector3(sx * 0.66, 0.3, -0.16), new THREE.Vector3(sx * 0.82, 0.05, -0.12), new THREE.Vector3(sx * 0.8, -0.15 - 0.35 * L, -0.04)]);
         ex.add(outlined(k, mesh(taperTube(k, curve, 0.12, 0.06, 20, 12, 0.5), hm), hc));
-        ex.add(mesh(k.geo(new THREE.TorusGeometry(0.085, 0.03, 8, 16)), tie, [sx * 0.55, 0.11, -0.12], 1, [0, Math.PI / 2, 0]));
+        ex.add(mesh(k.geo(new THREE.TorusGeometry(0.085, 0.03, 8, 16)), tie, [sx * 0.5, 0.3, -0.14], 1, [0, Math.PI / 2, 0]));
       }
       break;
     }
@@ -1101,7 +1111,8 @@ export function buildHeroAvatar(look: AvatarLook, opts: HeroOptions = {}): THREE
 
   // hoofd
   const head = new THREE.Group();
-  head.position.y = NECK_Y;
+  head.position.y = NECK_Y + NECK_LIFT;
+  head.scale.setScalar(HEAD_S);
   rig.chest!.add(head);
   rig.head = head;
   const skin = k.toon(skinHex, { emissive: 0.05, rim: 0.24 });
@@ -1142,8 +1153,8 @@ export function buildHeroAvatar(look: AvatarLook, opts: HeroOptions = {}): THREE
   }
   // mond: lach en juichen
   const lip = shade(skinHex, -0.15, 0.1);
-  const smile = decal(k, look.face, 0, -0.4, 0.2, 0.13, k.basic('#ffffff', { map: k.tex(`mond|0|${lip}`, 128, 84, (g) => drawMouth(g, 128, 84, false, lip)), decal: true }));
-  const open = decal(k, look.face, 0, -0.42, 0.24, 0.18, k.basic('#ffffff', { map: k.tex(`mond|1`, 128, 96, (g) => drawMouth(g, 128, 96, true, lip)), decal: true }));
+  const smile = decal(k, look.face, 0, -0.37, 0.3, 0.19, k.basic('#ffffff', { map: k.tex(`mond|0|${lip}`, 128, 84, (g) => drawMouth(g, 128, 84, false, lip)), decal: true }));
+  const open = decal(k, look.face, 0, -0.4, 0.27, 0.2, k.basic('#ffffff', { map: k.tex(`mond|1`, 128, 96, (g) => drawMouth(g, 128, 96, true, lip)), decal: true }));
   open.visible = false;
   face.add(smile, open);
   // blosjes (en sproetjes)
@@ -1192,8 +1203,8 @@ export function buildHeroAvatar(look: AvatarLook, opts: HeroOptions = {}): THREE
   root.userData.rig = rig as HeroRig;
   root.userData.disposables = k.disposables;
   const vol = hairVolume(look.hair);
-  const top = 0.1 + NECK_Y + HEAD_C + HEAD.ry * vol.top + (look.accessories.some((a) => ['hoed', 'kroon', 'muts', 'tiara'].includes(a)) || cl.extra.includes('tovenaarshoed') ? 0.3 : 0.03);
-  root.userData.frame = { headY: NECK_Y + HEAD_C, headR: HEAD.ry * 1.05, top, w: rig.pet ? 2.5 : 1.7, cx: rig.pet ? 0.3 : 0 };
+  const top = 0.1 + NECK_Y + NECK_LIFT + HEAD_S * (HEAD_C + HEAD.ry * vol.top + (look.accessories.some((a) => ['hoed', 'kroon', 'muts', 'tiara'].includes(a)) || cl.extra.includes('tovenaarshoed') ? 0.36 : 0.16));
+  root.userData.frame = { headY: NECK_Y + NECK_LIFT + HEAD_C * HEAD_S, headR: HEAD.ry * 1.05 * HEAD_S, top, w: rig.pet ? 2.5 : 1.7, cx: rig.pet ? 0.3 : 0 };
   root.userData.armRest = 0.16;
   root.userData.idle = (t: number) => idleHero(root, t);
   root.userData.animate = (name: AvatarAnimation, t: number, rm: boolean, base: (g: THREE.Object3D, n: AvatarAnimation, t: number, rm: boolean) => boolean) => animateHero(root, name, t, rm, base);
