@@ -1,5 +1,5 @@
 // Maaltafels, deeltafels en vermenigvuldigen/delen (ook met rest).
-import { check, fixed, inp, int, mc, name, numDis, ord, pick, signOf, T, yesNo, type Rand } from '../util';
+import { check, fixed, inp, int, mc, name, numDis, ord, pick, shuffle, signOf, T, yesNo, nw, type Rand } from '../util';
 import type { Level, Template, Topic } from '../types';
 
 const TABLES: Record<Level, number[]> = { 1: [2, 5, 10], 2: [2, 3, 4, 5, 10], 3: [2, 3, 4, 5, 6, 10], 4: [6, 7, 8, 9], 5: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
@@ -21,7 +21,7 @@ function fixedStory(id: string, t: number, text: (k: number, w: string) => strin
 }
 function tableStory(id: string, text: (k: number, t: number, w: string) => string, visual: string): Template {
   return T(`verhaal-${id}`, (r, L) => {
-    const { t } = tafel(r, L);
+    const t = pick(r, TABLES[L].filter((x) => x > 1));
     const k = int(r, 2, 10);
     const p = t * k;
     return { q: inp(text(k, t, name(r)), p, { hint: 'Zelfde groepjes? Dan reken je met maal.', explain: `${k} × ${t} = ${p}.`, visual }), check: check(`${k}*${t}`) };
@@ -39,7 +39,7 @@ const MUL_FORMATS: Template[] = [
   T('herhaald-optellen', (r, L) => { const t = pick(r, TABLES[L]); const k = int(r, 2, 6); return { q: inp(`${Array(k).fill(t).join(' + ')} = ? (Tip: hoeveel keer ${t}?)`, t * k, { hint: `Dat is ${k} × ${t}.`, explain: `${k} × ${t} = ${t * k}.` }), check: check(`${k}*${t}`) }; }),
   T('tafelrij', (r, L) => { const t = pick(r, TABLES[L]); const s = int(r, 1, 6); return { q: inp(`Tel verder met sprongen van ${t}: ${s * t}, ${(s + 1) * t}, ${(s + 2) * t}, …`, (s + 3) * t, { hint: `Telkens + ${t}.`, explain: `${(s + 2) * t} + ${t} = ${(s + 3) * t}.` }), check: check(`(${s}+3)*${t}`) }; }),
   T('groepjes-beeld', (r, L) => { const t = pick(r, TABLES[Math.min(L, 2) as Level].filter((x) => x <= 5)); const k = int(r, 2, 5); const em = pick(r, ['🍎', '⭐', '🌸', '🐟', '🍓']); return { q: inp(`Hoeveel ${em} zie je? Reken met maal.`, t * k, { hint: `Hoeveel rijen? Hoeveel in elke rij?`, explain: `${k} rijen van ${t}: ${k} × ${t} = ${t * k}.`, visual: Array(k).fill(em.repeat(t)).join('\n') }), check: check(`${k}*${t}`) }; }),
-  T('dubbel', (r, L) => { const { t, k, p } = tafel(r, L); return { q: inp(`Het dubbel van ${p} is … (Tip: ${k} × ${t} = ${p})`, 2 * p, { hint: 'Dubbel = 2 keer.', explain: `2 × ${p} = ${2 * p}.` }), check: check(`2*${p}`) }; }),
+  T('dubbel', (r, L) => { const { p } = tafel(r, L); return { q: inp(`Het dubbel van ${p} is …`, 2 * p, { hint: `Dubbel = 2 keer. Tel ${p} + ${p}.`, explain: `2 × ${p} = ${2 * p}.` }), check: check(`2*${p}`) }; }),
   T('even-oneven', (r, L) => { const { t, k, p } = tafel(r, L); return { q: yesNo(`Is de uitkomst van ${k} × ${t} een even getal?`, p % 2 === 0, { hint: 'Even getallen eindigen op 0, 2, 4, 6 of 8.', explain: `${k} × ${t} = ${p}.` }), check: check(`(${k}*${t})%2==0`, 'bool') }; }),
   T('welke-som', (r, L) => { const { t, k, p } = tafel(r, L); const ds = [`${k + 1} × ${t}`, `${k} × ${t + 1}`, `${Math.max(1, k - 1)} × ${t}`, `${k} + ${t}`].filter((d) => d !== `${k} × ${t}`); return { q: mc(r, `Welke som geeft ${p}?`, `${k} × ${t}`, ds.filter((d) => { const [x, op, y] = d.split(' '); return (op === '×' ? Number(x) * Number(y) : Number(x) + Number(y)) !== p; }), { hint: 'Reken elke som uit.', explain: `${k} × ${t} = ${p}.` }), check: check(`${k}*${t}`, 'expr') }; }),
   T('ordenen', (r, L) => { const xs: { l: string; v: number }[] = []; for (let i = 0; i < 20 && xs.length < 3; i++) { const a = tafel(r, L); if (!xs.some((x) => x.v === a.p)) xs.push({ l: `${a.k} × ${a.t}`, v: a.p }); } while (xs.length < 3) xs.push({ l: `${xs.length + 10} × 10`, v: (xs.length + 10) * 10 }); return { q: ord(r, 'Leg van kleinste naar grootste uitkomst.', xs.sort((a, b) => a.v - b.v).map((x) => x.l), { hint: 'Reken eerst elke som uit.', explain: xs.map((x) => `${x.l} = ${x.v}`).join(', ') + '.' }), check: { fmt: 'order', unit: 'asc' } }; }),
@@ -89,7 +89,8 @@ const H_DIV = 'Denk aan de maaltafel: hoeveel keer past het erin?';
 
 function divStory(id: string, text: (p: number, t: number, w: string) => string, visual: string, fixedT?: number): Template {
   return T(`verhaal-${id}`, (r, L) => {
-    const t = fixedT ?? pick(r, TABLES[L]);
+    // Delen door 1 past niet in een verhaal ("elke gast 1 stukken").
+    const t = fixedT ?? pick(r, TABLES[L].filter((x) => x > 1));
     const k = int(r, 2, 10);
     const p = t * k;
     return { q: inp(text(p, t, name(r)), k, { hint: H_DIV, explain: `${p} : ${t} = ${k}, want ${k} × ${t} = ${p}.`, visual }), check: check(`${p}/${t}`) };
@@ -183,7 +184,7 @@ const MD_TEMPLATES: Template[] = [
   T('rest-hoeveel', (r, L) => { const { p, d, q } = divRest(r, L); return { q: inp(`${p} : ${d}. Hoeveel keer past ${d} er volledig in?`, q, { hint: `Zoek de grootste uitkomst uit de tafel van ${d} die niet groter is dan ${p}.`, explain: `${q} × ${d} = ${q * d}, dan blijft er ${p - q * d} over.` }), check: check(`(${p}-${p}%${d})/${d}`) }; }, 4),
   T('rest-over', (r, L) => { const { p, d, rest } = divRest(r, L); return { q: inp(`${p} : ${d}. Hoeveel blijft er over (de rest)?`, rest, { hint: 'De rest is altijd kleiner dan de deler.', explain: `${p} = ${(p - rest) / d} × ${d} + ${rest}. De rest is ${rest}.` }), check: check(`${p}%${d}`) }; }, 4),
   T('rest-keuze', (r, L) => { const { p, d, q, rest } = divRest(r, L); const ans = `${q} rest ${rest}`; return { q: mc(r, `${p} : ${d} = ?`, ans, [`${q + 1} rest ${rest}`, `${q} rest ${rest + d}`, `${q - 1} rest ${rest + d}`, `${q} rest ${Math.max(0, rest - 1)}`], { hint: 'De rest moet kleiner zijn dan de deler.', explain: `${q} × ${d} = ${q * d}. ${p} − ${q * d} = ${rest}.` }), check: { fmt: 'rest', expr: String(p), unit: String(d) } }; }, 4),
-  T('rest-verhaal-dozen', (r, L) => { const { p, d, q } = divRest(r, L); return { q: inp(`${p} appels gaan in kistjes van ${d}. Hoeveel kistjes worden helemaal vol?`, q, { hint: 'Wat over blijft, vult geen kistje.', explain: `${q} kistjes van ${d} = ${q * d}, er blijven ${p - q * d} appels over.`, visual: '🍎' }), check: check(`(${p}-${p}%${d})/${d}`) }; }, 4),
+  T('rest-verhaal-dozen', (r, L) => { const { p, d, q } = divRest(r, L); return { q: inp(`${p} appels gaan in kistjes van ${d}. Hoeveel kistjes worden helemaal vol?`, q, { hint: 'Wat over blijft, vult geen kistje.', explain: `${q} kistjes van ${d} = ${q * d}, er ${p - q * d === 1 ? 'blijft' : 'blijven'} ${nw(p - q * d, 'appel', 'appels')} over.`, visual: '🍎' }), check: check(`(${p}-${p}%${d})/${d}`) }; }, 4),
   T('rest-verhaal-over', (r, L) => { const { p, d, rest } = divRest(r, L); return { q: inp(`${p} kinderen maken groepjes van ${d}. Hoeveel kinderen hebben geen volledig groepje?`, rest, { hint: 'Zoek de rest.', explain: `${p} : ${d} = ${(p - rest) / d} rest ${rest}.`, visual: '🧒' }), check: check(`${p}%${d}`) }; }, 4),
   T('rest-verhaal-extra', (r, L) => { const { p, d, q } = divRest(r, L); return { q: inp(`${p} kinderen gaan met de auto op uitstap. In elke auto passen ${d} kinderen. Hoeveel auto’s zijn nodig zodat iedereen mee kan?`, q + 1, { hint: 'Ook voor de kinderen die overblijven heb je een auto nodig.', explain: `${p} : ${d} = ${q} rest ${p - q * d}, dus ${q} + 1 = ${q + 1} auto’s.`, visual: '🚗' }), check: check(`(${p}-${p}%${d})/${d}+1`) }; }, 4),
   T('verhaal-flessen', (r, L) => { const { a, b } = mulPair(r, L); return { q: inp(`Een bak bevat ${a} flesjes. Hoeveel flesjes zitten in ${b} bakken?`, a * b, { hint: 'Hoeveel keer?', explain: `${a} × ${b} = ${a * b}.`, visual: '🧃' }), check: check(`${a}*${b}`) }; }),
@@ -207,7 +208,16 @@ const MD_TEMPLATES: Template[] = [
   T('verhaal-tuin', (r, L) => { const { a, b } = mulPair(r, L); return { q: inp(`In de moestuin staan ${b} rijen met elk ${a} plantjes. Hoeveel plantjes zijn dat?`, a * b, { hint: 'Rijen keer plantjes per rij.', explain: `${b} × ${a} = ${a * b}.`, visual: '🌱' }), check: check(`${b}*${a}`) }; }),
   T('verhaal-groepen', (r, L) => { const { p, d, q } = divExact(r, L); return { q: inp(`Op de sportdag doen ${p} kinderen mee. Ze maken ${d} gelijke groepen. Hoeveel kinderen in elke groep?`, q, { hint: 'Eerlijk verdelen.', explain: `${p} : ${d} = ${q}.`, visual: '🏅' }), check: check(`${p}/${d}`) }; }),
   T('ordenen', (r, L) => { const xs: { l: string; v: number }[] = []; for (let i = 0; i < 30 && xs.length < 3; i++) { const m = mulPair(r, L); if (!xs.some((x) => x.v === m.a * m.b)) xs.push({ l: MD(m.a, m.b), v: m.a * m.b }); } while (xs.length < 3) xs.push({ l: MD(xs.length + 1, 1), v: xs.length + 1 }); return { q: ord(r, 'Leg van grootste naar kleinste uitkomst.', xs.sort((a, b) => b.v - a.v).map((x) => x.l), { hint: 'Reken eerst alles uit.', explain: xs.map((x) => `${x.l} = ${x.v}`).join(', ') + '.' }), check: { fmt: 'order', unit: 'desc' } }; }),
-  T('schatten', (r, L) => { let { a, b } = mulPair(r, Math.max(3, L) as Level); while (Math.round(a / 10) * 10 * b > 1000) a -= 10; const ra = Math.round(a / 10) * 10; return { q: mc(r, `Schat: ${MD(a, b)} is ongeveer …`, ra * b, numDis(r, ra * b, [ra * b + 10 * b, Math.max(10, ra * b - 10 * b), ra + b]), { hint: `Rond ${a} af op een tiental.`, explain: `${a} ≈ ${ra}. ${ra} × ${b} = ${ra * b}.` }), check: check(`${ra}*${b}`) }; })
+  T('schatten', (r, L) => {
+    let { a, b } = mulPair(r, Math.max(3, L) as Level);
+    // Geen eenheid 5: 15 × 4 ligt even ver van 40 als van 80, dan is er geen eenduidige schatting.
+    if (a % 10 === 5) a -= 1;
+    while (Math.round(a / 10) * 10 * b > 1000) a -= 10;
+    const ra = Math.round(a / 10) * 10;
+    const ans = ra * b, exact = a * b;
+    // Alleen afleiders die duidelijk verder van de echte uitkomst liggen dan de schatting.
+    const ds = [ans + 10 * b, ans - 10 * b, ans + 10, ans - 10, ra + b, ans + 20 * b].filter((d) => d > 0 && d !== ans && Math.abs(d - exact) > Math.abs(ans - exact));
+    return { q: mc(r, `Schat: ${MD(a, b)} is ongeveer …`, ans, shuffle(r, ds), { hint: `Rond ${a} af op een tiental.`, explain: `${a} ≈ ${ra}. ${ra} × ${b} = ${ra * b}.` }), check: check(`${ra}*${b}`) }; })
 ];
 
 export const MAALDEEL: Topic = {

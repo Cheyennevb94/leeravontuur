@@ -146,7 +146,8 @@ function verify(topic: Topic, it: BankItem): string[] {
       case 'n': {
         const v = evaluate(c.expr!);
         if (!Number.isInteger(v) || v < 0) e.push(`waarde ${v} geen natuurlijk getal`);
-        if (topic.maxNumber !== undefined && v > topic.maxNumber) e.push(`waarde ${v} > ${topic.maxNumber}`);
+        const max = topic.maxNumberByLevel?.[it.level] ?? topic.maxNumber;
+        if (max !== undefined && v > max) e.push(`waarde ${v} > ${max}`);
         const exp = c.unit ? `${v} ${c.unit}` : String(v);
         if (q.kind === 'numberline') { if (q.answer !== v) e.push(`getallenlijn ${q.answer} ≠ ${v}`); }
         else if (String(ans) !== exp) e.push(`antwoord ${ans} ≠ ${exp}`);

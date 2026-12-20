@@ -44,7 +44,10 @@ type Story = (a: number, b: number, who: string) => string;
 
 function story(id: string, op: '+' | '-', text: Story, visual?: string): Template {
   return T(`verhaal-${id}`, (r, L) => {
-    const { a, b } = op === '+' ? addPair(r, L) : subPair(r, L);
+    // Geen 1 als tweede getal: "1 jongens", "er stappen er 1 af" klinkt fout.
+    let { a, b } = op === '+' ? addPair(r, L) : subPair(r, L);
+    for (let i = 0; i < 20 && b === 1; i++) ({ a, b } = op === '+' ? addPair(r, L) : subPair(r, L));
+    if (b === 1) { b = 2; if (op === '-' && a < 2) a = 2; }
     const v = op === '+' ? a + b : a - b;
     const who = name(r);
     return {
@@ -57,7 +60,7 @@ function story(id: string, op: '+' | '-', text: Story, visual?: string): Templat
 const STORIES: Template[] = [
   story('stickers', '+', (a, b, w) => `${w} heeft ${a} stickers. Oma geeft er nog ${b}. Hoeveel stickers heeft ${w} nu?`, '⭐'),
   story('bladzijden', '-', (a, b, w) => `Een boek heeft ${a} bladzijden. ${w} las er al ${b}. Hoeveel bladzijden moet ${w} nog lezen?`, '📖'),
-  story('fietsen', '+', (a, b, w) => `${w} fietst ${a} km in de zomer en nog ${b} km in de herfst. Hoeveel km is dat samen?`, '🚲'),
+  story('fietsen', '+', (a, b, w) => `Langs de fietsroute van ${w} staan ${a} bomen links en ${b} bomen rechts. Hoeveel bomen zijn dat samen?`, '🚲'),
   story('knikkers', '-', (a, b, w) => `${w} heeft ${a} knikkers en verliest er ${b}. Hoeveel knikkers blijven er over?`, '🔵'),
   story('schoolfeest', '+', (a, b) => `Op het schoolfeest zijn ${a} kaartjes verkocht op zaterdag en ${b} op zondag. Hoeveel kaartjes zijn er verkocht?`, '🎟️'),
   story('kastanjes', '+', (a, b, w) => `${w} raapt ${a} kastanjes in het park. Een vriendje raapt er ${b}. Hoeveel kastanjes zijn het samen?`, '🌰'),
@@ -183,7 +186,7 @@ const CIJ_STORIES: Template[] = [
   cijStory('bakker', '-', (a, b) => `De bakker bakt ${a} broodjes. Tegen de middag zijn er ${b} verkocht. Hoeveel broodjes liggen er nog?`),
   cijStory('verzameling', '+', (a, b, w) => `${w} heeft ${a} postzegels en krijgt een album met ${b} postzegels. Hoeveel postzegels heeft ${w} nu?`),
   cijStory('pretpark', '+', (a, b) => `In de voormiddag komen ${a} bezoekers naar het pretpark, in de namiddag ${b}. Hoeveel bezoekers zijn er?`),
-  cijStory('fietstocht', '-', (a, b) => `Een fietstocht is ${a} km lang. Na de middag hebben we ${b} km gereden. Hoeveel km nog?`),
+  cijStory('autorit', '-', (a, b) => `De autorit naar de vakantieplaats is ${a} km lang. We hebben al ${b} km gereden. Hoeveel km nog?`),
   cijStory('boekenbeurs', '-', (a, b) => `Op de boekenbeurs liggen ${a} strips. Er worden er ${b} verkocht. Hoeveel strips blijven er liggen?`),
   cijStory('stemmen', '+', (a, b) => `Bij de verkiezing van de klasmascotte krijgt de uil ${a} stemmen en de vos ${b}. Hoeveel stemmen zijn er in totaal?`),
   cijStory('waterflessen', '-', (a, b) => `Voor de sportdag zijn er ${a} flesjes water. Er worden er ${b} gedronken. Hoeveel flesjes zijn er nog?`),

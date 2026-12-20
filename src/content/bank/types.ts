@@ -68,6 +68,8 @@ export interface Topic {
   levels: Record<Level, string>;
   /** Grootste getal dat in een antwoord mag voorkomen (bij rekenen). */
   maxNumber?: number;
+  /** Strengere grens per niveau (bv. tot 1000 voor het 3de leerjaar op niveau 1-3). */
+  maxNumberByLevel?: Partial<Record<Level, number>>;
   /** Nog na te kijken door een leerkracht (alle databankinhoud). */
   needsReview: boolean;
   templates: Template[];
