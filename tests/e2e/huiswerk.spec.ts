@@ -34,7 +34,7 @@ test('scanner: foto lezen met lokale OCR, controleren, coach geeft niet meteen h
   await expect(page.getByRole('heading', { name: 'Klopt de tekst?' })).toBeVisible({ timeout: 120_000 });
   const text = await page.getByRole('textbox', { name: 'Tekst' }).inputValue();
   expect(text).toMatch(/\d+\s*[+\-]\s*\d+\s*=/); // echte herkenning, geen vaste tekst
-  await expect(page.getByRole('button', { name: 'Wiskunde', pressed: true })).toBeVisible(); // vak geraden
+  await expect(page.getByTestId('vak-blad').getByRole('button', { name: 'Rekenen', exact: true })).toHaveAttribute('aria-pressed', 'true'); // vak geraden
   // kind verbetert de tekst zelf (controle vóór gebruik)
   await page.getByRole('textbox', { name: 'Tekst' }).fill('Reken uit.\n8 + 5 =\n23 + 45 =');
   await expect(page.getByRole('heading', { name: 'Welke oefeningen wil je doen?' })).toBeVisible();
@@ -46,7 +46,7 @@ test('scanner: foto lezen met lokale OCR, controleren, coach geeft niet meteen h
   await page.getByLabel('Jouw antwoord').fill('99');
   await page.getByRole('button', { name: 'Controleer' }).click();
   await expect(chat).not.toContainText('= 13');
-  await page.getByRole('button', { name: 'Tip' }).click();
+  await page.getByRole('button', { name: 'Tip', exact: true }).click();
   await page.getByRole('button', { name: 'Ik snap het niet' }).click();
   await expect(page.getByText('Lumi werkt nu zonder internet')).toBeVisible();
   // geen enkele netwerkoproep naar AI-diensten
@@ -101,7 +101,7 @@ test('woordendictee: oefendictee typen met feedback, proefdictee op papier, oude
   await page.getByRole('button', { name: /Start het dictee/ }).click();
   for (const w of list.words) {
     await expect(page.locator('body')).not.toContainText(new RegExp(`\\b${w.text}\\b`));
-    await expect(page.getByRole('button', { name: 'Tip' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Tip', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: /Klaar, volgend woord/ }).click();
   }
   await page.getByRole('button', { name: 'Geen foto: laat een ouder nakijken' }).click();

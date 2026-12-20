@@ -116,7 +116,7 @@ test('ouderportaal: voortgang, vaak fout, huiswerk, rapport, advies, eigen oefen
 
   // leesinstellingen per kind (route leesinstellingen)
   await portal.getByRole('button', { name: 'Leesinstellingen openen' }).click();
-  await expect(page.getByTestId('leesinstellingen-plaatshouder')).toContainText('Leesinstellingen van Milan');
+  await expect(page.getByRole('heading', { name: 'Leesinstellingen van Milan' })).toBeVisible();
 
   // het kind ziet dagdoel en oefeningen van thuis
   await page.goto('/');

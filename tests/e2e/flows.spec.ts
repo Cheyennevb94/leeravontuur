@@ -14,6 +14,9 @@ test('onboarding, les spelen, beloning zonder dubbels na herladen', async ({ pag
   await playLesson(page, 'g2-w01-l1');
   await expect(page.getByText(/\+\d+ XP en \+\d+ munten/)).toBeVisible();
   await page.getByRole('button', { name: 'Verder' }).click();
+  // Missies van vandaag kunnen bij het startscherm nog munten boeken (eenmalig, vaste id).
+  await expect(page.getByTestId('missies')).toBeVisible();
+  await page.waitForTimeout(600);
   const coins = await page.getByLabel(/munten$/).first().innerText();
   const level = await page.getByText(/van \d+ XP/).innerText();
 

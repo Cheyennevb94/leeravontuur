@@ -87,7 +87,7 @@ test('screenshots 4.0: huiswerkhulp, scanner, coach, dictee, ouder', async ({ pa
   await page.getByRole('button', { name: 'Start met de coach' }).click();
   await page.getByLabel('Jouw antwoord').fill('12');
   await page.getByRole('button', { name: 'Controleer' }).click();
-  await page.getByRole('button', { name: 'Tip' }).click();
+  await page.getByRole('button', { name: 'Tip', exact: true }).click();
   await shot('e-coach');
   await page.getByRole('button', { name: 'Terug', exact: true }).click();
   await page.getByRole('button', { name: 'Mijn woordendictee' }).click();

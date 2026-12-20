@@ -12,11 +12,12 @@
 .mission-card { background: linear-gradient(165deg, color-mix(in srgb, var(--c-accent) 10%, var(--c-surface)), var(--c-surface) 55%); }
 .mission-count { font-family: 'Baloo 2', var(--font-sans); font-weight: 800; font-size: 1.3rem; padding: 0 .7rem; border-radius: 999px; background: var(--c-soft); color: var(--c-ink); }
 .mission-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--adv-gap); }
-.mission { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: .55rem .8rem; border-radius: var(--adv-radius); background: var(--c-surface); border: 2px solid var(--adv-line); }
+.mission { display: flex; align-items: center; gap: .75rem; min-width: 0; overflow-wrap: anywhere; min-height: 3.5rem; padding: .55rem .8rem; border-radius: var(--adv-radius); background: var(--c-surface); border: 2px solid var(--adv-line); }
 .mission[data-done='true'] { background: var(--adv-done-soft); border-color: color-mix(in srgb, var(--adv-done) 45%, transparent); }
 .mission-icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--c-soft); color: var(--c-primary); flex-shrink: 0; }
 .mission[data-done='true'] .mission-icon { background: var(--adv-done); color: var(--c-surface); }
-.mission-title { font-weight: 800; }
+.mission-title { font-weight: 800; overflow-wrap: anywhere; }
+.mission > span:nth-child(2) { min-width: 0; flex: 1 1 auto; }
 .mission-bar { display: block; height: .5rem; border-radius: 999px; background: color-mix(in srgb, var(--c-ink) 10%, transparent); overflow: hidden; }
 .mission-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); transition: width .4s ease; }
 .mission[data-done='true'] .mission-bar > span { background: var(--adv-done); }
