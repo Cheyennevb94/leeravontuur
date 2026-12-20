@@ -33,6 +33,8 @@ const DemoApp = lazy(() => import('./demo/DemoApp').then((m) => ({ default: m.De
 const Tour = lazy(() => import('./demo/Tour').then((m) => ({ default: m.Tour })));
 const AvatarStyles = lazy(() => import('./screens/welcome/AvatarStyles').then((m) => ({ default: m.AvatarStyles })));
 const AtelierHome = lazy(() => import('./screens/atelier/AtelierHome').then((m) => ({ default: m.AtelierHome })));
+// TODO(leesinstellingen): voorlopige plaatshouder tot het echte scherm er is.
+const ReadingSettingsPlaceholder = lazy(() => import('./screens/parent/ReadingSettingsPlaceholder'));
 
 export default function App() {
   const { route, child, ready, go } = useApp();
@@ -72,6 +74,7 @@ export default function App() {
       case 'demoMenu': view = <DemoApp />; break;
       case 'stijlen': view = <AvatarStyles />; break;
       case 'atelier': view = <AtelierHome />; break;
+      case 'leesinstellingen': view = <ReadingSettingsPlaceholder childId={route.childId} />; break;
       case 'french': view = <FrenchHome grade={child!.grade} onBack={() => go({ name: 'home' })} />; break;
       case 'religion': view = <ReligionHome course={child!.schoolCourse ?? 'onbekend'} islamEnabled={child!.arabicEnabled} onBack={() => go({ name: 'home' })} />; break;
     }

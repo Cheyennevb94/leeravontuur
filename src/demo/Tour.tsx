@@ -16,6 +16,7 @@ import { SKIN_TONES, type AvatarLook, type HairStyle } from '../domain/avatar';
 import { AVATAR_STYLES, type AvatarStyle } from '../components/avatar3d/styled';
 import { StyledShot } from '../components/avatar3d/StyledAvatar';
 import '../screens/welcome/welcome.css';
+import { openDemoNext } from './pending';
 
 /** Zelf geschreven, kort leesteksje (3de leerjaar, ±40 woorden). */
 export const TOUR_TEXT = {
@@ -250,6 +251,7 @@ export function Tour() {
               <div className="wl-ctas justify-center">
                 <button type="button" className="btn" onClick={() => go({ name: 'onboarding' })}>Profiel aanmaken (voor ouders)</button>
                 <button type="button" className="btn btn-soft" onClick={() => go({ name: 'demoMenu' })}>Meer voorbeelden bekijken</button>
+                <button type="button" className="btn btn-soft" onClick={() => { openDemoNext('huiswerk'); go({ name: 'demoMenu' }); }}>Huiswerkhulp met een voorbeeldblad</button>
                 {profiles.length > 0 && <button type="button" className="btn btn-ghost" onClick={() => go({ name: 'pick' })}>Verder naar mijn profiel</button>}
               </div>
             </section>

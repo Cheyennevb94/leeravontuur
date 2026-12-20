@@ -1,0 +1,13 @@
+/* Demo huiswerkhulp met voorbeeldbladen. */
+.hwdemo-sheets { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.hwdemo-sheet { display: grid; gap: .4rem; width: 100%; height: 100%; padding: .6rem; border-radius: 1rem; border: 2px solid var(--c-soft, #e5e7eb); background: var(--c-card, #fff); text-align: left; cursor: pointer; min-height: 3rem; }
+.hwdemo-sheet:hover, .hwdemo-sheet:focus-visible { border-color: var(--c-primary, #4338ca); }
+.hwdemo-sheet img { width: 100%; height: auto; aspect-ratio: 8 / 11; object-fit: cover; border-radius: .5rem; background: #cfd6de; }
+.hwdemo-sheet span { display: grid; }
+.hwdemo-sheet small { font-size: .85rem; }
+.hwdemo-photo { width: 100%; height: auto; max-height: 75vh; object-fit: contain; border-radius: .6rem; }
+.hwdemo-text { white-space: pre-wrap; font-family: inherit; font-size: 1rem; line-height: 1.5; background: var(--c-soft, #f1f5f9); padding: .7rem .9rem; border-radius: .8rem; overflow-wrap: anywhere; }
+.hwdemo-item { border: 2px solid var(--c-soft, #e5e7eb); border-radius: .9rem; padding: .6rem .8rem; }
+.hwdemo-item[data-verdict='nog-niet'] { border-color: #f59e0b; }
+.hwdemo-chip { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; font-size: .95rem; border-radius: 999px; padding: .15rem .6rem; background: var(--c-soft, #f1f5f9); }
+.hwdemo-steps { list-style: decimal; padding-left: 1.4rem; }

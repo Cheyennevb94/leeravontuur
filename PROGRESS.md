@@ -1,5 +1,7 @@
 # Voortgang – Mijn Leeravontuur 7.0
 
+**20 december 2026 (branch work/ouder): ouderportaal en demo-huiswerkhulp.** Tab Voortgang (`src/screens/parent/ParentPortal.tsx`, logica `src/domain/parentPortal.ts`, opslag `src/homework/portalRepo.ts` in store `meta`, geen DB-sprong, geen profielmigratie), `ChildGoalCard` op het kinderscherm, demo `HomeworkDemo` met `public/demo/*.svg` (gemaakt met `scripts/make-demo-sheets.py`). Tests: tsc ok, 822 unit tests groen (63 bestanden), Playwright `ouderportaal.spec.ts` (2) + flows, layout, v70, welcome-demo, support, huiswerk, gezin, atelier, v41, avatar-stijl groen. `install.spec.ts` faalt enkel op een andere poort dan 4173 (QR-adres hard gecodeerd). Open: echt leesinstellingenscherm (plaatshouder), ouder verlaat het dashboard bij "Leesinstellingen openen" (pincode opnieuw nodig).
+
 Laatste update: 9 december 2026 (7.0.0-alpha.6, inclusieve fase: leesmodus, atelier, spelletjes, leeranalyse, aangepaste werkboeken, welkomstpagina, demo, automatische updates). Zie VERSLAG_INCLUSIEF_9DEC.md.
 
 Laatste update vorige fase: 8 december 2026. Centrale matrix: **IMPLEMENTATION_STATUS.md**. Specificatie: **MASTER_SPEC.md**.

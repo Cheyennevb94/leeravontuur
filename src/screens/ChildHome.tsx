@@ -1,6 +1,6 @@
 import { gradeLabel } from '../domain/grades';
 import { useEffect, useMemo, useState } from 'react';
-import { Lock, BookOpen, BookOpenText, Calculator, Camera, CheckCircle2, ClipboardCheck, Coins, Dices, Gamepad2, Gift, Globe2, Library, Map as MapIcon, MessageCircle, Moon, PencilLine, Play, Repeat, Settings, Shirt, Sparkles, Star, Target, Trees, Users, HeartHandshake, Languages, type LucideIcon } from 'lucide-react';
+import { Lock, BookOpen, BookOpenText, Calculator, Camera, CheckCircle2, ClipboardCheck, Coins, Dices, Gamepad2, Gift, Globe2, Library, Map as MapIcon, MessageCircle, Moon, PencilLine, Play, Repeat, Settings, Shirt, Star, Target, Trees, Users, HeartHandshake, Languages, type LucideIcon } from 'lucide-react';
 import { useApp, type Route } from '../app/AppContext';
 import * as repo from '../db/repo';
 import { childWeek, getProgram, monthGoals } from '../content/program';
@@ -20,6 +20,7 @@ import { AvatarView } from '../components/avatar3d/AvatarView';
 import { lookOf } from '../domain/avatar';
 import { SyncBadge } from './family/FamilyCenter';
 import { useLastLesson } from '../sync/resume';
+import { ChildGoalCard } from './parent/ChildGoalCard';
 
 const SUBJECT_LABEL = { rekenen: 'Rekenen', nederlands: 'Nederlands', wo: 'Wereldoriëntatie', arabisch: 'Arabisch' } as const;
 // 8.0 (audit punt 4): professionele Lucide-iconen als UI-icoon i.p.v. emoji's.
@@ -71,7 +72,6 @@ export function ChildHome() {
   const due = dueReviews(reviews, today);
   const goals = monthGoals(program);
   const weekDone = week.lessons.filter((l) => done.has(l.id)).length;
-  const minutesToday = Math.round(results.filter((r) => localDay(new Date(r.at)) === today).reduce((s, r) => s + r.seconds, 0) / 60);
   const simple = child.a11y.simpleScreens;
   const plan = weekPlan(week, { arabicEnabled: child.arabicEnabled, lessonDays: child.plan?.lessonDays, arabicDays: child.plan?.arabicDays });
   const todayIdx = weekdayIndex();
@@ -266,9 +266,8 @@ export function ChildHome() {
         <button className="tile dash-chip" onClick={() => go({ name: 'settings' })}><Settings aria-hidden className="tile-icon" /> Mijn wereld</button>
         <button className="parent-door" onClick={() => go({ name: 'parentGate', next: 'parent' })}><Lock aria-hidden size={18} /> Voor ouders</button>
       </nav>
-      <p className="mt-6 flex items-center gap-2 text-sm">
-        <Sparkles aria-hidden size={16} /> Vandaag {minutesToday} van {child.dailyMinutesGoal} minuten geoefend. Stoppen mag altijd, je voortgang blijft bewaard.
-      </p>
+      {/* Ouderportaal: dagdoel (minuten of oefeningen) en oefeningen van thuis. */}
+      <ChildGoalCard child={child} results={results} />
       <SyncBadge />
     </Page>
   );

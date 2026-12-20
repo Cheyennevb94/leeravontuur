@@ -39,7 +39,9 @@ export type Route =
   // Herontwerp 13/12: testpreview met drie avatarstijlen (?stijlen=1).
   | { name: 'stijlen' }
   // Inclusief 8/12: lees- en spellingatelier.
-  | { name: 'atelier' };
+  | { name: 'atelier' }
+  // Ouderportaal: lees- en dyslexie-instellingen per kind (scherm wordt elders gebouwd).
+  | { name: 'leesinstellingen'; childId: string };
 
 interface Ctx {
   route: Route;

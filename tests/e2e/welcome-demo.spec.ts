@@ -197,7 +197,7 @@ test('demo: 10 demo’s, niets in IndexedDB of web storage, enkel eigen oorspron
     await page.getByRole('button', { name: g, exact: true }).click();
     await expect(page.getByText(new RegExp(`programma van het ${g}`))).toBeVisible();
   }
-  await expect(page.locator('.demo-tile')).toHaveCount(10);
+  await expect(page.locator('.demo-tile')).toHaveCount(11);
   await playAllDemos(page);
 
   const after = await storageSnapshot(page);
