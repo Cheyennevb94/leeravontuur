@@ -276,17 +276,19 @@ test('welkomstlink ?welkom=1 met een bestaand profiel: welkomstpagina + knop naa
   expect(await storageSnapshot(page)).toEqual(before);
 });
 
-test('testpreview ?stijlen=1: drie avatarstijlen naast elkaar, niets bewaard', async ({ page }) => {
+test('testpreview ?stijlen=1: de avatarstijlen (held, verhaal, cartoon, fantasie) naast elkaar, niets bewaard', async ({ page }) => {
   await page.goto('/');
   await createProfile(page, 'Lina', 3, { firstTime: true });
   const before = await storageSnapshot(page);
   await page.goto('/?stijlen=1');
   await expect(page.getByRole('heading', { level: 1, name: 'Welke avatar vind jij het mooist?' })).toBeVisible();
+  // upgrade dec 2026: 'Held' staat vooraan
+  await expect(page.getByRole('heading', { level: 3, name: 'Held', exact: true })).toBeVisible();
   for (const t of ['Verhaalheld', 'Cartoonheld', 'Fantasieheld']) {
     await expect(page.getByRole('heading', { level: 3, name: new RegExp(t) })).toBeVisible();
     for (const v of ['van voren', 'op driekwart', 'op het dashboard']) await expect(page.getByRole('img', { name: `${t} ${v}` })).toBeVisible();
   }
-  await page.getByRole('button', { name: '2. Cartoonheld' }).click();
+  await page.getByRole('button', { name: /^\d\. Cartoonheld$/ }).click();
   await page.getByRole('button', { name: 'Hoofddoek' }).click();
   await page.getByRole('button', { name: 'Zwaaien' }).click();
   expect(await storageSnapshot(page)).toEqual(before);

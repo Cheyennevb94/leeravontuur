@@ -20,6 +20,7 @@ import { useAppOptional } from '../../app/AppContext';
 import type { AvatarControls } from './Avatar3DCanvas';
 import type { AvatarStyle } from './styleList';
 import { StyledFlat } from '../art/StyledFlat';
+import { enqueueSnapshot } from './snapshotQueue';
 
 export type AvatarMode = '3d' | '2d' | 'auto';
 export type AvatarFraming = 'portret' | 'volledig';
@@ -188,7 +189,7 @@ function Snapshot({ look, styleId, size, framing, round, label, flat, onFail }: 
     let alive = true;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     import('./stage')
-      .then((m) => {
+      .then((m) => enqueueSnapshot(() => {
         if (!alive) return;
         try {
           const u = styleId ? m.snapshotStyled(look, styleId, size * dpr, framing === 'portret' ? 'portret' : 'volledig', 0, new Date().getMonth()) : m.snapshotAvatar(look, size * dpr, framing);
@@ -196,7 +197,7 @@ function Snapshot({ look, styleId, size, framing, round, label, flat, onFail }: 
         } catch {
           if (alive) onFail();
         }
-      })
+      }))
       .catch(() => alive && onFail());
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

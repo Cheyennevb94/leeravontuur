@@ -6,6 +6,7 @@ import { LookArt } from '../art/AvatarArt';
 import type { AvatarStyle } from './styleList';
 import { supportsAvatar3D, useReducedMotion } from './AvatarView';
 import type { AvatarControls } from './Avatar3DCanvas';
+import { enqueueSnapshot } from './snapshotQueue';
 
 const Avatar3DCanvas = lazy(() => import('./Avatar3DCanvas'));
 
@@ -24,10 +25,10 @@ export function StyledShot({ look, styleId, size, framing = 'volledig', yaw = 0,
     if (!supportsAvatar3D()) { setFailed(true); return; }
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     import('./stage')
-      .then((m) => {
+      .then((m) => enqueueSnapshot(() => {
         if (!alive) return;
         try { setUrl(m.snapshotStyled(look, styleId, size * dpr, framing, yaw, month)); } catch { setFailed(true); }
-      })
+      }))
       .catch(() => alive && setFailed(true));
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

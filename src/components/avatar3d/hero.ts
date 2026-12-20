@@ -86,7 +86,7 @@ class Kit {
   private texs = new Map<string, THREE.Texture>();
   constructor(public seg: number, public outline: boolean) {}
   /** Fijner raster voor hoofd en haarkap: een gladde haarlijn zonder kartels. */
-  get hiSeg() { return this.seg * 2.4; }
+  get hiSeg() { return this.seg * (this.outline ? 1.8 : 1.25); }
   own<T extends { dispose(): void }>(x: T): T { this.disposables.push(x); return x; }
 
   toon(color: string, opts: { map?: THREE.Texture | null; rim?: number; emissive?: number; side?: THREE.Side } = {}): THREE.Material {
