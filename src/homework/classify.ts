@@ -52,7 +52,7 @@ const SET = Object.fromEntries(Object.entries(W).map(([k, v]) => [k, new Set(v)]
 
 /** Titels zoals "Rekenen – week 12" of "Spelling" bovenaan het blad tellen zwaar. */
 const HEADINGS: [RegExp, HwArea][] = [
-  [/^\s*(wiskunde|rekenen|reken\w*|getallen\w*|bewerkingen)\b/im, 'rekenen'],
+  [/^\s*(wiskunde|rekenen|reken\w*|getallen\w*|bewerkingen|kloklezen|klok|tafels?|deeltafels?|breuken|vraagstukken|cijferen|hoofdrekenen|geld\w*|metend rekenen)\b/im, 'rekenen'],
   [/^\s*(meetkunde|meten en metend rekenen|meten)\b/im, 'meetkunde'],
   [/^\s*(spelling|spellen)\b/im, 'spelling'],
   [/^\s*(dictee|woordendictee)\b/im, 'dictee'],
@@ -86,6 +86,7 @@ export function classifyText(text: string): AreaGuess {
   s.arabisch = arabicChars > 0 ? (arabicChars / Math.max(1, arabicChars + latinChars)) * 12 : 0;
   const realTasks = tasks.filter((x) => x.type !== 'vraagstuk').length;
   s.rekenen = realTasks * 3 + (tasks.some((x) => x.type === 'vraagstuk') ? 4 : 0) + symbols * 0.8 + Math.min(digits, 60) * 0.12 + count('rekenen') * 1.5;
+  if (/hoe laat (is|was|wordt) het|hoeveel (kost|euro|cent|minuten|uur)/.test(t)) s.rekenen += 3;
   s.meetkunde = count('meetkunde') * 2 + tasks.filter((x) => x.type === 'omtrek').length * 3;
   s.spelling = count('spelling') * 2 + (t.match(/\b[a-z]*(?:_{1,}|\.{2,}|…)[a-z]+\b|\b[a-z]+(?:_{1,}|\.{2,}|…)[a-z]*\b/g) ?? []).length * 0.8 + (/(\bei\b.*\bij\b|\bau\b.*\bou\b|\bd\b.*\bt\b|\bg\b.*\bch\b)/.test(t) ? 3 : 0);
   s.dictee = count('dictee') * 4;
@@ -99,7 +100,8 @@ export function classifyText(text: string): AreaGuess {
   s.nederlands = count('nederlands') * 1.6;
   s.wo = count('wo') * 1.6;
 
-  for (const [re, area] of HEADINGS) if (re.test(text.split(/\n/).slice(0, 4).join('\n'))) s[area as Exclude<HwArea, 'onbekend'>] += 6;
+  let heading: HwArea | null = null;
+  for (const [re, area] of HEADINGS) if (re.test(text.split(/\n/).slice(0, 4).join('\n'))) { s[area as Exclude<HwArea, 'onbekend'>] += 6; heading ??= area; }
 
   // Een vraagstuk bevat veel woorden: tel getallen in een verhaal toch als rekenen.
   if (tasks.some((x) => x.type === 'vraagstuk')) s['begrijpend-lezen'] *= 0.5;
@@ -109,7 +111,8 @@ export function classifyText(text: string): AreaGuess {
   const entries = (Object.entries(s) as [Exclude<HwArea, 'onbekend'>, number][]).sort((a, b) => b[1] - a[1]);
   const [best, second] = entries;
   const total = entries.reduce((x, e) => x + e[1], 0);
-  const also = entries.slice(1).filter(([a, v]) => v >= 4 && v >= best[1] * 0.45 && !(isMathArea(a) && isMathArea(best[0]))).map(([a]) => a);
+  const share = heading === best[0] ? 0.7 : 0.45; // titel bovenaan = sterk bewijs voor één vak
+  const also = entries.slice(1).filter(([a, v]) => v >= 4 && v >= best[1] * share && !(isMathArea(a) && isMathArea(best[0]))).map(([a]) => a);
   if (best[1] < 2) return { area: 'onbekend', confidence: 0, scores: s, also: [], mathTasks: tasks.length };
   const margin = (best[1] - second[1]) / Math.max(1, total);
   return { area: best[0], confidence: Math.min(1, 0.35 + margin + Math.min(0.3, best[1] / 40)), scores: s, also, mathTasks: tasks.length };
@@ -127,6 +130,11 @@ export function classifyExercise(text: string, sheet: AreaGuess): { area: HwArea
   }
   const own = classifyText(text);
   if (own.area !== 'onbekend' && own.confidence >= 0.5) return { area: own.area };
+  // Korte opdracht met één duidelijk signaal ("Reken uit.", "Schrijf het meervoud"): dat signaal wint.
+  const ranked = (Object.entries(own.scores) as [HwArea, number][]).sort((a, b) => b[1] - a[1]);
+  // Duidelijk blad met één vak (bv. dictee): een zwak signaal in één regel ("boom") verandert dat niet.
+  if (sheet.area !== 'onbekend' && sheet.confidence >= 0.6 && sheet.also.length === 0 && ranked[0][1] < 4) return { area: sheet.area };
+  if (ranked[0][1] >= 1.4 && ranked[0][1] > ranked[1][1] * 1.5) return { area: ranked[0][0] };
   if (sheet.area !== 'onbekend') return { area: sheet.area };
   return { area: own.area };
 }
@@ -153,7 +161,7 @@ export function topicOf(area: HwArea, text: string, task?: MathTask): string {
       case 'vraagstuk': return 'vraagstukken';
     }
   }
-  if (area === 'meetkunde') return /symmetr|spiegel/.test(t) ? 'symmetrie' : /omtrek/.test(t) ? 'omtrek' : /hoek/.test(t) ? 'hoeken' : 'vlakke figuren';
+  if (area === 'meetkunde') return /symmetr|spiegel/.test(t) ? 'symmetrie' : /omtrek/.test(t) ? 'omtrek' : /vierhoek|driehoek|veelhoek|figuur|figuren|vierkant|rechthoek|cirkel/.test(t) ? 'vlakke figuren' : /hoek/.test(t) ? 'hoeken' : 'vlakke figuren';
   if (area === 'rekenen') {
     if (/klok|hoe laat|uur\b/.test(t)) return 'kloklezen';
     if (/breuk|helft|kwart|\d\/\d/.test(t)) return 'breuken';

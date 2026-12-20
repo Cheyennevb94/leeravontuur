@@ -46,7 +46,8 @@ export function looksUnclear(text: string): boolean {
   if (words.length === 0) return true;
   // Kapotte som: rekentekens maar geen leesbare som.
   if (/[=+×]/.test(t) && words.length <= 3 && t.length < 30) return true;
-  if (words.length <= 2 && t.length < 12 && !/\?$/.test(t)) return true;
+  // Losse hoofdletterklodders ("ALO", "JOE EE") zijn OCR-ruis, geen woorden.
+  if (words.every((w) => w.length <= 4 && w === w.toUpperCase()) && t.length < 20) return true;
   return junk / t.length > 0.15;
 }
 

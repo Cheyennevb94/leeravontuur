@@ -66,6 +66,13 @@ export function ScanFlow({ purpose }: { purpose: ScanPurpose }) {
 
   useEffect(() => { if (purpose === 'help' || purpose === 'verbeter') setSelected(new Set(exercises.map((e) => e.id))); }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Getypte of verbeterde tekst: vak opnieuw raden zolang het kind zelf nog niets koos.
+  useEffect(() => {
+    if (areaChosen || step !== 'controle' || purpose === 'woordenlijst' || purpose === 'lezen') return;
+    const g = classifyText(text);
+    setGuess(g.area); setAlso(g.also); setArea(g.area);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!child) return null;
 
   async function addFiles(files: FileList | null) {

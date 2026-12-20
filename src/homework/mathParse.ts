@@ -43,6 +43,8 @@ export function normalizeMath(text: string): string {
   t = t.replace(/(\d)\s*[X*]\s*(?=\d|_|\.{2,}|…|\[|\?|□)/g, '$1 x ');
   // Verwarde letters in getallen (OCR): O/o -> 0, l/I/| -> 1, enkel als ze tussen of naast cijfers staan.
   t = t.replace(/(?<=\d)[Oo](?=\d|\b)/g, '0').replace(/(?<=\d)[lI|](?=\d)/g, '1');
+  // "1/4 vanl2" (l = 1) en "3/4van20".
+  t = t.replace(/\bvan\s*[lI|](?=\d)/g, 'van 1').replace(/(\d)\s*van(?=\s*\d)/g, '$1 van ').replace(/\bvan(?=\d)/g, 'van ');
   // Getallen met spatie als duizendtal (1 000) samenvoegen.
   t = t.replace(/\b(\d{1,3}) (\d{3})\b(?!\s*[,.]\d)/g, '$1$2');
   return t;
